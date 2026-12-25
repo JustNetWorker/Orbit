@@ -1,0 +1,1851 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Orbit · Proxmox VE</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f7fb;color:#191c25;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;--b:#087aff;--m:#717989;--l:#e7eaf0}button,input,select{font:inherit;color:inherit;border:0;border-radius:10px;padding:10px 13px;background:white}button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:500;transition:.16s}button:hover{filter:brightness(.95)}button:active{transform:scale(.97)}svg{width:18px;height:18px;stroke-width:1.8;flex:none}aside{width:232px;background:linear-gradient(145deg,#e7eefb,#eef1f7 55%,#edeefa);position:fixed;inset:0 auto 0 0;padding:30px 16px 18px;display:flex;flex-direction:column;overflow:auto;border-right:1px solid #dfe4ee;z-index:2}header,.row,.line,footer{display:flex;align-items:center;gap:10px}.row,header,footer{justify-content:space-between}.logo{font-size:24px;font-weight:700;letter-spacing:-1px;margin:0 10px 30px}.logo svg{width:33px;height:33px;color:var(--b);stroke-width:2.5}small,.sub{color:var(--m);font-size:12px;line-height:1.6}aside button{background:transparent;justify-content:flex-start;width:100%;margin:2px 0;gap:11px;overflow-wrap:anywhere;text-align:left}aside button:hover,.soft{background:#ffffff80}aside button svg{color:#337fe8}aside .active,.primary{background:var(--b);color:white;box-shadow:0 3px 8px #007aff20}.active svg{color:inherit}.node small{margin:0}aside small{margin:25px 12px 6px;font-weight:600}aside span:last-child{margin-left:auto;font-size:12px;opacity:.72}.node{padding:12px;border-radius:14px;background:#ffffffa8;margin-bottom:12px}.dot{background:#31c66c;width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:5px}.off{background:#a6afbe}main{margin-left:232px;padding:36px 4%;max-width:1550px}h1,h2,h3,p{margin:0}h1{font-size:31px;letter-spacing:-1px}h2{font-size:21px;letter-spacing:-.55px}h3{font-size:16px;letter-spacing:-.3px;overflow-wrap:anywhere}header{margin-bottom:26px}header small{font-size:13px}header .primary{padding:12px 17px;border-radius:13px}.grid{display:grid;gap:17px;grid-template-columns:repeat(3,minmax(0,1fr))}.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.card,dialog{border:1px solid #00000008;border-radius:19px;background:white;box-shadow:0 2px 5px #1e345408,0 6px 22px #23395104;padding:19px;min-width:0}.stat{display:block;text-align:left;overflow:hidden;padding:18px 18px 0;font-size:13px;font-weight:500}.stat b{display:block;font-size:26px;margin:11px 0 4px;letter-spacing:-.8px}.stat b small{font-weight:500;font-size:14px;letter-spacing:0}.plot{display:block;width:100%;height:130px}.stat .plot{width:calc(100% + 36px);margin:0 -18px;height:58px}.toolbar{margin:32px 0 17px;flex-wrap:wrap}.seg{display:flex;background:#e6e9f0;padding:3px;border-radius:11px}.seg button{padding:6px 10px;background:transparent;font-size:13px;border-radius:8px}.seg .on{background:white;box-shadow:0 1px 4px #0001}.search{padding:8px 10px;border:1px solid var(--l);background:white;border-radius:11px;color:var(--m)}.search input{padding:0;width:125px;outline:none;color:#222}.app{width:44px;height:44px;border-radius:12px;color:white;display:grid;place-items:center;flex:none;box-shadow:inset 0 1px 4px #ffffff42}.app svg{width:28px;height:28px;fill:currentColor}.machine{cursor:pointer;transition:.2s}.machine:hover{box-shadow:0 5px 18px #25385112;transform:translateY(-2px)}.plain{padding:5px;background:transparent;color:var(--m)}.meter{height:5px;background:#edf0f6;border-radius:8px;margin:6px 0 14px;overflow:hidden}.meter div{height:100%;border-radius:8px}.metric{font-size:12px;color:var(--m)}.metric b{font-weight:500;color:#323844}footer{border-top:1px solid var(--l);padding-top:12px;margin-top:17px;font-size:12px}footer button{padding:6px;background:#f3f5f9;border-radius:9px}footer svg{width:15px;height:15px}.list{grid-template-columns:1fr}.list article{display:grid;grid-template-columns:1fr 1fr 1fr;align-items:center;gap:25px}.list footer{border:0;margin:0;padding:0}.list .usage{margin:0!important}.list .meter{margin:3px 0}.graphs{grid-template-columns:repeat(2,minmax(0,1fr))}.graphs h2{margin:16px 0}.graphs .row{flex-wrap:wrap}.graphs .metric{margin-top:11px}.graphs .plot{background:repeating-linear-gradient(#edf0f6 0 1px,transparent 1px 32px)}dialog{width:520px;max-width:95vw;padding:26px;color:inherit}dialog::backdrop{background:#17243944;backdrop-filter:blur(8px)}label{display:block;margin:15px 0;font-size:13px;color:#565e70}label input:not([type=checkbox]),select{display:block;border:1px solid #dde2eb;width:100%;margin-top:6px;background:#f7f8fb;color:#171c28}dialog .line label{flex:1;min-width:0}dialog footer{font-size:14px}dialog footer button{padding:10px 16px}dialog p{line-height:1.6;margin:16px 0}.mobile{display:none}#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#222a;color:white;padding:13px 20px;backdrop-filter:blur(10px);border-radius:15px;z-index:4}
+@media(max-width:1190px){main{padding:28px 3%}.grid:not(.stats,.list){grid-template-columns:repeat(2,minmax(0,1fr))}.stats{gap:9px}.stat{padding:14px 12px 0}.stat b{font-size:22px}}
+@media(max-width:980px){aside{display:none}aside.open{display:flex;box-shadow:0 0 0 100vw #12223a55}main{margin:0}.mobile{display:flex}}
+@media(max-width:740px){h1{font-size:23px}.grid:not(.stats,.list),.list article{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.toolbar .line{flex-wrap:wrap}.list article{gap:12px}header .primary{font-size:0;gap:0;padding:11px}main{padding:22px 4%}.search input{width:95px}.graphs .card{padding:15px}.stat b{font-size:20px}.stat .line{gap:5px;font-size:12px}}
+body.dark{color-scheme:dark;--m:#abb4c6;--l:#353944;--b:#2284ff;background:#101115;color:#f5f6fb}
+.dark aside{background:linear-gradient(160deg,#1d273b,#191b22 60%,#21202f);border-color:#303440}
+.dark .card,.dark dialog,.dark .search,.dark button:not(.primary,.plain,.active),.dark .node,.dark input,.dark select{background:#20232b;color:#f3f5ff;border-color:#323642}
+.dark aside button:not(.active),.dark .seg button:not(.on),.dark .search input{background:transparent}
+.dark .metric b,.dark label{color:#d8ddea}.dark .meter,.dark .seg,.dark .seg button.on,.dark footer button:not(.primary){background:#333845}
+.dark .graphs .plot{background:repeating-linear-gradient(#303440 0 1px,transparent 1px 32px)}
+.dark aside button:hover{background:#374359}.dark .primary{background:#0875ec}.dark aside button svg{color:#75afff}.dark .active svg{color:white}
+aside button{padding:9px 12px}.logo{margin-bottom:20px}.shell{background:#10141c;color:#c5f8dc;font:14px/1.6 monospace;padding:17px;border-radius:14px;height:300px;overflow:auto;overflow-wrap:anywhere;white-space:pre-wrap}.shell input,.dark .shell input{font:inherit;outline:none;flex:1;background:transparent;color:white;padding:0;min-width:0}
+dialog:has(.screen){width:920px}.screen{margin-top:16px;border-radius:14px;min-height:390px;padding:22px;display:grid;place-items:center;background:radial-gradient(ellipse at 30% 120%,#f1a083,transparent 52%),radial-gradient(ellipse at 90% 60%,#845aed,transparent 56%),linear-gradient(130deg,#081046,#2177d4);color:white}.screen>div{width:min(100%,560px);min-width:0;text-align:center}.screen .shell{text-align:left}.screen button{color:#222}.screen h1{font-size:38px;margin-bottom:12px}.screen small{color:white}.alert{color:#f07549}.hosts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}.hosts .row{padding:10px 0;border-bottom:1px solid var(--l);flex-wrap:wrap}.hosts h3{margin-bottom:10px}.hosts button{color:var(--b);font-size:13px}.hosts .row:last-child{border:0}.hosts b{font-weight:550}
+.wide{width:93vw;max-width:1450px}.wide.max{width:100vw;max-width:none;height:100vh;max-height:none;border-radius:0}.wide iframe{width:100%;height:68vh;border:0;border-radius:9px;background:#111}.max iframe{height:calc(100vh - 150px)}#err{color:#e2504c;margin-top:12px;overflow-wrap:anywhere}button:disabled{opacity:.5;cursor:default}.controls{margin-top:10px}.controls button{padding:7px;font-size:12px}body dialog button.danger{background:#d63235!important;color:white!important}dialog p{overflow-wrap:anywhere}#notice:not(:empty){padding:14px;border-radius:12px;background:#548bff1a;margin-top:15px;overflow-wrap:anywhere}.graphs .row{gap:9px}.plot{height:100px}
+#quick{margin: auto 0 12px;padding:14px;border:1px solid #8495ae33;border-radius:16px;background:#ffffff14;font-size:13px;cursor:pointer;overflow-wrap:anywhere}#quick .row{margin-bottom:7px}#quick svg{color:#428df6}#linkState{margin:0 0 7px}.wide iframe{height:65vh}.max iframe{height:calc(100vh - 180px)}
+body{font-variant-numeric:tabular-nums;background:#f3f5fa;--surface:#fff;--line:#142a4f12;--wash:#7c94bf12;--green:#169568}
+body.dark{background:radial-gradient(ellipse at 70% 0,#151f33,transparent 58%),#0e1118;--surface:#191f2a;--line:#b7cfff17;--wash:#9fbfff0e;--green:#52dea6;--m:#9eaec3}
+main{padding:30px 3.2%;max-width:1800px}aside{width:218px;padding:24px 14px}main{margin-left:218px}.dark aside{background:linear-gradient(160deg,#1d2b42,#121721 64%,#1a2131)}.logo{margin-bottom:26px}.logo svg{color:#458eff}.dark .card,.card{background:var(--surface);border-color:var(--line);border-radius:18px}.dark aside .node,.node{background:var(--wash);border:1px solid var(--line);margin-bottom:22px}.node svg{color:#599dfa}.dark .primary,aside .active,.primary{background:linear-gradient(145deg,#348fff,#1264e9)}header{margin-bottom:22px}#quick{font-size:13px}.overview{display:grid;grid-template-columns:1.16fr 1fr;gap:15px;margin-top:12px}.rings{width:135px;height:135px}.vital{display:flex;align-items:center;gap:20px;margin-top:18px}.vital>div{flex:1;min-width:0}.vital .row{margin:11px 0;font-size:13px}.pill{font-size:12px;padding:5px 10px;border-radius:20px;background:#1fce9015;color:var(--green)}.micro{display:flex;gap:12px;align-items:center;font-size:12px;color:var(--m);margin:14px 0}.micro strong{display:block;color:var(--ink);font-size:20px;letter-spacing:-.7px}.spark{height:42px;width:100%;min-width:0;flex:1}.sensorBox{width:116px;flex:none}.flat{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.flat button{font-size:13px}.toolbar{margin:22px 0 14px}.compact{padding:0;overflow:auto}table{border-collapse:collapse;width:100%;text-align:left;white-space:nowrap}th,td{font-size:13px;padding:13px 15px;border-bottom:1px solid var(--line)}th{font-size:12px;font-weight:550;color:var(--m);background:var(--wash);cursor:pointer}tr:last-child td{border-bottom:none}tbody tr:hover{background:var(--wash)}td .meter{width:85px;height:4px;margin:6px 0 0}.smallIcon{border-radius:10px;width:35px;height:35px;display:grid;place-items:center}.compact button,.dark .compact button:not(.primary){padding:6px 9px;border-radius:8px;font-size:12px;background:var(--wash)}.compact button:hover{color:#4092ff}td .line{gap:7px}.compact small{font-size:11px}.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:15px 0}.tabs button{padding:8px 13px;font-size:13px}.graphs .plot{height:112px}.graphs h2{letter-spacing:-1px;font-size:26px}.graphs .metric{line-height:1.6}.graphs .metric span{padding:4px 8px;background:var(--wash);border-radius:7px}body:not(.dark){--ink:#172038}.dark{--ink:#f3f6fc}.dark .search{background:#1b222f}.dark .seg{background:#202939}.dark .seg .on{background:#38465d}.cmd{font-size:11px;color:var(--m);padding:3px 6px;border:1px solid var(--line);border-radius:5px}.muted{color:var(--m)}.heading{margin-top:24px}.wide iframe{background:#06090f}.wide.max iframe{height:calc(100vh - 173px)}.card .sensorBox b{font-size:21px;color:var(--ink);letter-spacing:-.6px}.dark .app{background:#448aff}.danger{color:#e55359}#quick:hover{border-color:#4c95fa}
+@media(min-width:981px) and (max-width:1250px){main{padding:24px 2%}.rings{width:105px;height:105px}.vital{gap:12px}th,td{padding:12px 9px}.card{padding:14px}.compact{padding:0}}
+@media(max-width:980px){main{margin:0}}@media(max-width:820px){.overview{grid-template-columns:1fr}}
+
+:root{color-scheme:light dark}
+html,body{scrollbar-width:thin}
+body,body.dark{--canvas:#f7f9fc;--edge:#e1e7f0;--faint:#f0f4fa;--accent:#166edc;--mainText:#17243a;--ink:#17243a;--surface:#fff;--m:#677890;background:var(--canvas);color:var(--mainText)}
+body.dark{--canvas:#121a27;--edge:#293548;--faint:#202d40;--accent:#68acff;--mainText:#e6edf9;--ink:#e6edf9;--surface:#182231;--m:#9eafc6}
+body:not(.dark){color-scheme:light}
+aside,.mobile{display:none!important}
+main{width:100%;margin:0 auto;padding:18px 20px;max-width:1740px}
+header{margin-bottom:15px;gap:10px}
+header h1{font-size:23px;line-height:1.25;letter-spacing:-.7px}
+header small{font-size:12px}
+header button,header .primary{padding:9px 12px;border-radius:10px;font-size:13px}
+header .line{gap:7px}
+header button:not(.primary),.dark header button:not(.primary){background:var(--surface);color:var(--m);border:1px solid var(--edge)}
+header button:hover,button:hover{filter:brightness(.93)}
+.dark button:hover{filter:brightness(1.13)}
+h2{font-size:18px}
+h3{font-size:15px}
+.card,.dark .card{padding:15px 17px;border-radius:15px;background:var(--surface);border:1px solid var(--edge);box-shadow:0 2px 6px #101f3504}
+.overview{gap:12px;margin:0;grid-template-columns:1.07fr 1fr}
+.overview h3{font-size:15px}
+.vital{margin-top:11px;gap:18px}
+.vital .row{margin:8px 0}
+.rings{height:107px;width:107px}
+.micro{margin:8px 0;gap:8px}
+.micro .sensorBox{width:104px}
+.card .sensorBox b{font-size:18px}
+.spark{height:38px}
+.pill{font-weight:550;font-size:11.5px}
+.flat,.seg,.toolbar{gap:6px}
+.toolbar{margin:16px 0 12px}
+.toolbar .flat{margin-right:auto}.flat button{background:var(--surface);border:1px solid var(--edge);padding:8px;color:var(--m)}
+.flat button.primary{color:white}
+.flat button svg,.toolbar .search svg,.compact button svg{height:16px;width:16px}
+.search{width:170px;padding:7px 9px;min-width:100px;border-radius:10px;border-color:var(--edge)}
+.search input{width:100%;min-width:0;font-size:13px}
+.seg{gap:2px;background:#dfe6f166}.seg button{font-size:12px;padding:7px 10px}
+.dark .seg button.on{background:#38465d}
+.card.compact,.dark .card.compact{padding:0}
+.compact th,.compact td{padding:10px 12px}
+.compact td,.compact td div{font-size:12px}
+.compact thead{position:sticky;top:0;background:var(--surface);z-index:1}
+.compact td .meter{height:3px;margin:4px 0 0;width:69px}
+.compact td .smallIcon{width:33px;height:33px}
+.compact td button{font-weight:500}
+.compact td b{font-size:13px!important}
+.compact td .line{gap:4px}
+.compact th{font-weight:550;user-select:none}
+.compact th:hover{color:var(--accent)}
+.dark .meter{background:#2a384c}
+.stats{gap:10px}
+.stats h2{font-size:20px}
+.stats .card{padding:12px 15px}
+.graphs{gap:12px}
+.graphs h2{margin:12px 0;font-size:23px}
+.graphs .plot{height:100px}
+.graphs .metric{justify-content:flex-start;gap:6px}
+.graphs .metric span{padding:4px 7px;font-size:11.5px}
+.tabs button{font-size:12px}
+.card p,.sub,small{font-variant-numeric:tabular-nums}
+button:focus-visible{outline:2px solid var(--accent)}
+.dark dialog{background:#192230}
+dialog.wide{width:98vw;height:97vh;max-width:98vw;max-height:97vh;padding:14px}
+dialog.wide.max{width:100vw;height:100vh;max-width:none;max-height:none}
+dialog.wide iframe,dialog.wide.max iframe{height:calc(100vh - 166px)}
+dialog.wide #body>.row{margin:5px 0!important}
+dialog.wide #body button{font-size:12px;padding:7px 8px}
+#toast{font-size:12px}
+#notice:not(:empty){margin:0 0 12px}
+@media(min-width:1200px){.vital{gap:26px}.rings{height:122px;width:122px}.micro{margin:12px 0}}
+@media(max-width:965px){.grid:not(.stats,.list){grid-template-columns:repeat(2,minmax(0,1fr))}main{padding:14px}.card,.dark .card{padding:13px}.overview{grid-template-columns:1.06fr 1fr}.rings{width:89px;height:89px}.vital{gap:10px}.compact th,.compact td{padding:9px 8px}.seg button{padding:6px}.search{width:139px}.flat{margin-right:0!important}.toolbar{gap:6px}.stats .card{padding:12px}.stats h2{font-size:18px}.overview .pill{padding:4px 6px}.overview .vital small{font-size:11px}}
+@media(max-width:775px){.compact td:nth-child(5),.compact th:nth-child(5){display:none}.overview{grid-template-columns:1fr 1fr}.overview .vital{gap:7px}.overview .pill{font-size:10px}.overview .sensorBox{width:99px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.seg{flex-wrap:wrap}header .primary{font-size:0;gap:0}header .primary svg{height:16px;width:16px}.tabs button{padding:7px}.toolbar{flex-wrap:wrap}}
+@media(max-width:665px){.overview,.grid:not(.stats,.list){grid-template-columns:1fr}.compact td:nth-child(6),.compact th:nth-child(6){display:none}.toolbar .line{flex-wrap:nowrap}}
+.lost{background:var(--surface);border:1px solid var(--edge);border-left:3px solid #ee9834;border-radius:12px;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;gap:15px}
+.lost button,.dark .lost button{border:1px solid var(--edge);background:var(--faint);font-size:12px}
+.is-stale .overview,.is-stale #items,.is-stale .stats{opacity:.64}
+.is-stale .pill{color:var(--m);background:var(--faint)}
+.show-graphs svg{color:var(--accent)}
+@media(max-width:820px){.compact .show-graphs{display:none}}
+dialog.quick{width:560px;border-radius:20px;border:1px solid var(--edge);background:var(--surface);padding:21px 23px;color:var(--ink);max-height:96vh;overflow-y:auto}
+dialog.quick label{margin:11px 0;color:var(--m);font-size:12px;font-weight:500;min-width:0}
+dialog.quick label input:not([type=checkbox]),dialog.quick select{background:var(--faint);border-color:var(--edge);border-radius:9px;color:var(--ink);font-size:13px;font-weight:450;margin-top:5px;padding:9px}
+.quick .steps,.quick .profiles{display:flex;gap:7px;margin:14px 0 16px}
+.steps span{display:flex;align-items:center;gap:6px;flex:1;padding-bottom:10px;border-bottom:2px solid var(--edge);font-size:12px;color:var(--m);font-weight:550}
+.steps span.present,.steps span.done{border-color:var(--accent);color:var(--accent)}
+.steps span b{display:grid;place-items:center;min-width:20px;height:20px;border-radius:50%;background:var(--faint);font-size:11px;font-weight:550}
+.steps span b svg{width:14px;height:14px}
+.steps .present b{background:#167afb;color:white}
+.quick .profiles button{flex:1;align-items:flex-start;display:flex;flex-direction:column;gap:4px;padding:9px 10px;border:1px solid var(--edge);font-weight:600;font-size:12px;background:var(--surface);color:var(--ink)}
+.quick .profiles button small{font-size:10.8px;font-weight:450}
+.quick .profiles button[aria-pressed=true]{color:var(--accent);border-color:var(--accent);background:#408cff0d}
+.quick .profiles{margin:0 0 5px}
+.quick .line label{margin:5px 0}
+#capacity{color:var(--m);font-size:12px;line-height:1.55;margin-top:4px}
+#capacity.warn{color:#dc8314}
+.quick .confirm-grid{padding:10px 14px;background:var(--faint);border-radius:14px;margin-bottom:12px}
+.confirm-grid h3,.confirm-grid>div{display:flex;gap:12px;align-items:center}
+.confirm-grid h3{margin:2px 0 8px;gap:9px}
+.confirm-grid h3 small{margin-left:auto;white-space:nowrap;font-weight:500}
+.confirm-grid svg{color:var(--accent)}
+.confirm-grid>div{justify-content:space-between;font-size:12px;line-height:1.4;padding:6px 0;border-top:1px solid var(--edge)}
+.confirm-grid>div span{color:var(--m);flex-shrink:0}
+.confirm-grid>div b{font-weight:550;text-align:right;overflow-wrap:anywhere}
+.quick footer{margin-top:11px;font-size:13px}
+.quick #err:empty{display:none}
+@media(max-height:520px){dialog.quick{padding:14px 19px}.quick .steps{margin:9px 0 10px}dialog.quick label{margin:7px 0}.quick .confirm-grid>div{padding:4px 0}.quick .confirm-grid{margin-bottom:6px}}
+
+.is-monitor header{margin-bottom:15px}
+.is-monitor header #toggle-sensors{font-size:12px;gap:6px;white-space:nowrap;line-height:16px}
+.is-monitor .switches{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.is-monitor .switches button{font-size:12px;font-weight:550;padding:9px 12px;border-radius:10px}
+.is-monitor .switches button:not(.primary){background:var(--surface);color:var(--ink);border:1px solid var(--edge)}
+.plotTabs{flex-wrap:wrap;gap:9px;position:sticky;top:0;background:var(--canvas);padding:4px 0 12px;z-index:3}
+.is-monitor .plotTabs .seg{flex-wrap:nowrap;min-width:max-content}
+#tele-info:not(:empty),#below{font-size:12px;margin:2px 0 13px;color:var(--m);line-height:1.55}
+#below{margin:18px 0}
+.is-monitor .graphs{grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
+.is-monitor .graphs .sensorCard{border-radius:18px;padding:17px 18px 16px;box-shadow:0 2px 9px #132f5105;border-color:#63789c13}
+.is-monitor .headingLine{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:25px}
+.headingLine h3{white-space:nowrap;text-overflow:ellipsis;overflow:hidden;font-size:15px;font-weight:620;letter-spacing:-.25px}
+.headingLine small{font-weight:500;white-space:nowrap}
+.is-monitor .headingLine select,.dark.is-monitor .headingLine select{font:500 12px -apple-system,sans-serif;max-width:49%;min-width:0;margin:0;padding:4px 0 4px 4px;width:auto;border:0;border-radius:6px;background-color:transparent;color:var(--m);cursor:pointer}
+.headingLine option{color:var(--ink);background:var(--surface)}
+.is-monitor .headingLine select:hover{color:var(--series);background-color:var(--faint)}
+.is-monitor .plotNumber{min-height:48px;display:flex;align-items:center;margin:2px 0 7px}
+.is-monitor .plotNumber h2{color:var(--series);margin:0;font-size:23px;font-weight:660;font-variant-numeric:tabular-nums;letter-spacing:-.7px;line-height:1.2}
+.plotNumber small{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orb-chart,.missing{height:clamp(95px,13.3vh,160px);position:relative}
+.is-monitor .sensorCard .orb-chart .plot,.is-monitor.dark .sensorCard .orb-chart .plot{height:100%;width:100%;cursor:crosshair;background:repeating-linear-gradient(to bottom,var(--edge),var(--edge) 1px,transparent 1px,transparent 33.333%);border-bottom:1px solid var(--edge)}
+.orb-chart .one,.missing{font-size:12px;color:var(--m);display:grid;place-items:center}
+.orb-chart .one{position:absolute;inset:0;pointer-events:none}
+.limits{display:flex;align-items:center;justify-content:space-between;gap:5px;margin:3px 0 12px;white-space:nowrap;flex-wrap:wrap}
+.limits small{font-size:11px;font-variant-numeric:tabular-nums}
+.detail{display:flex;align-items:center;flex-wrap:wrap;gap:7px 15px;font-size:12px;line-height:1.38;color:var(--m)}
+.detail b{font-weight:550;color:var(--ink)}
+.probe{position:absolute;top:0;bottom:0;pointer-events:none;border-left:1px dashed var(--series)}
+.probe span{position:absolute;top:4px;background:var(--ink);color:var(--surface);padding:6px 9px;font-weight:500;font-size:11px;border-radius:8px;white-space:nowrap;box-shadow:0 4px 12px #0001}
+@media(max-width:1024px){.is-monitor .graphs{gap:11px}.is-monitor .graphs .sensorCard{padding:14px}.is-monitor .switches{gap:4px}.is-monitor .switches button{padding:8px}.detail{font-size:11.5px;gap:6px 12px}.headingLine h3{font-size:14px}.limits small{font-size:10px}.is-monitor .plotNumber h2{font-size:22px}}
+@media(max-width:740px){.is-monitor .graphs{grid-template-columns:1fr!important}.is-monitor .plotTabs{position:static}}
+[hidden]{display:none!important}
+#guest-picker,#reading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}
+#guest-picker select{font-size:13px;font-weight:550;min-width:220px;width:auto;max-width:100%;margin:0;padding:8px 10px;color:var(--ink);background:var(--surface);border:1px solid var(--edge)}
+#guest-picker .spacer{flex:1}
+.guest-state{font-size:12px;color:var(--m)}
+#guest-picker button,.guest-card button,#reading button{padding:8px 11px;background:var(--surface);border:1px solid var(--edge);color:var(--accent);font-size:12px;gap:6px}
+#guest-picker svg,.guest-card svg,#reading svg{width:15px;height:15px}
+.guest-card .metric{justify-content:space-between}
+#reading{font-size:12px;justify-content:space-between;padding:6px 12px;border-radius:12px;background:var(--faint);color:var(--accent)}
+#reading span{display:flex;align-items:center;gap:8px;font-weight:550}
+#reading button{background:transparent;border:0}
+.graph-empty{grid-column:1/-1}
+.orb-chart:focus-visible{outline:2px solid var(--series);outline-offset:3px}
+.orb-chart .probe span{z-index:1}
+.orb-chart[aria-pressed=true] .probe{border-left-style:solid}
+.is-monitor .switches button{padding:8px 10px}
+.is-monitor .headingLine select{flex-shrink:0}
+@media(max-width:1024px){.is-monitor .switches button{padding:8px}.limits small{font-size:10px}.is-monitor .plotTabs{gap:7px}}
+@media(max-width:680px){#guest-picker .spacer{display:none}.is-monitor header{flex-wrap:wrap}}
+
+.probe span{left:0}
+#en55{grid-column:1/-1;min-width:0;--en:#137b65}
+.dark #en55{--en:#5bd7b8}
+#en55 .enIntro{margin:8px 0 18px}.enEyebrow,.enForecast>small:first-child{color:var(--en);font-size:10px;font-weight:700;letter-spacing:1.6px}
+#en55 h2{font-size:clamp(23px,3vw,34px);line-height:1.1;letter-spacing:-.04em;margin:7px 0}
+#en55 p,.enTile span,.enEmpty,#enState{font-size:12px;line-height:1.5;color:var(--m)}
+#en55 .enTiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#en55 .enTile{padding:15px;display:flex;flex-direction:column;gap:8px;min-width:0}
+#en55 .enTile strong,#en55 .enForecast strong{font-size:clamp(18px,2.4vw,27px);line-height:1.15;letter-spacing:-.04em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#en55 #enLive .enTile strong,.enForecast strong{color:var(--en)}
+#en55 .enToolbar,#en55 form{display:flex;align-items:end;gap:10px;flex-wrap:wrap;margin:15px 0}
+#en55 label{display:flex;flex-direction:column;align-items:start;gap:5px;font-size:12px;color:var(--m)}
+#en55 select,#en55 input{padding:8px;max-width:100%;margin:0;border:1px solid var(--edge);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+#en55 .enTrend,#en55 .enSettings,#en55 .enSplit{margin-top:12px}
+#en55 .enPlot{display:block;width:100%;height:100px;margin:12px 0 6px;fill:var(--en);border-bottom:1px solid var(--edge);background:repeating-linear-gradient(to top,transparent,transparent 31px,var(--edge) 32px,transparent 33px)}
+#en55 .enEmpty{height:100px;display:grid;place-items:center}
+#en55 .enSplit{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:10px}
+#en55 .enCompare{overflow-x:auto}#en55 .enCompare table{width:100%;font-size:12px;border-collapse:collapse;font-variant-numeric:tabular-nums}#en55 .enCompare td,#en55 .enCompare th{padding:7px 4px;text-align:right;border-bottom:1px solid var(--edge);font-size:inherit}#en55 .enCompare th:first-child{text-align:left}
+#en55 .enForecast h3{margin:7px 0 13px}#en55 summary{cursor:pointer;font-weight:600}
+#enState{margin:0 0 10px}#en55 button:focus-visible,#en55 input:focus-visible,#en55 select:focus-visible{outline:2px solid var(--en)}
+@media(max-width:680px){#en55 .enSplit{grid-template-columns:minmax(0,1fr)}#en55 .enTile{padding:10px}#en55 .enTiles{gap:5px}#en55 .enTile span{font-size:10px}#en55 .enTile strong{font-size:17px}#en55 .enCompare td,#en55 .enCompare th{font-size:11px}}
+#en55 .enLedger{margin:12px 0;color:var(--m);font-size:12px}#en55 .enLedger summary{font-weight:500;min-height:28px}#en55 .enLedger table{width:100%;margin:7px 0;font-size:12px;border-collapse:collapse;font-variant-numeric:tabular-nums}#en55 .enLedger th,#en55 .enLedger td{padding:5px 2px;text-align:right}#en55 .enLedger th:first-child{text-align:left}
+
+#ev56{grid-column:1/-1;min-width:0;--ev:#4e63be;--eWarn:#926000;--eCrit:#b02a45;--eGood:#127356}
+body.dark #ev56{--ev:#9bacff;--eWarn:#f8bc60;--eCrit:#ff90a4;--eGood:#75d4ad}
+#ev56 .evIntro>small{font-size:10px;font-weight:700;letter-spacing:1.55px;color:var(--ev)}
+#ev56 h2{margin:6px 0;font-size:clamp(23px,3vw,34px);letter-spacing:-.04em}
+#ev56 p,#ev56 li small,.evTile small,#evStatus{font-size:12px;line-height:1.45;color:var(--m)}
+#ev56 .evTiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:12px 0}
+#ev56 .evTile{min-width:0;padding:13px;display:grid;gap:8px}#ev56 .evTile strong{font-size:25px;font-weight:650;font-variant-numeric:tabular-nums}
+.ev-warning,#ev56 .warning strong{--eventColor:var(--eWarn)}.ev-critical,#ev56 .critical strong{--eventColor:var(--eCrit)}.ev-normal{--eventColor:var(--eGood)}
+#ev56 .warning strong,#ev56 .critical strong,#ev56 .evBadge{color:var(--eventColor,var(--m))}
+#ev56 .evRow,#ev56 .evFooter{display:flex;align-items:center;justify-content:space-between;gap:10px}
+#ev56 .evState,#ev56 .evTimeline{list-style:none;padding:0;margin:8px 0 15px}
+#ev56 .evState li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--edge)}
+#ev56 li small,#ev56 .evTimeline b{display:block}
+#ev56 .evBadge{display:inline-block;font-size:11px;font-weight:650;margin-left:4px;padding:2px 6px;border:1px solid var(--edge);border-radius:8px}
+#ev56 .evFilters{display:flex;align-items:end;gap:8px;flex-wrap:wrap}
+#ev56 label{display:grid;gap:5px;font-size:12px;color:var(--m)}
+#ev56 select{padding:7px;max-width:100%;margin:0;border:1px solid var(--edge);border-radius:8px;background:var(--surface);color:var(--ink);font:inherit}
+#ev56 .evTimeline li{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--edge)}
+#ev56 .evMark{width:7px;height:7px;flex:0 0 7px;border-radius:100%;margin:5px 0;background:var(--eventColor,var(--m))}
+#ev56 .evConfirm{margin:12px 0}#ev56 .evList{margin-top:14px}#ev56 h3{margin:10px 0}
+@media(max-width:680px){#ev56 .evTiles{grid-template-columns:repeat(2,minmax(0,1fr))}#ev56 .evState li{align-items:flex-start;flex-direction:column}#ev56 .evFilters{align-items:start}}
+
+.quality61{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px 20px;margin:10px 0 15px}.quality61>div:last-child{flex:1 1 270px}.quality61 small,.tag61,.space61 small,.mount61{display:block;color:var(--m)}.quality61 small,.mount61{margin-top:4px;line-height:1.45}.quality61 b{font-size:13px;font-weight:600}.chips61{display:flex;gap:4px;flex-wrap:wrap}.chip61{border:1px solid var(--edge);font-size:12px;padding:6px 9px}.chip61[aria-pressed=true]{border-color:var(--b);font-weight:650;text-decoration:underline;text-underline-offset:3px}.storage61{margin-top:20px}.space61{margin:12px 0}.mount61{margin-top:10px}.compact .tag61,.tag61{font-size:11px}@media(max-width:580px){.quality61{gap:7px}.chips61{width:100%}}
+.rp63{min-width:0;margin-block:1rem;padding:.75rem 1rem;border:1px solid var(--edge,currentColor);border-radius:.8rem;color:inherit}
+.rp63 summary{font-weight:650;cursor:pointer;padding:.35rem 0}.rp63 :focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.rp63-options{box-sizing:border-box;min-width:0;padding:0;border:0;margin:.6rem 0}.rp63-options[hidden]{display:none}
+.rp63-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.25rem .75rem}
+.rp63-choice{display:flex;align-items:center;gap:.55rem;min-height:44px;min-width:0;cursor:pointer}.rp63-choice input{width:1.05rem;height:1.05rem;flex:none}
+.rp63-choice span,.rp63 p{overflow-wrap:anywhere;line-height:1.45;min-width:0}.rp63-result{font-weight:650;margin-bottom:.3rem}.rp63-note{font-size:.875em;margin-top:.3rem}
+@media(max-width:580px){.rp63-grid{grid-template-columns:minmax(0,1fr)}.rp63{padding-inline:.75rem}}
+.work62{margin:18px 0}.work62 summary{cursor:pointer;font-weight:650}.work62>p{margin:10px 0}.work62 #wbRows{white-space:pre-line;overflow-wrap:anywhere;line-height:1.55}.work62 button{border:1px solid var(--edge)}
+.load64{margin:14px 0;padding:14px}.load64>summary{cursor:pointer;font-weight:650}.load64>p{font-size:13px;line-height:1.55}.load64>ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(112px,1fr));gap:7px;list-style:none;padding:0;margin:13px 0 0}.load64[hidden],.load64>ul:empty{display:none}.loadCell64{min-width:0;display:grid;gap:3px;padding:5px;border:1px solid var(--edge);border-radius:8px}.loadTime64,.loadN64{font-size:11px;line-height:1.3;overflow-wrap:anywhere}.loadValue64{display:block;font-variant-numeric:tabular-nums;font-size:12px;padding:3px 4px;line-height:1.35;border-inline-start:3px solid transparent;border-radius:4px}.loadValue64.quiet{border-inline-start-color:#8993a2}.loadValue64.level0{border-inline-start-color:#618898}.loadValue64.level1{border-inline-start-color:#3588a8;background:#3984aa17}.loadValue64.level2{border-inline-start-color:#5b86ce;background:#5b86ce22}.loadValue64.level3{border-inline-start-color:#a57923;background:#c6952928}.loadValue64.level4{border-inline-start-color:#b45048;background:#d5756530}@media(max-width:600px){.load64>ul{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.load64{padding:10px}.loadCell64{padding:4px}}@media(max-width:310px){.load64>ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sd64{margin-block:1rem;min-width:0;color:inherit;overflow-wrap:anywhere}.sd64 h2{margin:.5rem 0}.sd64 h3{margin:1rem 0 .25rem;font-size:1rem}.sd64 p{margin:.4rem 0;line-height:1.45}
+.sd64-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.6rem}
+.sd64 button.sd64-card{display:grid;gap:.3rem;justify-content:stretch;white-space:normal;text-align:start;padding:.8rem;border:1px solid var(--edge,currentColor);border-radius:.7rem;overflow-wrap:anywhere}
+.sd64-card strong{font-size:1rem}.sd64-card span,.sd64-meta,.sd64-note{font-size:.875rem}.sd64-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.6rem;margin:1rem 0}.sd64-stats>div{border-inline-start:2px solid var(--edge,currentColor);padding-inline-start:.6rem;min-width:0}.sd64-stats dd{margin:0;font-size:1.1rem;font-weight:650;font-variant-numeric:tabular-nums}.sd64-stats dt{font-size:.85rem}
+.sd64 meter{display:block;width:100%;max-width:34rem;height:.8rem}.sd64 .sd64-warning{font-weight:650}.sd64 button{min-height:44px;max-width:100%;white-space:normal}.sd64 :focus-visible{outline:2px solid currentColor;outline-offset:3px}
+@media(max-width:580px){.sd64-cards{grid-template-columns:minmax(0,1fr)}.sd64-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.sd64-stats>div:first-child{grid-column:1/-1}}
+.ops64{margin:14px 0;padding:16px 18px;min-width:0}.ops64>summary{cursor:pointer;font-size:1.04rem;font-weight:650}.ops64>summary small{font-weight:400;margin-left:10px}.ops64-intro,.ops64 #ops64Note{font-size:.9em}.ops64-tabs,.ops64-actions{display:flex;flex-wrap:wrap;gap:7px}.ops64-tabs button[aria-pressed=true]{background:#2462ad;color:white}.ops64 h3{margin:18px 0 8px}.ops64 label{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.ops64 select{font:inherit;background:var(--card);color:inherit;max-width:100%;padding:5px;border:1px solid currentColor;border-radius:6px}.ops64 ul{list-style:none;padding:0;display:grid;gap:6px;margin:9px 0 14px}.ops64 li{padding:7px 10px;border-inline-start:2px solid #6b90ba;overflow-wrap:anywhere;line-height:1.38}.ops64 [hidden]{display:none!important}.ops64 button:focus-visible,.ops64 summary:focus-visible,.ops64 select:focus-visible{outline:2px solid #4295f8;outline-offset:3px}@media(max-width:540px){.ops64>summary small{display:block;margin-left:1rem}.ops64-tabs button{font-size:.84em}}
+.orbit65-services{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px;margin-block:8px}
+.orbit65-service{padding:10px;border:1px solid var(--line,#444);border-radius:8px;min-width:0;overflow-wrap:anywhere}
+.orbit65-service h4{margin:0 0 6px}
+.orbit65-resource{display:grid;grid-template-columns:minmax(0,1fr) auto 42px;gap:6px;align-items:center;margin-block:4px}
+.orbit65-resource button,.orbit65-service button{white-space:normal;overflow-wrap:anywhere;min-width:0}
+.orbit65-star{min-height:36px;font-size:1.15em}
+.orbit65-resource span{font-size:.85em}
+@media(max-width:500px){.orbit65-resource{grid-template-columns:minmax(0,1fr) 42px}.orbit65-resource span{grid-row:2;grid-column:1}.orbit65-star{grid-row:1;grid-column:2}}
+
+#ops65Detail{min-width:0;overflow-wrap:anywhere}#ops65Detail .diag65-section{border-top:1px solid var(--line,#85909c40);padding:.5rem 0}#ops65Detail h4{margin:.5rem 0}#ops65Detail select,#ops65Detail input{max-width:100%;box-sizing:border-box}#ops65Detail select,#ops65Detail input,#ops65Detail button{min-height:36px}#ops65Detail button{white-space:normal}#ops65Detail ul{padding-inline-start:1.35rem}
+.release68{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}.release68 button{min-height:36px}#orb-prefs label{display:block;margin:10px 0}
+/* ORBIT_RELEASE_CSS */
+</style>
+<aside></aside><main></main><dialog></dialog><div hidden id="toast"></div>
+<script>
+const icons={"activity": "<svg\n  class=\"lucide lucide-activity\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\" />\n</svg>", "arrow-up-right": "<svg\n  class=\"lucide lucide-arrow-up-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M7 7h10v10\" />\n  <path d=\"M7 17 17 7\" />\n</svg>", "binary": "<svg\n  class=\"lucide lucide-binary\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect x=\"14\" y=\"14\" width=\"4\" height=\"6\" rx=\"2\" />\n  <rect x=\"6\" y=\"4\" width=\"4\" height=\"6\" rx=\"2\" />\n  <path d=\"M6 20h4\" />\n  <path d=\"M14 10h4\" />\n  <path d=\"M6 14h2v6\" />\n  <path d=\"M14 4h2v6\" />\n</svg>", "box": "<svg\n  class=\"lucide lucide-box\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\" />\n  <path d=\"m3.3 7 8.7 5 8.7-5\" />\n  <path d=\"M12 22V12\" />\n</svg>", "bridge": "<svg\n  class=\"lucide lucide-bridge\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 9.728V16\" />\n  <path d=\"M14 9.728V16\" />\n  <path d=\"M18 20V4\" />\n  <path d=\"m22 11-4-4A7.5 7.5 0 0 1 6 7l-4 4\" />\n  <path d=\"M22 16H2\" />\n  <path d=\"M6 20V4\" />\n</svg>", "bus": "<svg\n  class=\"lucide lucide-bus\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 6v6\" />\n  <path d=\"M15 6v6\" />\n  <path d=\"M2 12h19.6\" />\n  <path d=\"M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3\" />\n  <circle cx=\"7\" cy=\"18\" r=\"2\" />\n  <path d=\"M9 18h5\" />\n  <circle cx=\"16\" cy=\"18\" r=\"2\" />\n</svg>", "check": "<svg\n  class=\"lucide lucide-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20 6 9 17l-5-5\" />\n</svg>", "circle-stop": "<svg\n  class=\"lucide lucide-circle-stop\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <rect x=\"9\" y=\"9\" width=\"6\" height=\"6\" rx=\"1\" />\n</svg>", "clock-3": "<svg\n  class=\"lucide lucide-clock-3\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6h4\" />\n</svg>", "clock": "<svg\n  class=\"lucide lucide-clock\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6l4 2\" />\n</svg>", "cpu": "<svg\n  class=\"lucide lucide-cpu\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 20v2\" />\n  <path d=\"M12 2v2\" />\n  <path d=\"M17 20v2\" />\n  <path d=\"M17 2v2\" />\n  <path d=\"M2 12h2\" />\n  <path d=\"M2 17h2\" />\n  <path d=\"M2 7h2\" />\n  <path d=\"M20 12h2\" />\n  <path d=\"M20 17h2\" />\n  <path d=\"M20 7h2\" />\n  <path d=\"M7 20v2\" />\n  <path d=\"M7 2v2\" />\n  <rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\" />\n  <rect x=\"8\" y=\"8\" width=\"8\" height=\"8\" rx=\"1\" />\n</svg>", "delete": "<svg\n  class=\"lucide lucide-delete\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z\" />\n  <path d=\"m12 9 6 6\" />\n  <path d=\"m18 9-6 6\" />\n</svg>", "ellipsis": "<svg\n  class=\"lucide lucide-ellipsis\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"1\" />\n  <circle cx=\"19\" cy=\"12\" r=\"1\" />\n  <circle cx=\"5\" cy=\"12\" r=\"1\" />\n</svg>", "expand": "<svg\n  class=\"lucide lucide-expand\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m15 15 6 6\" />\n  <path d=\"m15 9 6-6\" />\n  <path d=\"M21 16v5h-5\" />\n  <path d=\"M21 8V3h-5\" />\n  <path d=\"M3 16v5h5\" />\n  <path d=\"m3 21 6-6\" />\n  <path d=\"M3 8V3h5\" />\n  <path d=\"M9 9 3 3\" />\n</svg>", "gpu": "<svg\n  class=\"lucide lucide-gpu\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M2 17h18a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H2\" />\n  <path d=\"M2 21V3\" />\n  <path d=\"M7 17v3a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-3\" />\n  <circle cx=\"16\" cy=\"11\" r=\"2\" />\n  <circle cx=\"8\" cy=\"11\" r=\"2\" />\n</svg>", "grid": "<svg\n  class=\"lucide lucide-grid\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M3 15h18\" />\n  <path d=\"M9 3v18\" />\n  <path d=\"M15 3v18\" />\n</svg>", "home": "<svg\n  class=\"lucide lucide-home\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" />\n  <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />\n</svg>", "image": "<svg\n  class=\"lucide lucide-image\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\" />\n  <circle cx=\"9\" cy=\"9\" r=\"2\" />\n  <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\" />\n</svg>", "images": "<svg\n  class=\"lucide lucide-images\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16\" />\n  <path d=\"M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2\" />\n  <circle cx=\"13\" cy=\"7\" r=\"1\" fill=\"currentColor\" />\n  <rect x=\"8\" y=\"2\" width=\"14\" height=\"14\" rx=\"2\" />\n</svg>", "layers": "<svg\n  class=\"lucide lucide-layers\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" />\n  <path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" />\n  <path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />\n</svg>", "layout-grid": "<svg\n  class=\"lucide lucide-layout-grid\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />\n</svg>", "list": "<svg\n  class=\"lucide lucide-list\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 5h.01\" />\n  <path d=\"M3 12h.01\" />\n  <path d=\"M3 19h.01\" />\n  <path d=\"M8 5h13\" />\n  <path d=\"M8 12h13\" />\n  <path d=\"M8 19h13\" />\n</svg>", "menu": "<svg\n  class=\"lucide lucide-menu\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M4 5h16\" />\n  <path d=\"M4 12h16\" />\n  <path d=\"M4 19h16\" />\n</svg>", "monitor": "<svg\n  class=\"lucide lucide-monitor\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\" />\n  <line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\" />\n  <line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\" />\n</svg>", "network": "<svg\n  class=\"lucide lucide-network\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\" />\n  <rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\" />\n  <rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\" />\n  <path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3\" />\n  <path d=\"M12 12V8\" />\n</svg>", "play": "<svg\n  class=\"lucide lucide-play\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />\n</svg>", "plus": "<svg\n  class=\"lucide lucide-plus\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"M12 5v14\" />\n</svg>", "power": "<svg\n  class=\"lucide lucide-power\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 2v10\" />\n  <path d=\"M18.4 6.6a9 9 0 1 1-12.77.04\" />\n</svg>", "refresh-cw": "<svg\n  class=\"lucide lucide-refresh-cw\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" />\n  <path d=\"M21 3v5h-5\" />\n  <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" />\n  <path d=\"M8 16H3v5\" />\n</svg>", "scale": "<svg\n  class=\"lucide lucide-scale\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 3v18\" />\n  <path d=\"m19 8 3 8a5 5 0 0 1-6 0zV7\" />\n  <path d=\"M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1\" />\n  <path d=\"m5 8 3 8a5 5 0 0 1-6 0zV7\" />\n  <path d=\"M7 21h10\" />\n</svg>", "search": "<svg\n  class=\"lucide lucide-search\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m21 21-4.34-4.34\" />\n  <circle cx=\"11\" cy=\"11\" r=\"8\" />\n</svg>", "server": "<svg\n  class=\"lucide lucide-server\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\" />\n  <rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\" />\n  <line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\" />\n  <line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\" />\n</svg>", "shrink": "<svg\n  class=\"lucide lucide-shrink\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m15 15 6 6m-6-6v4.8m0-4.8h4.8\" />\n  <path d=\"M9 19.8V15m0 0H4.2M9 15l-6 6\" />\n  <path d=\"M15 4.2V9m0 0h4.8M15 9l6-6\" />\n  <path d=\"M9 4.2V9m0 0H4.2M9 9 3 3\" />\n</svg>", "summary": "<svg\n  class=\"lucide lucide-summary\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 4H7\" />\n  <path d=\"m18 16 3 3-3 3\" />\n  <path d=\"M3 4v13a2 2 0 0 0 2 2h16\" />\n  <path d=\"M7 14h7\" />\n  <path d=\"M7 9h12\" />\n</svg>", "table": "<svg\n  class=\"lucide lucide-table\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 3v18\" />\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M3 15h18\" />\n</svg>", "terminal": "<svg\n  class=\"lucide lucide-terminal\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 19h8\" />\n  <path d=\"m4 17 6-6-6-6\" />\n</svg>", "text": "<svg\n  class=\"lucide lucide-text\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M21 5H3\" />\n  <path d=\"M15 12H3\" />\n  <path d=\"M17 19H3\" />\n</svg>", "thermometer": "<svg\n  class=\"lucide lucide-thermometer\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0\" />\n</svg>", "type": "<svg\n  class=\"lucide lucide-type\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 4v16\" />\n  <path d=\"M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2\" />\n  <path d=\"M9 20h6\" />\n</svg>", "x": "<svg\n  class=\"lucide lucide-x\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M18 6 6 18\" />\n  <path d=\"m6 6 12 12\" />\n</svg>"}, i=n=>icons[n]||'', $=s=>document.querySelector(s),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+let rows=[],prev=new Map(),mode=0,filter=0,q='',last=0,error='',busy=false,night=matchMedia('(prefers-color-scheme: dark)').matches
+const parts=['Все','VM','LXC','Шаблоны'],tabs=['Обзор','Мониторинг','Хранилища'],colors=['#248aff','#9c71ff','#f89935','#10bca7'],root=parent.location.origin+'/'
+function change(j){chartHover=lockedTime=null;scrollTo(0,0);mode=j;status61='all';filter=0;q='';$('aside').classList.remove('open');draw()}
+function toggle(){night=!night;draw()}
+function native(){parent.orbitShow(false)}
+function openConsole(id,serial=false){
+let m=rows.find(x=>x.vmid===id)
+if(!m||stale()||m.status!='running'||m.template)return
+let url=new URL(root)
+url.search=new URLSearchParams({node:m.node,vmid:id,vmname:m.name||'',console:m.type=='lxc'?'lxc':'kvm',...(m.type=='lxc'||serial?{xtermjs:1}:{novnc:1}),resize:'scale'})
+showConsole(m,url.href)}
+const gb=x=>x==null?'—':(x/1073741824).toLocaleString('ru',{maximumFractionDigits:2})+' ГиБ',pct=x=>x==null?'—':(x*100).toFixed(1)+' %',rate=(x,n=false)=>x==null?'—':(x*(n?8:1)/1e6).toFixed(2)+(n?' Мбит/с':' МБ/с')
+function bar(val){return '<div class="meter"><div style="background:'+colors[val>.85?2:0]+';width:'+Math.min(100,(val||0)*100)+'%"></div></div>'}
+function guests(){return rows.filter(m=>['qemu','lxc'].includes(m.type)).sort((a,b)=>a.vmid-b.vmid)}
+/* Orbit 6.1: strictly presentation-only. Never fetch, persist or use these hints to authorize a command. */
+let status61='all', view61=new Map;
+const orbit61=(()=>{
+ const liveGuest=m=>m&&(m.type==='qemu'||m.type==='lxc')&&[undefined,0,false,'0'].includes(m.template);
+ const validUid=v=>typeof v==='string'&&v.length===20&&/^[a-z2-7]+$/.test(v);
+ const pair=m=>!!(m&&validUid(m.uid)&&(typeof m.rtime==='string'&&/^[1-9][0-9]{0,14}$/.test(m.rtime)&&!/[\r\n]/.test(m.rtime)||Number.isSafeInteger(m.rtime)&&m.rtime>0&&m.rtime<1e15));
+ const aged=()=>stale()||!Number.isSafeInteger(last)||last>Date.now();
+ const index=(ms,old)=>{const ids=new Map,uids=new Map,out=new Map;for(const m of ms){ids.set(m.vmid,(ids.get(m.vmid)||0)+1);if(validUid(m.uid))uids.set(m.uid,(uids.get(m.uid)||0)+1)}for(const m of ms){const ok=liveGuest(m)&&Number.isSafeInteger(m.vmid)&&m.vmid>=100&&m.vmid<=999999999&&m.id===m.type+'/'+m.vmid&&typeof m.node==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9.-]{0,62}$/.test(m.node)&&!m.node.includes('..')&&ids.get(m.vmid)===1&&pair(m)&&uids.get(m.uid)===1;out.set(m,!liveGuest(m)?'Шаблон / не применяется':old?'Нет свежих данных':ok?'ID подтверждён в списке':'Нет подтверждения ID')}return out};
+ const state=m=>!liveGuest(m)?null:m.status==='running'?'running':m.status==='stopped'?'stopped':'other';
+ const states=Object.freeze({all:'Все состояния',running:'Работают',stopped:'Выключены',other:'Другие'});
+ const match=(m,key)=>key==='all'||Object.hasOwn(states,key)&&state(m)===key;
+ const chipHTML=()=>Object.entries(states).map(([v,t])=>'<button type="button" class="chip61" data-state61="'+v+'" aria-pressed="'+(v===status61)+'" onclick="choose61(\''+v+'\')">'+t+'</button>').join('');
+ const hint=(ms,old,idx)=>{const guests=ms.filter(liveGuest);if(old)return 'Нет свежих данных об ID.';if(!guests.length)return 'Нет доступных гостей для проверки ID.';return 'Постоянный ID в списке Proxmox: '+guests.filter(m=>idx.get(m)==='ID подтверждён в списке').length+' из '+guests.length+' гостей (без шаблонов).'};
+ const space=(s,old)=>{const u=s?.disk,t=s?.maxdisk;if(old||!['available','active','online'].includes(s?.status)||!Number.isFinite(u)||!Number.isFinite(t)||t<=0||u<0||u>t)return null;return {used:u,total:t,free:t-u}};
+ const storage=(list,old)=>{const cards=list.map(m=>{const s=space(m,old);return '<article class="card"><h3>'+esc(m.storage)+'</h3><small>'+esc(m.node)+' · '+esc(m.status||'Статус неизвестен')+'</small>'+(s?'<div class="space61"><b>Свободно по расчёту '+gb(s.free)+'</b><small>Занято '+gb(s.used)+' из '+gb(s.total)+'</small></div>'+bar(s.used/s.total):'<p class="space61">'+(old?'Нет свежих данных':'Недостаточно данных для расчёта места')+'</p>')+(m.storage==='local'&&m.node==='__ORBIT_NODE__'?'<small class="mount61">Для local это «всего минус занято»: результат может включать резерв файловой системы. Это оценка, а не гарантированное доступное место.</small>':'')+'</article>'}).join('');return '<div class="grid storage61">'+cards+'</div>'+(cards?'':'<p class="sub">'+(old?'Нет свежего списка хранилищ.':'В списке Proxmox нет доступных хранилищ.')+'</p>')};
+ return {pair,aged,index,hint,match,chipHTML,space,storage,states}
+})();
+function choose61(state){if(!Object.hasOwn(orbit61.states,state))return;status61=state;for(const b of document.querySelectorAll('[data-state61]'))b.setAttribute('aria-pressed',String(b.dataset.state61===state));paint()}
+
+/* Orbit 6.2 Workbench */
+/* Orbit: read-only, browser-memory-only what-if calculation; takes a sample already on screen. */
+const orbitResourcePlanner = (() => {
+  'use strict';
+  const G=1024**3, bytes=n=>Number.isSafeInteger(n)&&n>=0;
+  function calculate(sample, selection=[]) {
+    const {rows,node,old,last,now}=sample||{};
+    const out={verdict:'unknown',reason:'stale',total:null,used:null,reserve:null,additional:null,projected:null,free:null,choices:[],selected:[],dropped:0};
+    if(old!==false||!bytes(last)||last===0||!bytes(now)||last>now||now-last>16000||!Array.isArray(rows))return out;
+    const hosts=rows.filter(r=>r?.type==='node'&&r.node===node);
+    if(typeof node!=='string'||!node||hosts.length!==1||hosts[0].status!=='online')return {...out,reason:'node'};
+    const {mem,maxmem}=hosts[0]; if(!bytes(mem)||!bytes(maxmem)||maxmem===0||mem>maxmem)return {...out,reason:'node'};
+    const counts=new Map();
+    for(const g of rows)if(g&&['qemu','lxc'].includes(g.type))counts.set(g.vmid,1+(counts.get(g.vmid)||0));
+    const choices=[];
+    for(const g of rows){
+      if(!g||g.node!==node||g.status!=='stopped'||!['qemu','lxc'].includes(g.type)||![undefined,false,0,'0'].includes(g.template))continue;
+      if(!Number.isSafeInteger(g.vmid)||g.vmid<100||g.vmid>999999999||g.id!==g.type+'/'+g.vmid||counts.get(g.vmid)!==1)continue;
+      const name=typeof g.name==='string'?g.name:'';
+      const key=JSON.stringify([node,g.type,g.vmid,name,typeof g.uid==='string'?g.uid:null,g.rtime??null]);
+      choices.push({key,vmid:g.vmid,type:g.type,name,max:bytes(g.maxmem)&&g.maxmem>0?g.maxmem:null});
+    }
+    choices.sort((a,b)=>a.vmid-b.vmid);
+    const wanted=new Set(selection), selected=choices.filter(g=>wanted.has(g.key)),dropped=wanted.size-selected.length;
+    const result={...out,reason:null,used:mem,total:maxmem,reserve:Math.max(G,Math.ceil(maxmem/10)),choices,selected:selected.map(g=>g.key),dropped};
+    if(dropped)return {...result,verdict:'review'};
+    if(!selected.length)return {...result,verdict:'empty'};
+    if(selected.some(g=>g.max===null))return {...result,reason:'limit'};
+    const additional=selected.reduce((sum,g)=>sum+g.max,0), projected=mem+additional;
+    if(!bytes(projected))return {...result,reason:'limit'};
+    const free=maxmem-projected;
+    return {...result,additional,projected,free,verdict:free<0?'over':free<result.reserve?'reserve':'headroom'};
+  }
+  const num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2});
+  const fmt=b=>b>0&&b<G/100?'менее 0,01 ГиБ':num.format(b/G)+' ГиБ';
+  function mount(container,read) {
+    const doc=container.ownerDocument, element=(tag,txt,cls)=>{const e=doc.createElement(tag);if(txt)e.textContent=txt;if(cls)e.className=cls;return e};
+    const details=element('details',null,'rp63'),summary=element('summary','Планировщик памяти');
+    const base=element('p'),options=element('fieldset',null,'rp63-options'),legend=element('legend','Выключенные машины'),grid=element('div',null,'rp63-grid');
+    options.append(legend,grid);
+    const status=element('p',null,'rp63-result'),rule=element('p',null,'rp63-note');
+    status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.setAttribute('aria-atomic','true');
+    rule.textContent='К занятой сейчас памяти прибавляем лимиты выбранных машин. Резерв для хоста: большее из 1 ГиБ и 10% памяти. Ballooning может снизить расход, а работающие машины могут запросить больше. Это оценка ОЗУ, не гарантия запуска.';
+    details.append(summary,base,options,status,rule);container.replaceChildren(details);
+    let selected=new Set(),choiceNodes=new Map(),signature=null,review=false,dead=false,timer;
+    const set=(el,text)=>{if(el.textContent!==text)el.textContent=text};
+    function update(){
+      if(dead)return;clearTimeout(timer);
+      const sample=read(),now=Date.now(),m=calculate({...sample,now},selected);
+      if(m.reason==='stale'||m.reason==='node'){review=false;selected.clear()}else{if(m.dropped)review=true;selected=new Set(m.selected)}
+      if(m.reason!=='stale'&&Number.isSafeInteger(sample?.last)&&sample.last<=now&&now-sample.last<=16000){
+        timer=setTimeout(update,sample.last+16001-now);
+      }
+      set(base,m.total===null?'Память узла: нет данных.':'Занято сейчас: '+fmt(m.used)+' из '+fmt(m.total)+' · Рекомендуемый резерв: '+fmt(m.reserve)+'.');
+      const sign=JSON.stringify(m.choices.map(g=>[g.key,g.max]));
+      if(sign!==signature){
+        const prev=[...choiceNodes].find(([,e])=>e===doc.activeElement)?.[0];
+        signature=sign;const next=new Map(),items=[];
+        for(const g of m.choices){
+          const label=element('label',null,'rp63-choice'),cb=element('input'),txt=element('span',(g.name||g.type.toUpperCase())+' · '+g.vmid+' · '+(g.max===null?'лимит неизвестен':fmt(g.max)));
+          cb.type='checkbox';cb.addEventListener('change',()=>{review=false;if(cb.checked)selected.add(g.key);else selected.delete(g.key);update()});label.append(cb,txt);items.push(label);next.set(g.key,cb);
+        }
+        grid.replaceChildren(...items);choiceNodes=next;
+        if(prev)(choiceNodes.get(prev)||summary).focus();
+      }
+      for(const [key,e]of choiceNodes)e.checked=selected.has(key);
+      options.hidden=m.choices.length===0;
+      let text='';
+      if(m.reason==='stale')text='Нет свежих данных. Оценка недоступна.';
+      else if(m.reason==='node')text='Нет достоверных данных об ОЗУ узла. Оценка недоступна.';
+      else if(review)text='Выбор изменился: машина запущена, заменена или больше не видна. Проверь выбор заново.';
+      else if(m.reason==='limit')text='Лимит ОЗУ не определён. Оценка недоступна.';
+      else if(m.verdict==='empty')text=m.choices.length?'Выбери выключенные машины, чтобы оценить запас ОЗУ.':'На этом узле нет доступных выключенных машин.';
+      else{
+        const result=m.verdict==='over'?'Не хватает '+fmt(-m.free)+' физической памяти.':'Останется '+fmt(m.free)+(m.verdict==='reserve'?', это ниже рекомендуемого резерва.':' с учётом выбранных лимитов.');
+        text=result+' На выбранные машины: '+fmt(m.additional)+'; всего по оценке: '+fmt(m.projected)+'.';
+      }
+      set(status,text);
+    }
+    function destroy(){if(dead)return;dead=true;clearTimeout(timer);selected.clear();choiceNodes.clear();container.replaceChildren()}
+    update();return {update,destroy};
+  }
+  return {calculate,mount};
+})();
+/* Orbit 6.3 candidate, embedded + synthetic tests only. No transport or storage.
+   See CONTRACT.md. This adapter does NOT know whether an archive exists. */
+const backup63=(()=>{
+ const LIMIT=50,SPAN=30*24*3600,MAX=253402300799;
+ const time=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX;
+ function windowAt(now){if(!time(now)||now<SPAN)throw RangeError('time');return {since:now-SPAN,until:now};}
+ function path(now){
+  const w=windowAt(now);
+  return 'nodes/__ORBIT_NODE__/tasks?typefilter=vzdump&source=archive&limit=50&since='+w.since+'&until='+w.until;
+ }
+ function status(x){
+  if(typeof x!=='string'||x===''||x==='0'||x.length>4096||x==='RUNNING'||x==='unexpected status')return 'unknown';
+  if(x==='OK')return 'ok';
+  if(/^WARNINGS: [0-9]+$/.test(x))return 'warning';
+  return 'error'; // arbitrary free-text PVE errors: discard text, including paths and URLs
+ }
+ function shape(row,w){
+  if(!row||row.node!=='__ORBIT_NODE__'||row.type!=='vzdump'||!time(row.starttime)||!time(row.endtime)||row.starttime<w.since||row.endtime> w.until||row.endtime<row.starttime)return null;
+  if(typeof row.upid!=='string'||row.upid.length>512)return null;
+  const m=/^UPID:__ORBIT_NODE__:[0-9a-f]{8}:[0-9a-f]{8,9}:([0-9a-f]{8}):vzdump:([0-9]{0,9}):[^:\s/]+:$/i.exec(row.upid);
+  if(!m||m[0]!==row.upid||!row.upid.startsWith('UPID:__ORBIT_NODE__:')||!row.upid.includes(':vzdump:')||parseInt(m[1],16)!==row.starttime)return null;
+  const id=row.id??'';
+  if(typeof id!=='string'&&!Number.isSafeInteger(id))return null;
+  const canon=String(id);if(m[2]!==canon)return null;
+  const vmid=canon===''?null:Number(canon);
+  if(vmid!==null&&(String(vmid)!==canon||vmid<100||vmid>999999999))return null;
+  return {vmid,end:row.endtime,outcome:status(row.status)};
+ }
+ function snapshot(rows,now){
+  const w=windowAt(now);
+  if(!Array.isArray(rows)||rows.length>LIMIT)throw TypeError('task list');
+  let ignored=0,duplicates=0,unattributed=0;
+  const unique=new Map(),guests=new Map();
+  const blank=()=>({ok:null,error:null,warning:null,unknown:null});
+  const noId=blank();
+  for(const row of rows){
+   const rec=shape(row,w);if(!rec){ignored++;continue;}
+   const prior=unique.get(row.upid);
+   if(prior){
+    prior.count++;
+    if(rec.end!==prior.rec.end||rec.outcome!==prior.rec.outcome||rec.vmid!==prior.rec.vmid)prior.conflict=true;
+   }else unique.set(row.upid,{rec,count:1,conflict:false});
+  }
+  for(const {rec,count,conflict} of unique.values()){
+   if(conflict){ignored+=count;continue;}
+   duplicates+=count-1;
+   let bucket;
+   if(rec.vmid===null){++unattributed;bucket=noId;}else{
+    if(!guests.has(rec.vmid))guests.set(rec.vmid,{vmid:rec.vmid,...blank()});bucket=guests.get(rec.vmid);
+   }
+   bucket[rec.outcome]=Math.max(bucket[rec.outcome]??0,rec.end);
+  }
+  return {schema:1,checkedAt:now,...w,limit:LIMIT,returned:rows.length,atLimit:rows.length===LIMIT,ignored,duplicates,unattributed,noId,
+   guests:[...guests.values()].sort((a,b)=>a.vmid-b.vmid),archiveEvidence:'not_checked'};
+ }
+ function failure(e){
+  const raw=typeof e?.message==='string'?e.message.slice(0,20):'';
+  if(e?.status===403||/^403(?:\D|$)/.test(raw))return 'forbidden';
+  if(e?.status===401||/^401(?:\D|$)/.test(raw))return 'session';
+  return 'unavailable';
+ }
+ function age(checkedAt,now){
+  if(!time(checkedAt)||!time(now))return 'unavailable';
+  return now<checkedAt?'clock':now-checkedAt>120?'stale':'fresh';
+ }
+ return Object.freeze({path,snapshot,failure,age});
+})();
+/* Injectable interface only. Register once on a known button in the embedded trusted panel.
+   No globals/network/timers/polling. Caller supplies the existing Orbit api and backup63. */
+function readOnClick({button,active,clock,plan,api,display}){
+ let disposed=false,busy=false;
+ const visible=()=>!disposed&&active()===true;
+ async function click(e){
+  if(e?.type!=='click'||e.currentTarget!==button||e.isTrusted!==true||busy||!visible())return;
+  busy=true;
+  try{
+   const now=clock(),path=plan.path(now);
+   display({state:'loading'});
+   if(!visible())return;
+   const data=await api(path,'GET');
+   if(visible())display({state:'ready',data:plan.snapshot(data,now)});
+  }catch(error){if(visible())display({state:plan.failure(error)});}
+  finally{busy=false;}
+ }
+ button.addEventListener('click',click);
+ return ()=>{disposed=true;button.removeEventListener('click',click);};
+}
+const workbench62=(()=>{
+ const now=()=>Math.floor(Date.now()/1000);
+ // Stock native page is the parent. The Orbit desk itself is its same-origin about:srcdoc.
+ function frame(){try{const f=window.frameElement,l=parent.location;return location.href==='about:srcdoc'&&l.protocol==='https:'&&l.pathname==='/'&&!new URLSearchParams(l.search).has('console')&&root===l.origin+'/'&&f?.isConnected&&f.matches('iframe.ob-desk')&&f.hasAttribute('srcdoc')&&f.contentWindow===window&&f.ownerDocument===parent.document?f:null}catch{return null}}
+ function shown(){const f=frame();return !!f&&!f.hidden&&f.getClientRects().length>0&&!document.hidden&&!disposed}
+ function session(){try{const p=parent.Proxmox;return shown()&&p?.Utils?.authOK?.()&&typeof p.UserName==='string'&&/^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$/.test(p.UserName)?p.UserName:null}catch{return null}}
+ const home=()=>!stale()&&rows.filter(n=>n?.type==='node'&&n.node==='__ORBIT_NODE__').length===1&&rows.some(n=>n?.type==='node'&&n.node==='__ORBIT_NODE__'&&n.status==='online');
+ let planner=null,planBox=null,planUser=null,bview=null,watcher=null;
+ const txt=(el,v)=>{if(el&&el.textContent!==v)el.textContent=v};
+ function dropPlan(){if(planner)planner.destroy();planner=planBox=planUser=null}
+ function stopRead(v){if(v?.disarm){v.disarm();v.disarm=null}if(v?.c){v.c.abort();v.c=null}clearTimeout(v?.timer);if(v){v.timer=0;v.data=null;v.state='idle'} }
+ function dropBackup(){const v=bview;bview=null;if(!v)return;stopRead(v);v.box.removeEventListener('toggle',v.toggle);v.btn.disabled=true;txt(v.note,'Загрузите журнал, когда понадобится.');txt(v.list,'')}
+ function leave(){dropBackup();dropPlan();watcher?.disconnect();watcher=null}
+ const date=t=>new Date(t*1000).toLocaleString('ru');
+ function outcome(v){return [['ok','Успешно'],['error','Ошибка'],['warning','С предупреждениями'],['unknown','Неизвестный исход']].filter(([k])=>v[k]!==null).map(([k,name])=>name+': '+date(v[k])).join(' · ')}
+ function content(d){
+  const a=d.guests.map(g=>'VMID '+g.vmid+'\n'+outcome(g));
+  if(d.unattributed)a.push('Без конкретного VMID ('+d.unattributed+')\n'+outcome(d.noId));
+  if(!a.length)a.push('В этой выборке не найдено подтверждённых записей о завершённых заданиях. Это не означает, что резервных копий нет.');
+  if(d.ignored)a.push('Не подтверждено или отброшено записей: '+d.ignored+'.');if(d.duplicates)a.push('Повторяющихся записей: '+d.duplicates+'.');
+  if(d.atLimit)a.push('Достигнут предел 50 записей; это не весь журнал.');
+  return a.join('\n\n')
+ }
+ const allowed=v=>bview===v&&mode===2&&!!v.user&&session()===v.user&&home()&&v.box.isConnected&&v.box.open&&v.btn.isConnected&&v.btn.getClientRects().length>0&&$('#wbBackup')===v.box;
+ const errs={forbidden:'Недостаточно прав для просмотра журнала. Права не менялись.',session:'Сеанс Proxmox истёк. Войдите штатно.',unavailable:'Не удалось получить журнал. Повторите вручную.'};
+ function renderB(v){if(bview!==v)return;const ok=allowed(v);v.btn.disabled=!ok||v.state==='loading';
+  if(!ok){txt(v.list,'');txt(v.note,'Нужен действующий сеанс и свежие данные узла __ORBIT_NODE__.');return}
+  if(v.state==='ready'){const d=v.data,age=backup63.age(d.checkedAt,now());if(age!=='fresh'){txt(v.list,'');txt(v.note,(age==='clock'?'Разошлись часы.':'Снимок устарел.')+' Последний запрос: '+date(d.checkedAt)+'.');return}
+   txt(v.note,'Снимок: '+date(d.checkedAt)+' · завершённые задачи за 30 дней · в ответе: '+d.returned+' из максимум 50.');txt(v.list,content(d));return}
+  txt(v.list,'');txt(v.note,v.state==='loading'?'Читаю журнал узла __ORBIT_NODE__…':errs[v.state]||'Видимые завершённые задания за 30 дней, до 50 записей. Журнал ещё не загружен.')
+ }
+ async function request(v,path,method){const until=Number(new URLSearchParams(path.split('?')[1]).get('until'));if(!allowed(v)||method!=='GET'||!Number.isSafeInteger(until)||Math.abs(now()-until)>1||path!==backup63.path(until)||v.c)throw Error('scope');
+  const c=v.c=new AbortController();let reader=null;v.timer=setTimeout(()=>c.abort(),8000);
+  try{
+   const r=await fetch(root+'api2/json/'+path,{method:'GET',mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',signal:c.signal});
+   if(!allowed(v)||c.signal.aborted)throw Error('changed');
+   if(!r.ok){const err=Error('read');err.status=r.status;throw err}reader=r.body?.getReader();if(!reader)throw Error('body');
+   let size=0,s='';const d=new TextDecoder('utf-8',{fatal:true});
+   for(;;){const part=await reader.read();if(!allowed(v)||c.signal.aborted)throw Error('changed');if(part.done)break;if((size+=part.value.byteLength)>262144){c.abort();throw Error('size')}s+=d.decode(part.value,{stream:true})}
+   s+=d.decode();const payload=JSON.parse(s);if(!Array.isArray(payload?.data)||payload.data.length>50)throw Error('shape');return payload.data;
+  }finally{if(reader)reader.releaseLock();if(v.c===c){clearTimeout(v.timer);v.timer=0;v.c=null}}
+ }
+ function backup(){const box=$('#wbBackup'),btn=$('#wbRead'),note=$('#wbMsg'),list=$('#wbRows'),user=session();
+  if(!box?.isConnected||!btn||!note||!list){dropBackup();return}
+  if(bview&&(bview.box!==box||bview.user!==user||bview.btn!==btn))dropBackup();
+  if(!bview){const v=bview={box,btn,note,list,user,state:'idle',data:null,disarm:null,c:null,timer:0};v.toggle=()=>{if(!v.box.open){stopRead(v);renderB(v)}else paint()};box.addEventListener('toggle',v.toggle)}
+  const v=bview;if(!allowed(v)){stopRead(v);renderB(v);return}
+  if(!v.disarm)v.disarm=readOnClick({button:btn,active:()=>allowed(v),clock:now,plan:backup63,api:(p,m)=>request(v,p,m),display:x=>{if(!allowed(v))return;v.state=x.state;v.data=x.state==='ready'?x.data:null;renderB(v)}});
+  renderB(v)
+ }
+ function paint(){
+  if(!shown()){leave();return}
+  if(!watcher&&typeof MutationObserver==='function'){const f=frame();if(f){watcher=new MutationObserver(()=>{if(!shown())leave();else paint()});watcher.observe(f,{attributes:true,attributeFilter:['hidden']})}}
+  if(mode===0){dropBackup();const box=$('#wbPlanner'),user=session();if(!box?.isConnected||!box.ownerDocument||!user){dropPlan();return}
+   if(planBox!==box||planUser!==user){dropPlan();planBox=box;planUser=user;planner=orbitResourcePlanner.mount(box,()=>({rows,node:'__ORBIT_NODE__',last,old:!session()||planUser!==session()||!shown()||stale(),now:Date.now()}))}
+   else planner?.update();return}
+  dropPlan();if(mode===2)backup();else dropBackup()
+ }
+ return Object.freeze({paint,leave})
+})();
+
+/* End 6.2 Workbench */
+/* Orbit 6.4 operations desk */
+/* Orbit 6.4 operational intelligence: pure, read-only view over fresh cluster/resources
+   and already-loaded fresh collector sample. No guest agent, storage activation or inventory. */
+const opsHealth64=(()=>{
+ 'use strict';
+ const G=2**30, num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}), arr=x=>Array.isArray(x)?x:[],
+ finite=n=>typeof n==='number'&&Number.isFinite(n),
+ bytes=n=>Number.isSafeInteger(n)&&n>=0,
+ safeName=s=>typeof s==='string'&&s.length<=64&&/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(s)&&!s.includes('..'),
+ label=s=>typeof s==='string'&&s.length<=100&&/^[\p{L}\p{N}_. -]+$/u.test(s)?s:null,
+ fmt=n=>bytes(n)?n>0&&n<G/100?'менее 0,01 ГиБ':num.format(n/G)+' ГиБ':'нет данных',
+ pct=n=>finite(n)&&n>=0&&n<=1?num.format(n*100)+' %':'нет данных',
+ speed=(n,mult)=>finite(n)&&n>=0&&n<1e15?num.format(n*mult/1e6)+(mult===8?' Мбит/с':' МБ/с'):'нет данных',
+ up=s=>['available','online','active'].includes(s),
+ validRatio=(n,t)=>bytes(n)&&bytes(t)&&t>0&&n<=t,
+ vmType=g=>['qemu','lxc'].includes(g?.type),
+ validVm=g=>vmType(g)&&g.node==='__ORBIT_NODE__'&&[undefined,false,0,'0'].includes(g.template)&&Number.isSafeInteger(g.vmid)&&g.vmid>=100&&g.vmid<=999999999&&g.id===g.type+'/'+g.vmid,
+ vmStatus=s=>typeof s==='string'&&['running','stopped','paused','suspended','unknown'].includes(s)?s:null,
+ state=s=>s==='running'?'Работает':s==='stopped'?'Выключена':s==='paused'?'Приостановлена':s==='suspended'?'Сохранена':s==='unknown'?'Неизвестен (unknown)':'не передан или не распознан',
+ v4=s=>typeof s==='string'&&/^(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}$/.test(s)&&s.split('.').every(p=>Number(p)<=255),
+ storageType=s=>s==='lvm'?'выделено под логические тома, не объём файлов внутри ВМ':s==='lvmthin'?'занято по счётчикам пула thin; не сумма объёмов файлов и не обещание свободного места для всех ВМ':'занято по счётчикам Proxmox; это не подтверждение места под конкретный архив',
+ types=r=>new Set((typeof r?.content==='string'?r.content.split(','):arr(r?.content)).filter(s=>typeof s==='string').map(s=>s.trim()));
+ function project(g){
+  const copy={id:g.id,vmid:g.vmid,title:(label(g.name)||'Без имени')+' · '+(g.type==='qemu'?'VM':'LXC')+' '+g.vmid,type:g.type,status:vmStatus(g.status)};
+  for(const key of ['maxcpu','maxmem','mem','disk','maxdisk','uptime'])copy[key]=bytes(g[key])?g[key]:null;
+  for(const key of ['cpu','netinRate','netoutRate','diskreadRate','diskwriteRate'])copy[key]=finite(g[key])&&g[key]>=0?g[key]:null;
+  // cluster/resources normally has no guest IP. Explicit IPv4 field only; never infer or query QGA.
+  copy.ip=v4(g.ip)?g.ip:null;
+  return Object.freeze(copy);
+ }
+ function guests(rows){
+  const a=arr(rows),counts=new Map();
+  for(const g of a)if(vmType(g))counts.set(g.vmid,(counts.get(g.vmid)||0)+1);
+  return a.filter(g=>validVm(g)&&counts.get(g.vmid)===1).map(project).sort((a,b)=>a.vmid-b.vmid);
+ }
+ function passport(g){
+  if(!g||!Number.isSafeInteger(g.vmid)||!vmType(g)||g.id!==g.type+'/'+g.vmid)return ['Паспорт недоступен.'];
+  const live=g.status==='running', n=typeof g.maxcpu==='number'&&g.maxcpu>0?g.maxcpu+' vCPU':'нет данных';
+  return [
+   'Состояние: '+state(g.status)+' · узел __ORBIT_NODE__',
+   'CPU: '+n+(live?' · загрузка '+pct(g.cpu):''),
+   'ОЗУ: лимит '+fmt(g.maxmem)+(live?' · использовано '+fmt(g.mem):''),
+   'Диск: заявленный общий объём '+fmt(g.maxdisk)+(live?' · занято по счётчикам Proxmox '+fmt(g.disk):'')+'. Состав дисков не передаётся в списке ресурсов.',
+   'Сеть: IP '+(v4(g.ip)?g.ip+' (явное поле ip в списке; доступность не проверялась)':'неизвестен (адрес не передан или не распознан)')+'. Список интерфейсов не передаётся в списке ресурсов.',
+   ...(live?['Скорость сети, приём / передача: '+speed(g.netinRate,8)+' / '+speed(g.netoutRate,8), 'Скорость диска, чтение / запись: '+speed(g.diskreadRate,1)+' / '+speed(g.diskwriteRate,1)]:[]),
+   'Источник: cluster/resources. Состав оборудования, гостевые ФС и адреса следует уточнять в штатном Proxmox.'
+  ];
+ }
+ function storages(rows){
+  const a=arr(rows).filter(r=>r?.type==='storage'),counts=new Map();
+  for(const r of a)counts.set(r.id,(counts.get(r.id)||0)+1);
+  return a.filter(r=>r.node==='__ORBIT_NODE__'&&safeName(r.storage)&&r.id==='storage/'+r.node+'/'+r.storage&&counts.get(r.id)===1).sort((a,b)=>a.storage.localeCompare(b.storage,'en'));
+ }
+ function health(rows,sample,now=Date.now()){
+  const out=[], nodes=arr(rows).filter(r=>r?.type==='node'&&r.node==='__ORBIT_NODE__');
+  if(nodes.length!==1)out.push('Узел __ORBIT_NODE__: недостаточно однозначных данных cluster/resources.');
+  else{
+   const n=nodes[0];
+   if(n.status!=='online')out.push('Узел __ORBIT_NODE__: '+(n.status==='offline'?'offline':'статус online не подтверждён')+' (cluster/resources).');
+   else{
+    if(validRatio(n.mem,n.maxmem)&&n.mem/n.maxmem>=.9)out.push('ОЗУ узла: '+pct(n.mem/n.maxmem)+' по cluster/resources; проверь запас перед запуском ВМ (ориентир 90 %).');
+    if(validRatio(n.disk,n.maxdisk)&&n.disk/n.maxdisk>=.9)out.push('Корень узла: '+pct(n.disk/n.maxdisk)+' по cluster/resources; проверь место.');
+   }
+  }
+  for(const r of storages(rows)){
+   if(!up(r.status)){if(['offline','unavailable','disabled'].includes(r.status))out.push(r.storage+': '+(r.status==='disabled'?'отключено':'недоступно')+' в cluster/resources.');continue}
+   if(validRatio(r.disk,r.maxdisk)&&r.disk/r.maxdisk>=.9)out.push(r.storage+': '+pct(r.disk/r.maxdisk)+' — '+storageType(r.plugintype)+' (cluster/resources, ориентир 90 %).');
+  }
+  for(const g of guests(rows)){
+   if(g.status==='running'&&validRatio(g.mem,g.maxmem)&&g.mem/g.maxmem>=.95)out.push(g.title+': ОЗУ '+pct(g.mem/g.maxmem)+' от лимита по текущему счётчику; высокий расход не доказывает сбой (ориентир 95 %).');
+   else if(g.status==='unknown')out.push(g.title+': Proxmox сообщил unknown; проверь состояние в штатной панели.');
+  }
+  let temps=0; const r=sample?.r;
+  if(finite(now)&&finite(sample?.t)&&now>=sample.t&&now-sample.t<17000&&r&&typeof r==='object'&&!Array.isArray(r)){
+   const sensible=n=>finite(n)&&n>=0&&n<=150;
+   const peak=p=>{let a=Object.keys(r).filter(k=>k.startsWith(p)&&sensible(r[k])).map(k=>r[k]);return a.length?Math.max(...a):null};
+   for(const [name,value,threshold] of [['CPU',peak('coretemp temp '),85],['GPU',sensible(r.gpuTemp)?r.gpuTemp:peak('nouveau temp '),85],['NVMe',peak('nvme temp '),70]]){
+    if(value===null)continue;temps++;
+    out.push(name+': '+num.format(value)+' °C, свежий замер датчика'+(value>=threshold?' · повышенная температура, ориентир '+threshold+' °C (не паспортный или аварийный предел)':'')+'.');
+   }
+  }
+  if(!temps)out.push('Свежих распознанных температур датчиков нет.');
+  return out.length?out:['Нет доступных показателей.'];
+ }
+ function backupReady(rows){
+  const matches=storages(rows).filter(r=>types(r).has('backup')),out=[];
+  for(const r of matches){
+   const ok=up(r.status),avail=ok?'доступно в списке':['offline','unavailable'].includes(r.status)?'недоступно в списке':r.status==='disabled'?'отключено':'состояние неизвестно';
+   out.push(r.storage+': тип содержимого backup · '+avail+(ok&&validRatio(r.disk,r.maxdisk)?' · расчётный остаток '+fmt(r.maxdisk-r.disk):' · объём не подтверждён')+'.');
+  }
+  if(!matches.length)out.push('В видимом списке не найдено хранилищ с явно указанным типом backup; список может быть ограничен правами.');
+  out.push('Тип содержимого и счётчики хранилища не подтверждают права на резервное копирование, достаточный объём для конкретной ВМ, наличие файла, целостность или восстановление. Расчётный остаток может включать резерв файловой системы. Создание, восстановление и удаление — в штатном Proxmox.');
+  return out;
+ }
+ return Object.freeze({guests,passport,health,backupReady});
+})();
+
+/* Orbit 6.4, bounded offline archive-task adapter. No transport, persistence, actions or archive assertions. */
+const opsJournal64=(()=>{
+ const LIMIT=50,SPAN=30*24*3600,MAX=253402300799;
+ const time=x=>Number.isSafeInteger(x)&&x>=0&&x<=MAX;
+ const types=Object.freeze({
+  vzdump:'Резервное копирование',
+  qmstart:'Запуск VM',qmstop:'Остановка VM',qmshutdown:'Завершение VM',qmreboot:'Перезагрузка VM',
+  qmclone:'Клонирование VM',qmcreate:'Создание VM',qmdestroy:'Удаление VM',qmigrate:'Миграция VM',
+  qmsnapshot:'Снимок VM',qmrollback:'Откат снимка VM',qmrestore:'Восстановление VM',
+  vzstart:'Запуск LXC',vzstop:'Остановка LXC',vzshutdown:'Завершение LXC',vzreboot:'Перезагрузка LXC',
+  vzclone:'Клонирование LXC',vzcreate:'Создание LXC',vzdestroy:'Удаление LXC',vzmigrate:'Миграция LXC',
+  vzsnapshot:'Снимок LXC',vzrollback:'Откат снимка LXC',vzrestore:'Восстановление LXC'
+ });
+ const labels=Object.freeze({ok:'успешно',warning:'с предупреждениями',error:'ошибка задания',unknown:'исход неизвестен'});
+ function windowAt(now){
+  if(!time(now)||now<SPAN)throw RangeError('time');
+  return {since:now-SPAN,until:now};
+ }
+ function path(now){
+  const w=windowAt(now);
+  return 'nodes/__ORBIT_NODE__/tasks?source=archive&limit=50&since='+w.since+'&until='+w.until;
+ }
+ function status(x){
+  if(typeof x!=='string'||x.trim()===''||x==='0'||x.length>4096||x==='unexpected status')return 'unknown';
+  if(x==='OK')return 'ok';
+  if(/^WARNINGS: [0-9]+$/.test(x))return 'warning';
+  return 'error';
+ }
+ function shape(row,w){
+  if(!row||row.node!=='__ORBIT_NODE__'||typeof row.type!=='string'||!Object.hasOwn(types,row.type)||
+   !time(row.starttime)||!time(row.endtime)||row.starttime<w.since||row.endtime>w.until||
+   row.endtime<row.starttime||row.status==='RUNNING')return null;
+  if(typeof row.upid!=='string'||row.upid.length>512)return null;
+  const m=/^UPID:__ORBIT_NODE__:[0-9a-fA-F]{8}:[0-9a-fA-F]{8,9}:([0-9a-fA-F]{8}):([a-z]+):([0-9]{0,9}):([^:\s/]+):$/.exec(row.upid);
+  if(!m||m[0]!==row.upid||m[2]!==row.type||parseInt(m[1],16)!==row.starttime)return null;
+  if(row.user!==undefined&&row.user!==m[4])return null;
+  const id=row.id??'';
+  if(typeof id!=='string'&&!Number.isSafeInteger(id))return null;
+  const canon=String(id);if(canon!==m[3])return null;
+  const vmid=canon===''?null:Number(canon);
+  if(vmid===null?row.type!=='vzdump':String(vmid)!==canon||vmid<100||vmid>999999999)return null;
+  return {vmid,end:row.endtime,type:row.type,outcome:status(row.status)};
+ }
+ function formatTime(t){return new Date(t*1000).toISOString().slice(0,19).replace('T',' ')+' UTC'}
+ function parse(rows,now){
+  const w=windowAt(now);
+  if(!Array.isArray(rows)||rows.length>LIMIT)throw TypeError('task list');
+  let ignored=0,duplicates=0,unattributed=0;
+  const unique=new Map();
+  for(const row of rows){
+   const rec=shape(row,w);
+   if(!rec){ignored++;continue}
+   const previous=unique.get(row.upid);
+   if(!previous)unique.set(row.upid,{rec,count:1,conflict:false});
+   else {
+    previous.count++;
+    if(rec.end!==previous.rec.end||rec.outcome!==previous.rec.outcome||rec.type!==previous.rec.type||rec.vmid!==previous.rec.vmid)previous.conflict=true;
+   }
+  }
+  const visible=[];
+  for(const {rec,count,conflict} of unique.values()){
+   if(conflict){ignored+=count;continue}
+   duplicates+=count-1;visible.push(rec);
+  }
+  visible.sort((a,b)=>b.end-a.end||a.type.localeCompare(b.type)||((a.vmid??0)-(b.vmid??0))||a.outcome.localeCompare(b.outcome));
+  const backups=new Map(),lines=[];
+  for(const rec of visible){
+   const tag=rec.vmid===null?'без VMID':'VMID '+rec.vmid;
+   lines.push(formatTime(rec.end)+' · '+types[rec.type]+' · '+tag+' · '+labels[rec.outcome]);
+   if(rec.type!=='vzdump')continue;
+   if(rec.vmid===null){unattributed++;continue}
+   const prev=backups.get(rec.vmid);
+   if(!prev)backups.set(rec.vmid,{end:rec.end,outcomes:new Set([rec.outcome])});
+   else if(prev.end===rec.end)prev.outcomes.add(rec.outcome);
+  }
+  const byGuest=Object.create(null);
+  for(const [vmid,rec] of backups){
+   const outcome=rec.outcomes.size===1?labels[[...rec.outcomes][0]]:'неоднозначный исход: несколько записей с одной отметкой времени';
+   byGuest[vmid]='Последнее видимое задание vzdump для исторического VMID '+vmid+': '+formatTime(rec.end)+' · '+outcome+'. Архив и привязка к текущей машине не проверены.';
+   // Backup history cannot verify either file existence or successful restore.
+  }
+  return {lines,byGuest,returned:rows.length,ignored,duplicates,unattributed,atLimit:rows.length===LIMIT,checkedAt:now,...w,archiveEvidence:'not_checked'};
+ }
+ function age(checkedAt,now){
+  if(!time(checkedAt)||!time(now))return 'unavailable';
+  return now<checkedAt?'clock':now-checkedAt>120?'stale':'fresh';
+ }
+ return Object.freeze({path,parse,age});
+})();
+
+/* Orbit 6.5 modules */
+/* Orbit 6.5: explicitly requested, bounded guest NIC configuration map. No guest agent, scans or mutation. */
+const net65Model=(()=>{
+ 'use strict';
+ const label=x=>typeof x==='string'&&x.length<=100&&/^[\p{L}\p{N}_. -]+$/u.test(x)?x:null;
+ const clean=g=>g&&['qemu','lxc'].includes(g.type)&&g.node==='__ORBIT_NODE__'&&[0,false,'0',undefined].includes(g.template)&&Number.isSafeInteger(g.vmid)&&g.vmid>=100&&g.vmid<=999999999&&g.id===g.type+'/'+g.vmid;
+ const safeBridge=x=>typeof x==='string'&&x.length<=15&&/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(x)&&!x.includes('..');
+ const plain=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ function guests(rows){const a=Array.isArray(rows)?rows:[], count=new Map();for(const g of a)if(['qemu','lxc'].includes(g?.type))count.set(g.vmid,(count.get(g.vmid)||0)+1);return a.filter(g=>clean(g)&&count.get(g.vmid)===1).sort((a,b)=>a.vmid-b.vmid)}
+ function path(g){if(!clean(g))throw Error('guest');return 'nodes/__ORBIT_NODE__/'+g.type+'/'+g.vmid+'/config?current=1'}
+ function ipv4(s){return typeof s==='string'&&/^(?:0|[1-9][0-9]{0,2})(?:\.(?:0|[1-9][0-9]{0,2})){3}$/.test(s)&&s.split('.').every(p=>Number(p)<=255)}
+ function ip(s){if(['dhcp','auto','manual'].includes(s))return s;const a=typeof s==='string'?s.split('/'):[];return a.length===2&&ipv4(a[0])&&/^(?:0|[1-9][0-9]?)$/.test(a[1])&&+a[1]<=32?s:null}
+ function fields(s){if(typeof s!=='string'||s.length>4096)return null;const m=Object.create(null);for(const token of s.split(',')){let i=token.indexOf('=');if(i<=0)continue;const k=token.slice(0,i);if(!/^[a-zA-Z0-9_]+$/.test(k))continue;if(Object.hasOwn(m,k))return null;m[k]=token.slice(i+1)}return m}
+ function config(data,g){if(!plain(data)||!clean(g)||Object.keys(data).length>1024)throw Error('shape');
+  const name=data[g.type==='qemu'?'name':'hostname'];if(typeof g.name==='string'&&name!==g.name)throw Error('identity');
+  const list=[];
+  for(let n=0;n<32;n++){const key='net'+n;if(!Object.hasOwn(data,key))continue;const f=fields(data[key]);if(!f){list.push({nic:key,bridge:null,ip:null,label:'неоднозначные поля настройки'});continue}
+   const ipf=g.type==='qemu'?fields(data['ipconfig'+n]):f;const name=g.type==='lxc'&&safeBridge(f.name)?f.name:key;
+   const val=ip(ipf?.ip);const tag=/^(?:[1-9][0-9]{0,3})$/.test(f.tag||'')&&+f.tag<=4094?+f.tag:null;
+   list.push({nic:key,name,bridge:safeBridge(f.bridge)?f.bridge:null,tag,ip:val,disabled:f.link_down==='1',label:'только настроенная связь / адрес; не проверка фактического подключения'});
+  }
+  return list;
+ }
+ return Object.freeze({guests,path,config,label,ipv4});
+})();
+const net65=(()=>{
+ 'use strict';
+ let box=null,ctx=null,key='',selected='',pending=null,records=new Map(),state='',timer=0,ui=null,expired=false;
+ const M=net65Model, ttl=120000;
+ function abort(){pending?.c.abort();pending=null;clearTimeout(timer);timer=0}
+ function clear(){abort();records.clear();selected='';key='';state='';if(box?.isConnected)box.replaceChildren();box=null;ctx=null;ui=null}
+ function valid(){try{return !expired&&box?.isConnected&&ctx&&typeof ctx.session==='string'&&ctx.session&&ctx.current()&&!document.hidden}catch{return false}}
+ function ident(g){return JSON.stringify([g.id,g.name??null])}
+ function E(tag,text){const e=document.createElement(tag);if(text)e.textContent=text;return e}
+ function render(){if(!valid()){clear();return}
+  const guests=M.guests(ctx.guests), ids=new Set(guests.map(g=>ident(g)));
+  for(const [k,r] of records)if(!ids.has(k)||Date.now()<r.at||Date.now()-r.at>ttl)records.delete(k);
+  if(pending&&!ids.has(pending.id))abort();
+  const next=JSON.stringify(guests.map(g=>[ident(g),M.label(g.name),g.id]));
+  if(next!==key){key=next;ui.select.replaceChildren(E('option','— Выбери гостя —'));ui.select.firstChild.value='';
+   for(const g of guests){const o=E('option',(M.label(g.name)||'Без имени')+' · '+g.id);o.value=ident(g);ui.select.append(o)}
+   if(!ids.has(selected))selected='';ui.select.value=selected;
+  }
+  ui.read.disabled=!selected||!!pending;ui.note.textContent=state||'Настройки читаются только по кнопке. До чтения мосты и адреса неизвестны.';
+  const lines=[];
+  for(const g of guests){const r=records.get(ident(g));
+   const a=E('li');a.append(E('strong',(M.label(g.name)||'Без имени')+' · '+g.id));
+   a.append(E('div','IP из списка ресурсов: '+(M.ipv4(g.ip)?g.ip+' (явное поле ip; доступность не проверялась)':'не передан. Активный IP не проверялся.')));
+   if(!r)a.append(E('div','Связи: неизвестно. Выбери гостя и прочитай его конфигурацию.'));
+   else{
+    a.append(E('div','Текущая конфигурация PVE ('+new Date(r.at).toLocaleTimeString('ru')+'); не активная телеметрия гостя.'));
+    if(!r.nics.length)a.append(E('div','В проверенном ответе не найдено net0…net31. Это не доказывает отсутствие сети.'));
+    for(const n of r.nics)a.append(E('div','↳ '+(n.name||n.nic)+' → '+(n.bridge||'мост неизвестен')+(n.tag?' · VLAN '+n.tag:'')+(n.disabled?' · link_down настроен':'')+' · IPv4: '+(n.ip||'не передан / не распознан')+' (настройка; фактический IP не проверен)'));
+   }
+   lines.push(a);
+  }
+  if(!lines.length)lines.push(E('li','Нет однозначно видимых гостей узла __ORBIT_NODE__.'));
+  const sig=JSON.stringify(lines.map(x=>x.textContent));if(ui.sig!==sig){ui.sig=sig;ui.list.replaceChildren(...lines)}
+ }
+ async function read(e){if(!valid()||pending||e?.type!=='click'||e.currentTarget!==ui.read||!e.isTrusted||ui.read.disabled||!ui.read.isConnected||!ui.read.getClientRects().length)return;
+  const g=M.guests(ctx.guests).find(g=>ident(g)===selected);if(!g)return;
+  const id=ident(g),session=ctx.session,c=new AbortController(), p={id,c};pending=p;records.delete(id);state='Читаю текущую конфигурацию…';render();
+  timer=setTimeout(()=>c.abort(),8000);
+  const ok=()=>pending===p&&!c.signal.aborted&&valid()&&session===ctx.session&&M.guests(ctx.guests).some(g=>ident(g)===id);
+  let reader;
+  try{
+   const r=await fetch(root+'api2/json/'+M.path(g),{method:'GET',mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',signal:c.signal});if(!ok())throw Error('changed');
+   if(!r.ok){if(r.status===401){expired=true;try{ctx?.expire?.()}catch{}clear();return}state=r.status===403?'Недостаточно прав для чтения конфигурации.':'Не удалось прочитать конфигурацию.';return}
+   reader=r.body?.getReader();if(!reader)throw Error('body');const d=new TextDecoder('utf-8',{fatal:true});let s='',size=0;
+   for(;;){const {done,value}=await reader.read();if(!ok())throw Error('changed');if(done)break;if((size+=value.byteLength)>262144){c.abort();throw Error('size')}s+=d.decode(value,{stream:true})}
+   const nics=M.config(JSON.parse(s+d.decode())?.data,g);if(!ok())throw Error('changed');
+   if(records.size>=10)records.delete(records.keys().next().value);records.set(id,{nics,at:Date.now()});state='Конфигурация прочитана. Снимок хранится до двух минут или до ухода с вкладки.';
+  }catch{if(pending===p)state='Конфигурация не подтверждена.'}
+  finally{try{reader?.releaseLock()}catch{}if(pending===p){abort();render()}}
+ }
+ function paint(container,next){if(box!==container||ctx?.session!==next?.session){clear();box=container;ctx=next}
+  else ctx=next;
+  if(!valid()){clear();return}
+  if(!ui){const note=E('p'),select=E('select'),button=E('button','Прочитать сеть выбранного гостя'),list=E('ul');select.setAttribute('aria-label','Выбор гостя для чтения сети');button.type='button';
+   box.replaceChildren(E('p','Карта известных связей ВМ и LXC. Без опроса гостевого агента, сканирования сети и фоновых запросов.'),select,button,note,list);ui={note,select,read:button,list};
+   select.addEventListener('change',()=>{if(valid()){abort();records.clear();state='';selected=select.value;render()}});button.addEventListener('click',read);
+  }render();
+ }
+ return Object.freeze({paint,clear});
+})();
+
+/* Orbit 6.5 diagnostics & backup evidence. No transport, shell, mutation or persistent data. */
+const diag65=(()=>{
+ 'use strict';
+ const arr=a=>Array.isArray(a)?a:[], finite=n=>typeof n==='number'&&Number.isFinite(n), bytes=n=>Number.isSafeInteger(n)&&n>=0,
+ ratio=(a,b)=>bytes(a)&&bytes(b)&&b>0&&a<=b?a/b:null,
+ utilization=x=>finite(x)&&x>=0&&x<=1?x:null,
+ num=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}), pct=x=>x===null?'нет данных':num.format(x*100)+' %',
+ gib=n=>bytes(n)?num.format(n/2**30)+' ГиБ':'нет данных';
+ function diagnostics(ctx){
+  const resources=arr(ctx?.resources), guests=opsHealth64.guests(resources), nodes=resources.filter(n=>n?.type==='node'&&n.node==='__ORBIT_NODE__'),groups=[];
+  const signals=['Источник: свежий список cluster/resources, один снимок. Пороговые ориентиры — не диагноз.'];
+  if(nodes.length!==1||nodes[0].status!=='online')signals.push('Нет однозначного подтверждения, что __ORBIT_NODE__ онлайн. Проверь узел в штатной панели.');
+  else{
+   const n=nodes[0],cpu=utilization(n.cpu),ram=ratio(n.mem,n.maxmem),disk=ratio(n.disk,n.maxdisk);
+   signals.push('CPU узла: '+pct(cpu)+(cpu!==null&&cpu>=.9?' · высокий показатель в этом замере; сравни историю CPU, затем нагрузку работающих ВМ.':''));
+   signals.push('ОЗУ узла: '+pct(ram)+(ram!==null?' · свободно по счётчику '+gib(n.maxmem-n.mem):'')+(ram!==null&&ram>=.9?' · проверь планировщик памяти перед запуском.':''));
+   signals.push('Корень узла: '+pct(disk)+(disk!==null&&disk>=.9?' · проверь использование / в штатной панели. Не удаляй данные автоматически.':''));
+  }
+  groups.push({title:'Нагрузка узла',lines:signals});
+  const health=arr(ctx?.health).filter(x=>typeof x==='string');
+  const temperatures=health.filter(x=>/^(CPU|GPU|NVMe): .* °C/.test(x));
+  groups.push({title:'Как проверить температурные сигналы',lines:[...(temperatures.length?temperatures.map(x=>x+' Сравни несколько свежих замеров; при устойчивом повышении проверь вентиляцию.'):['Подтверждённых свежих температур нет. Отсутствие замеров не означает нормальную температуру.'])]});
+  const running=guests.filter(g=>g.status==='running'), ranked=running.map(g=>({g,p:ratio(g.mem,g.maxmem)})).filter(x=>x.p!==null).sort((a,b)=>b.p-a.p||a.g.vmid-b.g.vmid).slice(0,5),
+  lines=['Работает: '+running.length+' · выключено: '+guests.filter(g=>g.status==='stopped').length+' · выключенная ВМ сама по себе не означает сбой.'];
+  for(const {g,p} of ranked)lines.push(g.title+': ОЗУ '+pct(p)+' от лимита · '+gib(g.mem)+' / '+gib(g.maxmem)+(p>=.95?' · проверь потребление внутри гостя; высокий расход не доказывает сбой.':''));
+  if(!ranked.length)lines.push('Нет подтверждённых текущих измерений ОЗУ работающих ВМ.');
+  if(running.filter(g=>ratio(g.mem,g.maxmem)===null).length)lines.push('Работающие ВМ без подтверждённых счётчиков ОЗУ не включены в рейтинг.');
+  for(const g of guests.filter(g=>g.status==='unknown'||g.status===null))lines.push(g.title+': '+(g.status==='unknown'?'unknown':'нет распознанного состояния')+' · уточни состояние в штатном Proxmox.');
+  groups.push({title:'Гости · до 5 по доле ОЗУ',lines});
+  const failures=arr(ctx?.journal?.lines).filter(x=>typeof x==='string'&&/ · ошибка задания$/.test(x)).slice(0,5);
+  groups.push({title:'Последние видимые ошибки задач',lines:failures.length?[...failures,'Источник: прочитанный ограниченный журнал задач (30 дней, до 50 записей). Это исход задания, не объяснение причины; подробности смотри в штатном журнале.']:[ctx?.journal?'В прочитанной выборке не найдено распознанных ошибок; это не гарантия отсутствия ошибок.':'Журнал ещё не прочитан. Открой «Журнал задач», чтобы запросить видимые завершённые операции.']});
+  return groups;
+ }
+ function backups(ctx){
+  const resources=arr(ctx?.resources),guests=opsHealth64.guests(resources),j=ctx?.journal;
+  const history=guests.map(g=>({title:g.title,lines:[typeof j?.byGuest?.[g.vmid]==='string'?j.byGuest[g.vmid]:j?'В прочитанной выборке нет подтверждённого завершённого задания vzdump для этого VMID.':'Журнал не загружен.',
+   'Архив: не проверялся · целостность: не проверялась · восстановление: не проверялось.']}));
+  return [
+   {title:'Уровни доказательства',lines:['1. История задания: результат видимого завершённого задания, привязанный к историческому VMID, а не обязательно к нынешней ВМ.','2. Архив: наличие конкретного файла не проверялось.','3. Целостность: не проверялась; наличие файла не доказывает исправность.','4. Восстановление: не проверялось; даже проверка целостности не гарантирует запуск восстановленной ВМ.','Отсоединённый носитель: наличие копий неизвестно; Orbit не подключает диски и не активирует хранилища. Даже отменённое или успешное задание не подтверждает наличие архива.']},
+   {title:'История по гостям',lines:[j?'Прочитана видимая выборка за 30 дней, максимум 50 завершённых задач.': 'Нажми «Прочитать задачи» для одного ограниченного запроса; нет автоматического сканирования архивов.',...(j?.atLimit?['Предел 50 строк достигнут: ранее завершённые задания могли не попасть в ответ.']:[]),...(Number.isSafeInteger(j?.unattributed)&&j.unattributed>0?['Задачи vzdump без однозначного VMID: '+j.unattributed+'.']:[]),...(!history.length?['Нет однозначных видимых гостей __ORBIT_NODE__.']:[])]},
+   ...history,
+   {title:'Проверить самостоятельно',lines:['Штатный Proxmox: хранилище → Backups. Уточни конкретный VMID, имя файла, дату и целостность. Восстановление проверяй отдельно в изолированной тестовой среде. Orbit не создаёт, не восстанавливает и не удаляет архивы.']}
+  ];
+ }
+ function render(container,data){
+  if(!container)return;
+  // Compare only text currently visible in the container; do not retain a stale snapshot in module state.
+  const expected=data.map(x=>[x.title,...x.lines].join('')).join('');if(container.childElementCount===data.length&&container.textContent===expected)return;
+  const doc=container.ownerDocument||document;
+  const sections=data.map(({title,lines})=>{const box=doc.createElement('section'),h=doc.createElement('h4'),ul=doc.createElement('ul');box.className='diag65-section';h.textContent=title;for(const t of lines){const li=doc.createElement('li');li.textContent=t;ul.append(li)}box.append(h,ul);return box});
+  container.replaceChildren(...sections);
+ }
+ return Object.freeze({diagnostics,backups,paintDiag:(container,ctx)=>render(container,diagnostics(ctx)),paintBackup:(container,ctx)=>render(container,backups(ctx))});
+})();
+
+/* Orbit 6.5 resource finder: existing authenticated resource snapshot only. */
+const search65=(()=>{
+ 'use strict';
+ let view=null,saved=null;
+ const arr=x=>Array.isArray(x)?x:[],safeName=s=>typeof s==='string'&&s.length>0&&s.length<=100&&/^[\p{L}\p{N}_. -]+$/u.test(s),safeStore=s=>typeof s==='string'&&s.length<=64&&/^[A-Za-z0-9][A-Za-z0-9_.-]*$/.test(s)&&!s.includes('..'),
+ norm=s=>typeof s==='string'?s.normalize('NFKC').toLowerCase().trim():'',
+ states=new Map(Object.entries({running:'Запущена',stopped:'Выключена',paused:'Приостановлена',suspended:'Сохранена',unknown:'Неизвестно',active:'Доступно',available:'Доступно',online:'Доступно',offline:'Недоступно',disabled:'Отключено',unavailable:'Недоступно'})),labelState=s=>states.get(s)||'Неизвестно',
+ vmKind=g=>g?.type==='qemu'||g?.type==='lxc',
+ b=n=>Number.isSafeInteger(n)&&n>=0?new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(n/2**30)+' ГиБ':'нет данных';
+ function resources(ctx){
+  const gs=arr(ctx.guests),ss=arr(ctx.stores),gcounts=new Map(),scounts=new Map();
+  for(const g of gs)if(vmKind(g))gcounts.set(g.vmid,(gcounts.get(g.vmid)||0)+1);
+  for(const s of ss)if(s?.type==='storage')scounts.set(s.id,(scounts.get(s.id)||0)+1);
+  const a=gs.filter(g=>vmKind(g)&&g.node==='__ORBIT_NODE__'&&[undefined,false,0,'0'].includes(g.template)&&Number.isSafeInteger(g.vmid)&&g.vmid>=100&&g.vmid<=999999999&&g.id===g.type+'/'+g.vmid&&gcounts.get(g.vmid)===1).map(g=>{
+   const name=safeName(g.name)?g.name:'Без имени';
+   return {id:g.id,key:g.id,name,title:name+' · '+(g.type==='qemu'?'VM':'LXC')+' '+g.vmid,kind:'guest',state:labelState(g.status),ram:b(g.maxmem),vmid:g.vmid,match:norm(name+' '+g.id+' '+g.vmid+' '+g.type)};
+  });
+  const s=ss.filter(s=>s?.type==='storage'&&s.node==='__ORBIT_NODE__'&&safeStore(s.storage)&&s.id==='storage/__ORBIT_NODE__/'+s.storage&&scounts.get(s.id)===1).map(s=>({id:s.storage,key:s.id,name:s.storage,title:s.storage,kind:'store',state:labelState(s.status),match:norm(s.storage+' '+s.id+' хранилище')}));
+  return [...a.sort((x,y)=>x.vmid-y.vmid),...s.sort((x,y)=>x.name.localeCompare(y.name,'en'))];
+ }
+ const services=[['Веб-сервер',['web','www']],['База данных',['db','database']],['Хранилище файлов',['files','storage']]];
+ function elem(s,t){const e=document.createElement(s);if(t!==undefined)e.textContent=t;return e}
+ function btn(t,click){const b=elem('button',t);b.type='button';b.addEventListener('click',click);return b}
+ function heading(t){return elem('h4',t)}
+ function isCurrent(x){try{return x===view&&x.box.isConnected&&!document.hidden&&typeof x.ctx.session==='string'&&x.ctx.session!==''&&x.ctx.session===x.session&&x.ctx.current()===true}catch{return false}}
+ function authorized(x,e,b){return isCurrent(x)&&e?.isTrusted===true&&e.currentTarget===b&&b.isConnected&&x.box.contains(b)&&!b.disabled&&!b.hidden&&b.getClientRects().length>0}
+ function navigate(x,item){
+  if(!isCurrent(x))return;
+  const fresh=resources(x.ctx).find(r=>r.key===item.key&&r.kind===item.kind&&r.name===item.name);if(!fresh)return;
+  const fn=fresh.kind==='guest'?x.ctx.guest:x.ctx.store;if(typeof fn==='function')fn(fresh.id);
+ }
+ function visibleResults(x){const q=norm(x.input.value).slice(0,120),terms=q.split(/\s+/).filter(Boolean);return resources(x.ctx).filter(r=>terms.every(t=>r.match.includes(t)))}
+ function row(x,item,group){
+  const div=elem('div');div.className='orbit65-resource';
+  const link=btn(item.title,e=>{if(authorized(x,e,link))navigate(x,item)});link.className='orbit65-result';x.focus.set(group+':result:'+item.key,link);
+  const active=x.faves.get(item.key)===item.name,fav=btn(active?'★':'☆',e=>{
+   if(!authorized(x,e,fav)||!resources(x.ctx).some(k=>k.key===item.key&&k.name===item.name))return;
+   if(x.faves.get(item.key)===item.name)x.faves.delete(item.key);else x.faves.set(item.key,item.name);
+   x.sig=null;render(x);const next=x.focus.get(group+':star:'+item.key)||x.focus.get('result:star:'+item.key);if(next)next.focus();
+  });
+  fav.className='orbit65-star';fav.setAttribute('aria-label',(active?'Убрать ':'Добавить ')+item.title+(active?' из избранного':' в избранное'));fav.setAttribute('aria-pressed',String(active));x.focus.set(group+':star:'+item.key,fav);
+  div.append(link,elem('span',item.state),fav);return div
+ }
+ function render(x){
+  if(!isCurrent(x)){clear();return}
+  const a=resources(x.ctx);for(const [key,name] of x.faves)if(!a.some(r=>r.key===key&&r.name===name))x.faves.delete(key);
+  const results=visibleResults(x);
+  const signature=JSON.stringify([a,results.map(r=>r.key),Array.from(x.faves)]);
+  if(x.sig===signature)return;const focused=x.focus&&[...x.focus].find(([,e])=>e===document.activeElement)?.[0];x.sig=signature;x.focus=new Map();
+  const matched=services.map(([title,names])=>{const group=elem('article');group.className='orbit65-service';group.append(heading(title));const found=a.filter(r=>r.kind==='guest'&&names.includes(norm(r.name)));
+   if(found.length!==1){group.append(elem('p',found.length?'Гость неоднозначен, выбери его в поиске.':'Гость не найден в свежем списке.'));return group}
+   const r=found[0],link=btn(r.title,e=>{if(authorized(x,e,link))navigate(x,r)});x.focus.set('service:'+title,link);group.append(link,elem('p','Статус гостя: '+r.state+' · лимит ОЗУ '+r.ram),elem('p','Доступность сервиса не проверялась.'));return group
+  });
+  x.services.replaceChildren(...matched);
+  const favorites=a.filter(r=>x.faves.get(r.key)===r.name);
+  x.favBody.replaceChildren(...(favorites.length?favorites.map(r=>row(x,r,'favorite')):[elem('p','Нажми ☆ рядом с нужным ресурсом. Избранное только для текущего сеанса и видимой панели.')]));
+  x.summary.textContent='Найдено: '+results.length;
+  x.resultBody.replaceChildren(...(results.length?results.map(r=>row(x,r,'result')):[elem('p','В свежем списке ничего не найдено.')]));
+  if(focused)(x.focus.get(focused)||x.input).focus();
+ }
+ function clear(keepFavorites=false){
+  if(keepFavorites!==true)saved=null;
+  if(!view)return;const x=view;view=null;
+  if(keepFavorites===true&&!document.hidden)saved={session:x.session,faves:new Map(x.faves)};
+  x.faves.clear();x.ctx=null;x.box.replaceChildren()
+ }
+ function paint(container,ctx){
+  let current=false;try{current=ctx?.current?.()===true}catch{}
+  if(!container?.isConnected||!ctx||typeof ctx.session!=='string'||!ctx.session||typeof ctx.current!=='function'||document.hidden||!current){clear();return}
+  if(!view||view.box!==container||view.session!==ctx.session){
+   const prior=saved?.session===ctx.session?new Map(saved.faves):new Map();clear();const x={box:container,ctx,session:ctx.session,faves:prior,sig:null};view=x;
+   const input=x.input=elem('input');input.type='search';input.maxLength=120;input.placeholder='Имя, VMID или хранилище';input.setAttribute('aria-label','Поиск ВМ и хранилищ');
+   input.addEventListener('input',e=>{if(authorized(x,e,input))render(x)});
+   input.addEventListener('keydown',e=>{if(!authorized(x,e,input))return;
+    if(e.key==='Escape'){e.preventDefault();input.value='';render(x)}
+    if(e.key==='Enter'){const rs=visibleResults(x);if(rs.length===1){e.preventDefault();navigate(x,rs[0])}}
+   });
+   x.summary=elem('p');x.summary.setAttribute('aria-live','polite');x.services=elem('div');x.services.className='orbit65-services';x.favBody=elem('div');x.resultBody=elem('div');
+   container.replaceChildren(heading('Мои сервисы'),x.services,heading('Избранное'),x.favBody,heading('Быстрый поиск'),input,x.summary,x.resultBody);
+  }else view.ctx=ctx;
+  render(view)
+ }
+ return Object.freeze({paint,clear});
+})();
+
+/* End Orbit 6.5 modules */
+const ops64UI=(()=>{
+ const tabs=['Health','Passport','Journal','Copies','Network','Finder'],title=['Что требует внимания','Паспорт гостя','Последние завершённые задачи','Готовность к резервному копированию','Карта сети','Мои сервисы и быстрый поиск'];
+ const S=k=>$('#ops64'+k),now=()=>Math.floor(Date.now()/1000);
+ function user(){try{const p=parent.Proxmox,u=p?.UserName;return p?.Utils?.authOK?.()&&typeof u==='string'&&/^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$/.test(u)?u:null}catch{return null}}
+ function frame(){try{let l=parent.location,f=window.frameElement;return location.href==='about:srcdoc'&&root===l.origin+'/'&&l.protocol==='https:'&&l.pathname==='/'&&!new URLSearchParams(l.search).has('console')&&f?.isConnected&&!f.hidden&&f.matches('iframe.ob-desk')&&f.hasAttribute('srcdoc')&&f.contentWindow===window&&f.ownerDocument===parent.document&&f.getClientRects().length>0}catch{return false}}
+ const original=user();let revoked=false,expired=false,v=null,observer=null,tracked=null;
+ function visible(){const u=user();if(original!==u)revoked=true;return !!original&&!revoked&&!document.hidden&&!disposed&&mode===0&&frame()}
+ function baseOK(){return !expired&&visible()&&!orbit61.aged()&&Number.isSafeInteger(last)&&last<=Date.now()&&last>=Date.now()-16000}
+ function host(){return rows.filter(r=>r?.type==='node'&&r.node==='__ORBIT_NODE__').length===1&&rows.some(r=>r?.type==='node'&&r.node==='__ORBIT_NODE__'&&r.status==='online')}
+ function available(x){return x===v&&baseOK()&&host()&&x.box===S('')&&x.box.isConnected&&x.box.open}
+ const times=t=>new Date(t).toLocaleTimeString('ru');
+ function set(e,t){if(e.textContent!==t)e.textContent=t}
+ function list(x,lines){const sig=JSON.stringify(lines);if(x.sig===sig)return;x.sig=sig;x.body.replaceChildren(...lines.map(s=>{const el=document.createElement('li');el.textContent=s;return el}))}
+ function drop65(x,keep=false){
+  net65.clear();search65.clear(keep);x.extra?.replaceChildren();x.prev65=-1;
+ }
+ function extra65(x,g){
+  const box=x.extra;if(!box)return;
+  if(x.prev65!==x.tab){drop65(x,true);x.prev65=x.tab}
+  const i=x.tab,live=()=>available(x)&&x.tab===i&&box===S('')?.querySelector('#ops65Detail');
+  box.hidden=![0,3,4,5].includes(i);
+  if(box.hidden||!live())return;
+  const ctx={session:original,current:live,resources:rows,guests:rows.filter(r=>r?.type==='qemu'||r?.type==='lxc'),stores:rows.filter(r=>r?.type==='storage'),journal:x.data,health:i===0?opsHealth64.health(rows,recentSample(),Date.now()):[],
+    expire:()=>{if(v===x){expired=true;render()}},
+    guest:id=>{if(!live()||!opsHealth64.guests(rows).some(g=>g.id===id))return;x.selected=id;x.listKey=null;x.tab=1;render();x.picker.focus()},
+    store:id=>{if(!live()||typeof id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(id)||id.includes('..'))return;
+      const key='storage/__ORBIT_NODE__/'+id;if(rows.filter(r=>r?.type==='storage'&&r.node==='__ORBIT_NODE__'&&r.storage===id&&r.id===key).length===1&&typeof parent.OrbitVE?.go==='function')parent.OrbitVE.go(key)}
+  };
+  if(i===4)net65.paint(box,ctx);else if(i===5)search65.paint(box,ctx);else if(i===0)diag65.paintDiag(box,ctx);else if(i===3)diag65.paintBackup(box,ctx);
+ }
+ function clear(x){if(x.c)x.c.abort();x.c=null;clearTimeout(x.t);x.t=0;x.data=null;x.state='idle'}
+ function wipe(x){drop65(x);clear(x);x.guestKey='';x.listKey=null;x.selected='';x.picker.replaceChildren();list(x,[]);x.read.hidden=x.native.hidden=x.pick.hidden=true;set(x.note,'');set(x.title,'')}
+ function leave(){if(!v)return;const x=v;v=null;wipe(x);for(const [el,k,fn] of x.listeners)el.removeEventListener(k,fn);for(const s of tabs)x[s].disabled=true}
+ function path(x){return opsJournal64.path(x)}
+ function render(){
+  const x=v;if(!x)return;
+  if(!x.box.open||!visible()){wipe(x);return}
+  if(!baseOK()){wipe(x);set(x.note,expired?'Сеанс Proxmox истёк. Войди штатно и обнови панель.':'Нет свежего видимого снимка Proxmox. Данные скрыты до обновления.');return}
+  if(!host()){wipe(x);set(x.note,'Узел __ORBIT_NODE__ не подтверждён онлайн. Сведения о гостях, хранилищах и задачах скрыты.');if(x.tab===0){set(x.title,title[0]);list(x,rows.some(r=>r?.type==='node'&&r.node==='__ORBIT_NODE__'&&r.status==='offline')?['Узел __ORBIT_NODE__: Proxmox сообщает offline.']:['В свежем списке нет однозначной записи об узле __ORBIT_NODE__ в состоянии online.'])}return}
+  if(x.data&&opsJournal64.age(x.data.checkedAt,now())!=='fresh'){clear(x);x.state='stale'}
+  const tab=x.tab,j=x.data;set(x.title,title[tab]);x.pick.hidden=tab!==1;x.read.hidden=tab===0||tab>=4;x.read.disabled=!available(x)||x.state==='loading';x.native.hidden=tab!==1&&tab!==3;x.native.disabled=!available(x);
+  tabs.forEach((s,i)=>x[s].setAttribute('aria-pressed',String(tab===i)));
+  const lines=[],g=opsHealth64.guests(rows);
+  if(tab===1){const key=JSON.stringify(g.map(g=>[g.id,g.title]));if(key!==x.listKey){
+   x.listKey=key;const opts=g.map(k=>{const o=document.createElement('option');o.value=k.id;o.textContent=k.title;return o});let ph=document.createElement('option');ph.value='';ph.textContent=g.length?'Выбери машину':'Машин в видимом списке нет';x.picker.replaceChildren(ph,...opts);if(!g.some(k=>k.id===x.selected))x.selected='';x.picker.value=x.selected}
+   const item=g.find(g=>g.id===x.selected);
+   if(item){lines.push(...opsHealth64.passport(item),j?(j.byGuest[item.vmid]||'В видимой выборке нет завершённого задания vzdump для этого VMID. Это не означает, что копий нет.'):'Последняя резервная копия не подтверждена. Кнопка ниже читает только журнал задач.');set(x.native,'Открыть настройки гостя')}
+   else{lines.push('Выбери ВМ или контейнер узла __ORBIT_NODE__. Шаблоны и неоднозначные VMID не включены.');x.native.disabled=true}
+  }else if(tab===0){lines.push(...opsHealth64.health(rows,recentSample(),Date.now()),'Это сигналы по доступным данным, а не полная проверка здоровья или доступности сервисов.')}
+  else if(tab===2){lines.push('Видимые завершённые задачи __ORBIT_NODE__ за 30 дней. Это не аудит изменений конфигурации: содержимое правок не сравнивается.');
+   if(j){lines.push(...(j.lines.length?j.lines:['В выборке не найдено подтверждённых задач известных типов.']), 'В ответе: '+j.returned+'; вне отбора: '+j.ignored+'; повторов: '+j.duplicates+'.'+(j.atLimit?' Достигнут предел 50 строк; это не весь журнал.':''))}
+   else lines.push('До нажатия кнопки задачи не запрашиваются.')}
+  else if(tab===3){lines.push(...opsHealth64.backupReady(rows),'Для новой копии: в штатной панели выбери гостя → Backup → Backup now. Для восстановления или удаления: хранилище → Backups → выбери архив и проверь VMID. В Orbit эти действия не выполняются.');
+   if(j){const b=Object.values(j.byGuest);lines.push(...(b.length?b:['В прочитанной выборке нет архивных задач vzdump с конкретным VMID. Это не перечень файлов.']));if(j.unattributed)lines.push('Задачи vzdump без однозначного VMID: '+j.unattributed+'.');if(j.atLimit)lines.push('Ответ ограничен 50 задачами; старая копия могла не попасть в выборку.')}
+   set(x.native,'Открыть штатный Proxmox')}
+  const notes={loading:'Читаю журнал…',stale:'Снимок журнала устарел. Для нового снимка нажми кнопку.',denied:'Недостаточно прав для журнала. Права не менялись.',session:'Сеанс Proxmox истёк. Войди штатно.',error:'Не удалось получить подтверждённый журнал.'};
+  set(x.note,'Ресурсы: '+times(last)+'.'+(tab===0||tab>=4?'':!host()?' Узел __ORBIT_NODE__ не подтверждён онлайн.':x.data?' Журнал: '+times(j.checkedAt*1000)+', до 50 задач за 30 дней.':' '+(notes[x.state]||'Журнал не загружен.')));
+  list(x,lines);extra65(x,g);
+ }
+ function button(x,e,b){return !!b&&e?.isTrusted===true&&e.type==='click'&&e.currentTarget===b&&b.tagName==='BUTTON'&&!b.hidden&&!b.disabled&&b.isConnected&&b.getClientRects().length>0&&x.box.contains(b)&&available(x)}
+ async function read(x,e){if(!button(x,e,x.read)||x.c||![1,2,3].includes(x.tab))return;
+  const t=now();let u;try{u=path(t)}catch{x.state='error';render();return}const c=x.c=new AbortController();x.state='loading';x.data=null;x.t=setTimeout(()=>c.abort(),8000);render();
+  const valid=()=>x.c===c&&!c.signal.aborted&&available(x);let reader;
+  try{const r=await fetch(root+'api2/json/'+u,{method:'GET',mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',signal:c.signal});if(!valid())throw Error('changed');
+   if(!r.ok){if(r.status===401)expired=true;x.state=r.status===401?'session':r.status===403?'denied':'error';return}
+   reader=r.body?.getReader();if(!reader)throw Error('body');let size=0,s='';const d=new TextDecoder('utf-8',{fatal:true});
+   for(;;){const {done,value}=await reader.read();if(!valid())throw Error('changed');if(done)break;if((size+=value.byteLength)>262144){c.abort();throw Error('size')}s+=d.decode(value,{stream:true})}
+   const raw=JSON.parse(s+d.decode());if(!Array.isArray(raw?.data)||raw.data.length>50)throw Error('shape');
+   x.data=opsJournal64.parse(raw.data,t);x.state='ready';
+  }catch{if(x.c===c)x.state='error'}
+  finally{reader?.releaseLock();if(x.c===c){clearTimeout(x.t);x.t=0;x.c=null;render()}}
+ }
+ function showNative(x,e){if(!button(x,e,x.native))return;if(x.tab===3){native();return}if(x.tab!==1||typeof parent.OrbitVE?.go!=='function')return;const g=opsHealth64.guests(rows).find(k=>k.id===x.selected);if(g)parent.OrbitVE.go(g.id,'summary')}
+ function watch(){try{
+  const f=window.frameElement;if(typeof MutationObserver!=='function'||!f?.isConnected||f===tracked||f.contentWindow!==window||f.ownerDocument!==parent.document||!f.matches('iframe.ob-desk')||!f.hasAttribute('srcdoc'))return;
+  observer?.disconnect();tracked=f;observer=new MutationObserver(records=>{if(records.some(r=>r.attributeName==='hidden'))paint();else if(v&&!visible())leave()});
+  observer.observe(f,{attributes:true,attributeFilter:['hidden','style','class']})
+ }catch{}}
+ function close(){observer?.disconnect();observer=tracked=null;leave()}
+ function paint(){
+  watch();const box=S('');if(!box?.isConnected||box.ownerDocument!==document||!visible()){leave();return}
+  if(v?.box!==box){leave();const x={box,body:S('Body'),extra:box.querySelector('#ops65Detail'),note:S('Note'),title:S('Title'),read:S('Read'),native:S('Native'),pick:S('Pick'),picker:S('Select'),listeners:[],tab:0,state:'idle',selected:'',c:null,t:0,data:null};
+   for(const s of tabs)x[s]=S(s);if(![x.body,x.extra,x.note,x.title,x.read,x.native,x.pick,x.picker,...tabs.map(s=>x[s])].every(k=>k?.isConnected&&box.contains(k)))return;
+   const listen=(el,k,fn)=>{el.addEventListener(k,fn);x.listeners.push([el,k,fn])};
+   v=x;for(const s of tabs)x[s].disabled=false;tabs.forEach((s,i)=>listen(x[s],'click',()=>{if(v===x&&visible()&&box.open){if(x.c&&x.tab!==i)clear(x);x.tab=i;render()}}));
+   listen(box,'toggle',()=>{if(v===x)render()});listen(x.read,'click',e=>read(x,e));listen(x.native,'click',e=>showNative(x,e));listen(x.picker,'change',()=>{if(available(x)){x.selected=x.picker.value;render()}});
+  }render()
+ }
+ return Object.freeze({paint,leave,close});
+})();
+
+/* End Orbit 6.4 operations desk */
+function releaseToolbar(){return '<nav class="release68" aria-label="Инструменты Orbit"><button id="orb-theme-studio" onclick="OrbitThemeStudio.open()">Палитра</button><button id="orb-driver-center" onclick="OrbitDriverCenter.open({node:\'__ORBIT_NODE__\'})">Драйверы</button><button id="orb-settings" onclick="publicSettings()">Настройки</button></nav>'}
+function publicSettings(){
+ const p=OrbitSettings.read(),visible=rows.filter(v=>v.type==='node'&&OrbitSettings.nodeOK(v.node)).map(v=>v.node);
+ const selected='__ORBIT_NODE__'; if(!visible.includes(selected))visible.push(selected);
+ modal('Настройки Orbit','<form id="orb-prefs"><p>Только для этого браузера. Применение перезагрузит Orbit и закроет открытые здесь консоли. ВМ продолжат работать.</p><label>Узел <select id="orb-node"><option value="">Автоматически</option>'+[...new Set(visible)].sort().map(v=>'<option>'+esc(v)+'</option>').join('')+'</select></label><label>Интервал обновления списка <select id="orb-interval"><option value="3">3 с</option><option value="5">5 с</option><option value="10">10 с</option></select></label><p><button type="submit">Сохранить и перезагрузить</button></p></form>');
+ $('#orb-node').value=p.node;$('#orb-interval').value=p.interval;
+ $('#orb-prefs').onsubmit=e=>{e.preventDefault();const node=$('#orb-node').value;if(node&&!visible.includes(node))return;
+ if(OrbitSettings.write({node,interval:Number($('#orb-interval').value)}))top.location.reload();else fail(Error('Сохранить настройки не удалось.'))};
+}
+function draw(){
+document.body.classList.toggle('dark',night)
+document.body.classList.toggle('is-monitor',mode===1)
+if(mode===1){drawMonitor();paint();return}
+$('main').innerHTML=`<header><div class="line"><button class="mobile" onclick="$('aside').classList.add('open')">${i('menu')}</button><div><h1>${tabs[mode]}</h1><small id="status"></small></div></div><div class="line"><button title="Обновить" onclick="orbitResume(true)">${i('refresh-cw')}</button><button title="Развернуть или восстановить" onclick="zoomDesk(this)">${i('expand')}</button><small>6.8 Public Beta · Workbench</small><button class="primary" title="Создание и другие операции в штатной панели" onclick="native()">${i('arrow-up-right')}Штатный Proxmox</button></div></header>${releaseToolbar()}<div id="warning"></div><div id="notice"></div><div id="nodes"></div>${mode===0?'<details class="work62 ops64" id="ops64"><summary>Центр сервера <small>Диагностика · сеть · копии · поиск</small></summary><p class="ops64-intro">Сводка по узлу __ORBIT_NODE__. Данные гостевых систем и файлы на дисках автоматически не опрашиваются.</p><div class="ops64-tabs" role="group" aria-label="Разделы центра"><button id="ops64Health" type="button" disabled>Диагностика</button><button id="ops64Passport" type="button" disabled>Паспорт ВМ / LXC</button><button id="ops64Journal" type="button" disabled>Журнал задач</button><button id="ops64Copies" type="button" disabled>Резервные копии</button><button id="ops64Network" type="button" disabled>Карта сети</button><button id="ops64Finder" type="button" disabled>Поиск и сервисы</button></div><h3 id="ops64Title"></h3><label id="ops64Pick" hidden>Машина <select id="ops64Select"></select></label><p id="ops64Note" role="status"></p><ul id="ops64Body"></ul><div id="ops65Detail" hidden></div><div class="ops64-actions"><button type="button" id="ops64Read" hidden>Прочитать задачи</button><button type="button" id="ops64Native" hidden>Открыть штатный Proxmox</button></div></details><section class="work62" aria-labelledby="wbPlanTitle"><h2 id="wbPlanTitle">Планировщик ресурсов</h2><div id="wbPlanner"></div></section>':''}${mode==1?'<div id="tele"></div>':''}${mode==2?'':`<div class="row toolbar"><div id="filters"></div><div class="flat">${!mode?`<button title="Карточки или список" onclick="density=density=='table'?'grid':'table';draw()">${i(density=='table'?'layout-grid':'list')}</button>`:''}</div><div class="search line">${i('search')}<input placeholder="Поиск   Alt+Shift+K" value="${esc(q)}" oninput="q=this.value;paint()"></div></div>`}${mode===0?`<section class="quality61" aria-label="Состояние машин"><div class="chips61" role="group" aria-label="Фильтр по состоянию">${orbit61.chipHTML()}</div><div><b id="identity61"></b><small>Проверяются только UID и время регистрации, видимые в списке. Отсутствие этих полей в списке не доказывает, что ID не зарегистрирован. Права и состояние проверяет «Проверить» перед действием; для штатного управления откройте «Настройки» гостя.</small></div></section>`:''}<div id="items"></div>${mode===2?'<details id="wbBackup" class="card work62"><summary>История резервного копирования</summary><p>Здесь видны результаты заданий vzdump на __ORBIT_NODE__, а не содержимое дисков. Наличие архива, его целостность и восстановление не проверяются. VMID мог перейти другой машине.</p><button type="button" id="wbRead">Прочитать журнал</button><p id="wbMsg" role="status">Журнал ещё не загружен.</p><div id="wbRows"></div></details>':''}`;paint()}
+function paint(){
+let ms=guests(),real=ms.filter(x=>!x.template),nodes=rows.filter(x=>x.type==='node')
+$('#status').textContent=last?'Обновлено в '+new Date(last).toLocaleTimeString('ru')+' · каждые '+OrbitSettings.read().interval+' с':'Ожидание данных Proxmox'
+paintWarning()
+workbench62.paint()
+ops64UI.paint()
+if(mode!==2)storage64UI.leave()
+if(mode===1){$('#notice').textContent=notice;charts();return}
+$('#nodes').innerHTML=mode==0?nodes.map(n=>overview(n,real.filter(m=>m.node==n.node))).join(''):nodes.map(n=>`<h3 style="margin:18px 0 12px">${esc(n.node)} · ${esc(n.status)} </h3><div class="grid stats">${[['CPU',pct(n.cpu),n.maxcpu+' потоков'],['Память',gb(n.mem),'из '+gb(n.maxmem)],['Корень',gb(n.disk),'из '+gb(n.maxdisk)],['Запущено',real.filter(m=>m.node==n.node&&m.status=='running').length,'из '+real.filter(m=>m.node==n.node).length+' машин']].map(([title,value,sub],j)=>`<div class="card"><small style="color:${colors[j]}">${title}</small><h2 style="margin:7px 0">${value}</h2><small>${sub}</small></div>`).join('')}</div>`).join('')
+$('#notice').textContent=notice;charts()
+if(mode==2){if(!storage64UI.paint())$('#items').innerHTML=orbit61.storage(rows.filter(m=>m.type==='storage'),orbit61.aged());return}
+const old61=orbit61.aged();view61=orbit61.index(ms,old61);const summary61=$('#identity61');if(summary61)summary61.textContent=orbit61.hint(ms,old61,view61)
+$('#filters').innerHTML='<div class="seg">'+parts.map((v,j)=>`<button class="${filter===j?'on':''}" onclick="filter=${j};paint()">${v} ${[ms.length,real.filter(m=>m.type=='qemu').length,real.filter(m=>m.type=='lxc').length,ms.length-real.length][j]}</button>`).join('')+'</div>'
+let shown=ordered(ms.filter(m=>(!filter||(m.template?3:m.type=='lxc'?2:1)==filter)&&[m.name,m.vmid,m.tags,m.node].join(' ').toLowerCase().includes(q.toLowerCase())))
+if(!mode&&density=='table'&&shown.length){
+let key=JSON.stringify([orderKey,direction,error,shown.map(m=>[m.vmid,m.name,m.status,m.template,m.type,m.maxdisk,view61.get(m)])])
+let box=$('#items')
+if(box.dataset.signature===key&&box.querySelector('table')){
+let tpl=document.createElement('template');tpl.innerHTML=table(shown)
+let old=box.querySelectorAll('tbody tr')
+tpl.content.querySelectorAll('tbody tr').forEach((row,j)=>{for(let k of [2,3,4])if(row.cells[k].innerHTML!==old[j].cells[k].innerHTML)old[j].cells[k].innerHTML=row.cells[k].innerHTML})
+}else {box.innerHTML=table(shown);box.dataset.signature=key}
+return}
+$('#items').removeAttribute('data-signature')
+$('#items').innerHTML=(mode?'<p class="sub" style="margin-bottom:16px">Скорости рассчитаны по разнице счётчиков между опросами. Прочерк означает, что измерения пока нет. </p>':'')+'<div class="grid">'+shown.map(m=>{
+let run=m.status=='running'&&!m.template,t=m.type=='qemu'?'VM':'LXC'
+return `<article class="card"><div class="line"><div class="app" style="background:${colors[m.template?2:t=='VM'?0:1]}">${i(m.template?'layers':t=='VM'?'monitor':'box').replace('<svg','<svg style="fill:none"')}</div><div><h3>${esc(m.name||m.id)}</h3><small>${t} · ${Number(m.vmid)} · ${esc(m.node)}</small><small class="tag61">${esc(view61.get(m))}</small></div></div><div style="margin-top:19px">${mode?[['Приём',rate(m.netinRate,true)],['Передача',rate(m.netoutRate,true)],['Чтение',rate(m.diskreadRate)],['Запись',rate(m.diskwriteRate)]].map(([a,b])=>`<div class="row metric" style="margin:9px 0">${a}<b>${b}</b></div>`).join(''):`<div class="row metric">CPU <b>${pct(m.cpu)} · ${Number(m.maxcpu)||'—'} vCPU</b></div>${bar(m.cpu)}<div class="row metric">ОЗУ <b>${gb(m.mem)} / ${gb(m.maxmem)}</b></div>${bar(m.mem/m.maxmem)}<small>Диск · ${gb(m.maxdisk)}</small>`}</div><footer><div><span class="dot ${run&&!error?'':'off'}"></span>${m.template?'Шаблон':run?'Работает':m.status=='stopped'?'Выключена':esc(m.status)}</div>${run&&!error?`<div>${t=='VM'?`<button title="Последовательная консоль, если настроена" onclick="openConsole(${Number(m.vmid)},true)">Serial</button>`:''} <button onclick="openConsole(${Number(m.vmid)})">${t=='VM'?'noVNC':'xterm.js'}</button></div>`:''}</footer>${!m.template&&!error&&['running','stopped'].includes(m.status)?`<div class="row controls"><button onclick="manage(${Number(m.vmid)},'${run?'shutdown':'start'}')">${run?'Завершить работу':'Запустить'}</button></div>`:''}</article>`}).join('')+'</div>'+(!shown.length&&last?'<p>Нет доступных машин по выбранному фильтру.</p>':'')
+}
+let resourceRequest=null,disposed=false,denied=0
+const tooOld=()=>!last||Date.now()-last>16000
+const stale=()=>!!error||tooOld()
+const recentSample=()=>null
+const stamp=t=>new Date(t).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'})
+function paintWarning(){
+ const banner=$('#warning')
+ const msg=error||(last&&tooOld()?'Обновляю данные после паузы':'')
+ banner.innerHTML=msg?'<div role="status" class="lost"><div><strong>'+esc(msg)+'</strong><br><small>'+(last?'Последнее обновление '+stamp(last)+'. ':'')+'Ожидаю свежие данные Proxmox.</small></div><button onclick="orbitResume(true)">Обновить</button></div>':''
+ if(msg)$('#status').textContent='Нет актуальных данных'
+ document.body.classList.toggle('is-stale',!!msg)
+}
+async function sync(force=false){
+ if(disposed||busy&&!force)return
+ if(force)resourceRequest?.abort()
+ const controller=resourceRequest=new AbortController()
+ const cancel=setTimeout(()=>controller.abort(),9000)
+ const wasStale=stale(),previousTime=last
+ busy=true
+ try{
+  const res=await fetch(root+'api2/json/cluster/resources',{credentials:'same-origin',cache:'no-store',signal:controller.signal})
+  if(controller!==resourceRequest||disposed)return
+  if(res.status===401){
+   if(++denied>=2){
+    parent.orbitLogin()
+    return
+   }
+   throw Error('login')
+  }
+  denied=0
+  if(res.status===403)throw Error('rights')
+  if(!res.ok)throw Error()
+  const next=(await res.json()).data
+  if(!Array.isArray(next))throw Error()
+  if(controller!==resourceRequest||disposed)return
+  const now=Date.now(),h=next.find(m=>m.type==='node'&&m.node==='__ORBIT_NODE__')
+  if(wasStale){prev.clear();hostHistory=[]}
+  if(h){hostHistory.push({cpu:h.cpu,mem:h.mem/h.maxmem});if(hostHistory.length>48)hostHistory.shift()}
+  for(const m of next){
+   const old=prev.get(m.id)
+   if(!old||m.status!=='running'||old.status!=='running'||m.uptime<old.uptime||m.node!==old.node||now-last<1000||now-last>16000)continue
+   for(const k of ['netin','netout','diskread','diskwrite']){
+    if(Number.isFinite(m[k])&&Number.isFinite(old[k])&&m[k]>=old[k])m[k+'Rate']=(m[k]-old[k])*1000/(now-last)
+   }
+  }
+  prev=new Map(next.map(m=>[m.id,m]));rows=next;last=now;error='';parent.orbitReady()
+  reconcileGuests()
+  if(mode===1&&(force||wasStale&&previousTime||category===7))updateHistory(force||wasStale&&!!previousTime)
+ }catch(e){
+  if(controller!==resourceRequest||disposed)return
+  error=e.message==='login'?'Проверяю сеанс Proxmox':e.message==='rights'?'Недостаточно прав':'Нет связи с API'
+  prev.clear()
+ }finally{
+  clearTimeout(cancel)
+  if(controller===resourceRequest){
+   busy=false;resourceRequest=null
+   if(!disposed)paint()
+  }
+ }
+}
+function orbitResume(force=false){
+ if(disposed||(!force&&!stale()))return
+ if(tooOld()&&last){
+  error='Обновляю данные после паузы'
+  prev.clear();hostHistory=[];info={};statsAt=0
+
+  paint()
+ }
+ sync(true)
+}
+window.orbitResume=orbitResume
+addEventListener('online',()=>orbitResume(true))
+addEventListener('pageshow',e=>{if(e.persisted)orbitResume(true)})
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)orbitResume()})
+
+const dlg=$('dialog'),enc=encodeURIComponent
+function modal(title,html,wide=false){
+dlg.className=wide?'wide':''
+dlg.innerHTML=`<div class="row"><h2>${esc(title)}</h2><button class="plain" aria-label="Закрыть" onclick="dlg.close()">${i('x')}</button></div><div id="body">${html}</div><div role="alert" id="err"></div>`
+if(!dlg.open)dlg.showModal()}
+dlg.onclose=()=>{if(!dlg.open)dlg.innerHTML=''}
+function fail(e){if($('#err'))$('#err').textContent=e.message}
+async function api(path,method='GET',params){
+ if(method!=='GET'||params!==undefined||typeof path!=='string'||!(/^(?:nodes\/[a-zA-Z0-9._-]+\/|access\/permissions\?path=|cluster\/resources(?:$|\?))/.test(path))||path.includes('..'))throw Error('Этот маршрут недоступен.');
+ const res=await fetch(root+'api2/json/'+path,{method:'GET',credentials:'same-origin',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000)});
+ if(!res.ok)throw Error('Proxmox HTTP '+res.status);const obj=await res.json();return obj.data;
+}
+let pending=false,notice='',noticeTimer
+function showConsole(m,url){
+modal(m.name+' · '+m.vmid,`<div class="row" style="margin:12px 0"><div class="line"><button onclick="$('#display').src=$('#display').src">Переподключить</button><button onclick="dlg.classList.toggle('max')">Развернуть</button></div><button onclick="window.open($('#display').src,'_blank')">В окне ↗</button></div><div id="linkState" class="sub"></div><iframe id="display" title="Консоль Proxmox" allowfullscreen src="${esc(url)}"></iframe>`,true);watchConsole(m,url)}
+/* Orbit 6.0 Safe Controls. The only Orbit-initiated guest mutations are two explicitly confirmed power requests. */
+function guestPath(m){
+ if(!m||typeof m.node!=='string'||!/^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$/.test(m.node)||m.node.includes('..')||
+ !Number.isSafeInteger(m.vmid)||m.vmid<100||m.vmid>999999999||!['qemu','lxc'].includes(m.type))throw Error('Не подтверждён адрес машины.');
+ return 'nodes/'+m.node+'/'+m.type+'/'+m.vmid;
+}
+const manage=(()=>{
+ const ok=(v,msg='Состояние не подтверждено. Запрос не отправлен.')=>{if(!v)throw Error(msg)};
+ const auth=()=>{const p=parent.Proxmox;ok(p&&p.Utils?.authOK?.()&&typeof p.UserName==='string'&&/^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$/.test(p.UserName)&&typeof p.CSRFPreventionToken==='string'&&p.CSRFPreventionToken!=='null'&&p.CSRFPreventionToken.length>=8,'Нужен подтверждённый пользовательский сеанс Proxmox.');return [p.UserName,p.CSRFPreventionToken]};
+ const same=(a)=>{const b=auth();ok(!disposed&&!stale()&&a[0]===b[0]&&a[1]===b[1],'Сеанс или данные изменились.');};
+ const formIs=f=>f&&f.isConnected&&dlg.open&&$('dialog form')===f;
+ const verbs=Object.freeze({start:'Запустить',shutdown:'Штатно выключить'});
+ const z=x=>x===false||x===0||x==='0', absent=x=>x===undefined||z(x), noLock=x=>x===undefined||x===null||x==='';
+ function guest(m,a){
+  same(a);const list=guests().filter(x=>x.vmid===m.vmid);ok(list.length===1);const g=list[0];
+  ok(g.node===m.node&&g.type===m.type&&g.name===m.name&&g.id===m.id&&g.status===m.status&&absent(g.template)&&noLock(g.lock));
+ }
+ function stable(cfg,st,m,status){
+  ok(cfg&&st&&st.vmid===m.vmid&&st.status===status&&st.ha&&z(st.ha.managed)&&noLock(st.lock)&&noLock(cfg.lock)&&absent(st.template)&&absent(cfg.template));
+  ok(m.type!=='qemu'||status!=='running'||st.qmpstatus==='running');
+  ok((m.type==='qemu'?cfg.name:cfg.hostname)===m.name&&typeof cfg.digest==='string'&&/^[a-f0-9]{40,64}$/.test(cfg.digest));
+  const parts=typeof cfg.meta==='string'?cfg.meta.split(','):[],uid=parts.filter(s=>s.startsWith('uid=')),rt=parts.filter(s=>s.startsWith('rtime='));
+  ok(typeof st.uid==='string'&&/^[a-z2-7]{20}$/.test(st.uid)&&uid.length===1&&uid[0]==='uid='+st.uid&&rt.length===1&&/^rtime=[1-9][0-9]{0,14}$/.test(rt[0]),'У гостя нет подтверждённого постоянного ID. Используйте штатный Proxmox.');
+  return JSON.stringify([cfg.digest,st.uid,rt[0],m.node,m.type,m.vmid,m.name]);
+ }
+ async function identity(m,status){
+  const p=guestPath(m);const [cfg,st,changes]=await Promise.all([api(p+'/config?current=1'),api(p+'/status/current'),api(p+'/pending')]);ok(Array.isArray(changes)&&changes.length>0&&changes.every(x=>x&&typeof x.key==='string'&&Object.hasOwn(x,'value')&&!Object.hasOwn(x,'pending')&&absent(x.delete))&&changes.some(x=>x.key===(m.type==='qemu'?'name':'hostname')&&x.value===m.name)&&changes.some(x=>x.key==='meta'&&x.value===cfg.meta),'Не подтверждено отсутствие ожидающих изменений.');return stable(cfg,st,m,status)
+ }
+ async function pre(m,v,a,f){
+  ok(!pending&&formIs(f)&&Object.hasOwn(verbs,v));guest(m,a);const want=v==='start'?'stopped':'running';ok(m.status===want);
+  const target='/vms/'+m.vmid;const [k,rights]=await Promise.all([identity(m,want),api('access/permissions?path='+enc(target))]);
+  guest(m,a);ok(!pending&&formIs(f));const r=rights?.[target];ok(r&&Object.hasOwn(r,'VM.PowerMgmt')&&[0,1,false,true].includes(r['VM.PowerMgmt']),'Не подтверждено право VM.PowerMgmt.');return k
+ }
+ function taskId(s,m,v,a,sent){
+  const f=typeof s==='string'&&s.length<260&&s.split(':');if(!f||f.length!==9||f[0]!=='UPID'||f[1]!==m.node||f[8]!==''||![2,3,4].every(n=>/^[0-9A-Fa-f]{1,16}$/.test(f[n])))return null;
+  const type=(m.type==='qemu'?'qm':'vz')+v,ts=parseInt(f[4],16),now=Math.floor(Date.now()/1000);
+  if(f[5]!==type||f[6]!==String(m.vmid)||f[7]!==a[0]||!Number.isSafeInteger(ts)||ts<sent-2||ts>now+2)return null;
+  return {upid:s,type,node:m.node,user:a[0],id:String(m.vmid),starttime:ts}
+ }
+ function matching(s,k){return s&&s.upid===k.upid&&s.node===k.node&&s.type===k.type&&s.user===k.user&&s.id===k.id&&s.starttime===k.starttime&&s.tokenid==null}
+ async function send(m,v,a,original){
+  const unknown='Исход не подтверждён. Проверьте Tasks в штатном Proxmox перед повтором.';let dispatched=false;
+  try{
+   guest(m,a);ok(Object.hasOwn(verbs,v)&&!pending);pending=true;const path=guestPath(m)+'/status/'+v,sent=Math.floor(Date.now()/1000);
+   dispatched=true;const r=await fetch(root+'api2/json/'+path,{method:'POST',mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(20000),headers:{CSRFPreventionToken:a[1]},...(v==='shutdown'?{body:new URLSearchParams({forceStop:'0'})}:{})});
+   if(!r.ok){notice=[401,403].includes(r.status)?'Proxmox отклонил запрос.':unknown;return}
+   const data=await r.json();same(a);const k=taskId(data?.data,m,v,a,sent);if(!k){notice=unknown;return}
+   notice='Запрос принят. Проверяю задачу Proxmox.';paint();
+   for(let j=0;j<90;j++){await new Promise(fn=>setTimeout(fn,2000));same(a);const s=await api('nodes/'+m.node+'/tasks/'+enc(k.upid)+'/status');same(a);
+    if(!matching(s,k)){notice=unknown;return}
+    if(s.status==='running'){if(s.exitstatus!=null){notice=unknown;return}continue}
+    if(s.status!=='stopped'||typeof s.exitstatus!=='string'||!s.exitstatus){notice=unknown;return}
+    if(s.exitstatus!=='OK'){notice='Задача завершилась ошибкой. Подробности в штатном Proxmox.';return}
+    const result=await identity(m,v==='start'?'running':'stopped');same(a);
+    notice=result===original?'Задача и состояние гостя подтверждены: '+(v==='start'?'работает.':'выключен.') :unknown;return
+   }notice=unknown;
+  }catch{notice=dispatched?unknown:'Запрос не отправлен. Обновите карточку.'}
+  finally{pending=false;paint();sync()}
+ }
+ return async function manage(id,verb){
+  if(pending||disposed||stale()||!Number.isSafeInteger(id)||!Object.hasOwn(verbs,verb))return;
+  const rows=guests().filter(x=>x.vmid===id);if(rows.length!==1)return;
+  const g=rows[0],m=Object.freeze({node:g.node,type:g.type,vmid:g.vmid,id:g.id,name:g.name,status:g.status});let a;
+  try{a=auth();guest(m,a);guestPath(m);ok(typeof m.name==='string'&&m.name&&m.id===m.type+'/'+m.vmid&&m.status===(verb==='start'?'stopped':'running'))}catch(e){notice=e.message;paint();return}
+  modal(verbs[verb]+' · '+m.name,'<p>'+esc(m.node)+' · '+esc(m.type)+' '+m.vmid+'</p><form><footer><button type="button" onclick="dlg.close()">Отмена</button><button type="submit">Проверить</button></footer></form>');
+  const first=$('dialog form');let checking=false;
+  first.onsubmit=async e=>{e.preventDefault();if(checking)return;checking=true;try{
+   const sig=await pre(m,verb,a,first);guest(m,a);ok(formIs(first));const deadline=Date.now()+60000;
+   modal('Подтвердите: '+verbs[verb],'<p><b>'+esc(m.name)+'</b> · '+esc(m.node)+' · '+esc(m.type)+' '+m.vmid+'</p><p>'+(verb==='start'?'Запустится только этот гость.':'У гостя будет простой; принудительной остановки не будет.')+'</p><form><label>Введите ID '+id+'<input name="check" required inputmode="numeric" autocomplete="off"></label><footer><button type="button" onclick="dlg.close()">Отмена</button><button type="submit">'+esc(verbs[verb])+'</button></footer></form>');
+   const final=$('dialog form');let submitted=false;
+   final.onsubmit=async ev=>{ev.preventDefault();if(submitted||pending)return;submitted=true;try{
+    ok(final.elements.check.value===String(id)&&Date.now()<=deadline);const fresh=await pre(m,verb,a,final);
+    ok(formIs(final)&&final.elements.check.value===String(id)&&Date.now()<=deadline&&fresh===sig);guest(m,a);dlg.close();await send(m,verb,a,sig)
+   }catch(e){if(formIs(final))fail(e)}};
+  }catch(e){if(formIs(first))fail(e)}finally{checking=false}};
+ }
+})();
+
+
+const started=false, samples=[],stream='История Proxmox RRD';
+function peak(r,prefix){let a=Object.keys(r).filter(k=>k.startsWith(prefix)).map(k=>r[k]).filter(Number.isFinite);return a.length?Math.max(...a):null}
+const periods=[['15 мин',900,'hour'],['1 ч',3600,'hour'],['24 ч',86400,'day'],['7 д',604800,'week'],['30 д',2592000,'month']]
+/* Orbit 5.9 local display preferences, no service config. */
+const pref59=(()=>{
+ const ranges=['15m','1h','24h','7d','30d'],defaults={range:'15m',timezone:'UTC',format:'json'};
+ function valid(o){if(!o||Object.getPrototypeOf(o)!==Object.prototype||Object.keys(o).sort().join()!=='format,range,timezone'||!ranges.includes(o.range)||!['json','csv'].includes(o.format)||typeof o.timezone!=='string'||o.timezone.length>64||!/^[A-Za-z0-9_+-]+(?:\/[A-Za-z0-9_+-]+)*$/.test(o.timezone))throw Error('prefs');
+ const zone=new Intl.DateTimeFormat('ru',{timeZone:o.timezone}).resolvedOptions().timeZone;return {range:o.range,timezone:zone,format:o.format}}
+ let p;try{const t=localStorage.getItem('orbit.public.display.v1');if(!t||t.length>512)throw Error();p=valid(JSON.parse(t))}catch{p={...defaults}}
+ function save(x){const n=valid(x);p=n;try{localStorage.setItem('orbit.public.display.v1',JSON.stringify(n));return true}catch{return false}}
+ return {get:()=>({...p}),save,valid,index:()=>ranges.indexOf(p.range),ranges}
+})()
+
+const scopes=['Все','CPU','GPU','Память','Диски','Сеть','Система','VM и LXC']
+let gfxLabel="",gpuChecked=false,hostRange=pref59.index(),guestRange=null,windowIndex=hostRange,rrdBusy=false,rrdError='',records={},statsAt=0,info={},mediaInfo=[],plotRefs=[],metricPrefs=Object.create(null),chartHover=null,lockedTime=null,requestID=0
+const formats=[0,1,2,3,4].map(maximumFractionDigits=>new Intl.NumberFormat('ru',{maximumFractionDigits}))
+const unit=(n,u='',precision=2)=>Number.isFinite(n)?formats[precision].format(n)+(u?' '+u:''):'—'
+const tempUnit=n=>unit(n,'°C',1)
+const cpuTitle=()=>info.cpuinfo?.model?.replace(/\(R\)|\(TM\)|CPU |\s+@.*/g,'').replace(/\s+/g,' ').replace(/ 0$/,'').trim()||'Процессор'
+const takeRange=()=>periods[windowIndex]
+const hh=t=>new Date(t).toLocaleTimeString('ru',{hour:'2-digit',minute:'2-digit',second:windowIndex===0?'2-digit':undefined})
+const chartTime=t=>windowIndex>=2?new Date(t).toLocaleString('ru',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):hh(t)
+/* Begin 6.3 load */
+/* Orbit 6.3: render already-loaded PVE RRD AVERAGE rows only. */
+const load64=(()=>{
+ const H=3600000,valid=(x,lim)=>typeof x==='number'&&Number.isFinite(x)&&x>=0&&x<=lim,ms=v=>Number.isSafeInteger(v)&&v>0&&v<=8640000000000000;
+ const acc=()=>({n:0,mean:null}),add=(a,x)=>{if(x!==null){++a.n;a.mean=a.n===1?x:a.mean+(x-a.mean)/a.n}};
+ const ratio=c=>c.ram.n>0&&c.ram.n===c.fraction.n?c.fraction.mean:null;
+ function reduce(cache,now){
+  if(!ms(now)||!cache||!ms(cache.time)||!Array.isArray(cache.points)||cache.points.length>4096)return {state:'unavailable'};
+  if(cache.time>now)return {state:'clock'};if(now-cache.time>120000)return {state:'stale'};
+  const start=Math.floor(now/H)*H-23*H,cells=Array.from({length:24},(_,i)=>({t:start+i*H,cpu:acc(),ram:acc(),fraction:acc()})),times=new Map;
+  for(const p of cache.points){const t=p?.t,r=p?.r;if(!ms(t)||t%1000!==0||t<start||t>cache.time||!r||!Number.isSafeInteger(r.time)||r.time*1000!==t)continue;
+   const c=valid(r.cpu,1)?r.cpu:null,cap=valid(r.memtotal,Number.MAX_SAFE_INTEGER)&&r.memtotal>0?r.memtotal:null,m=valid(r.memused,Number.MAX_SAFE_INTEGER)&&(cap===null||r.memused<=cap)?r.memused:null,f=m!==null&&cap!==null?m/cap:null,v=[c,m,f],dupe=times.get(t);
+   if(dupe){for(let i=0;i<3;i++)if(dupe[i]!==v[i])dupe[i]=null}else times.set(t,v)
+  }
+  let first=null,last=null,prev=null;const steps=new Set;
+  for(const t of [...times.keys()].sort((a,b)=>a-b)){
+   if(prev!==null)steps.add(t-prev);prev=t;const [c,m,f]=times.get(t);if(c===null&&m===null)continue;
+   const z=cells[Math.floor((t-start)/H)];add(z.cpu,c);add(z.ram,m);if(m!==null)add(z.fraction,f);
+   first??=t;last=t
+  }
+  return {state:first===null?'empty':'ok',cells,first,last,spacing:[...steps],cpuHours:cells.filter(c=>c.cpu.n).length,ramHours:cells.filter(c=>c.ram.n).length}
+ }
+ const clock=zone=>{const f=new Intl.DateTimeFormat('ru-RU',{timeZone:zone,day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23',timeZoneName:'shortOffset'});return t=>f.format(t)};
+ return Object.freeze({reduce,ratio,clock})
+})();
+const load64UI=(()=>{
+ function principal(){try{const p=parent.Proxmox;return p?.Utils?.authOK?.()&&typeof p.UserName==='string'&&p.UserName.length>0?p.UserName:null}catch{return null}}
+ function frameVisible(){try{const f=window.frameElement,l=parent.location;return !disposed&&!document.hidden&&location.href==='about:srcdoc'&&root===l.origin+'/'&&l.protocol==='https:'&&l.pathname==='/'&&!new URLSearchParams(l.search).has('console')&&f?.isConnected&&!f.hidden&&f.getClientRects().length>0&&f.hasAttribute('srcdoc')&&f.matches('iframe.ob-desk')&&f.contentWindow===window&&f.ownerDocument===parent.document}catch{return false}}
+ const original=principal(),number=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:1}),fmt=v=>v>0&&v<.05?'<0,1':number.format(v),level=f=>f===null?'quiet':f===0?'level0':f<.25?'level1':f<.5?'level2':f<.75?'level3':'level4';
+ let lastBox=null,cacheRef=null,phase='',userChanged=false;
+ const el=(tag,cls,s)=>{const a=document.createElement(tag);a.className=cls;a.textContent=s;return a};
+ function render(){
+  const user=principal();if(original&&original!==user)userChanged=true;
+  const b=$('#load64'),m=$('#load64Text'),list=$('#load64Cells');if(!b||!m||!list){lastBox=cacheRef=null;phase='';return}
+  if(b!==lastBox){lastBox=b;cacheRef=null;phase='';b.ontoggle=render}
+  const clear=why=>{if(phase!==why){m.textContent=why;list.replaceChildren();phase=why}cacheRef=null};
+  b.hidden=mode!==1||category!==0;if(b.hidden||!b.open||!frameVisible()){clear('');return}
+  if(!original||userChanged||user!==original){clear('Сеанс изменился. Для новой сводки откройте панель заново.');return}
+  if(windowIndex!==2){clear('Выберите «24 ч» над штатными графиками. Сама карта историю не загружает.');return}
+  if(stale()||rrdError){clear('Нет свежего подтверждения от узла или не загрузилась история. Старые значения скрыты.');return}
+  const rec=records.day,now=Date.now(),z=pref59.get().timezone;
+  if(!rec){clear('Суточная история узла пока не загружена.');return}
+  if(!Number.isSafeInteger(rec.time)||rec.time>now||now-rec.time>120000){clear('Снимок устарел или разошлись часы. Дождитесь штатного обновления графика.');return}
+  const key='render:'+z+':'+Math.floor(now/3600000);
+  if(phase===key&&cacheRef===rec)return;
+  const a=load64.reduce(rec,now);if(a.state!=='ok'){clear(a.state==='empty'?'За показанные часы подходящих измерений CPU и ОЗУ нет.':'Некорректная или недоступная история.');return}
+  let stamp,zone=z;try{stamp=load64.clock(zone)}catch{zone='UTC';stamp=load64.clock(zone)}
+  const dist=t=>t%60000===0?fmt(t/60000)+' мин':fmt(t/1000)+' с',step=a.spacing.length===1?dist(a.spacing[0]):a.spacing.length>1?'неравномерно, от '+dist(Math.min(...a.spacing))+' до '+dist(Math.max(...a.spacing)):'не определён';
+  m.textContent='Отметки с показаниями: '+stamp(a.first)+' — '+stamp(a.last)+' ('+zone+'). Обновление: '+stamp(rec.time)+'. Часы с данными: CPU '+a.cpuHours+' из 24, ОЗУ '+a.ramHours+' из 24. Промежуток между соседними отметками RRD: '+step+'.';
+  const ns=a.cells.map(c=>{const box=el('li','loadCell64',''),fr=load64.ratio(c);box.append(el('span','loadTime64',stamp(c.t)),el('span','loadValue64 '+level(c.cpu.mean),'CPU '+(c.cpu.n?fmt(c.cpu.mean*100)+' %':'—')),el('span','loadValue64 '+level(fr),'ОЗУ '+(c.ram.n?fmt(c.ram.mean/1073741824)+' ГиБ':'—')),el('small','loadN64','Точек: '+c.cpu.n+' / '+c.ram.n));if(fr!==null)box.setAttribute('title','Средняя доля использованной ОЗУ: '+fmt(fr*100)+' %');return box});
+  list.replaceChildren(...ns);phase=key;cacheRef=rec
+ }
+ return Object.freeze({render})
+})();
+/* End 6.3 load */
+/* Begin 6.3 storage */
+/* Orbit storage details, consumes an already-loaded cluster resource array only. */
+const orbitStorageDetails=(()=>{
+'use strict';
+const kinds={images:'Диски ВМ',rootdir:'Тома контейнеров',iso:'ISO-образы',vztmpl:'Шаблоны контейнеров',backup:'Резервные копии',snippets:'Фрагменты конфигурации',import:'Импорт образов'},
+ state={available:'Доступно',online:'Доступно',active:'Доступно',offline:'Недоступно',unavailable:'Недоступно',disabled:'Отключено'},
+ safeName=s=>typeof s==='string'&&s.length>0&&s.length<=64&&/^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(s)&&!s.includes('..')&&!/[\r\n]/.test(s),
+ bytes=n=>Number.isSafeInteger(n)&&n>=0, canonical=r=>r?.type==='storage'&&safeName(r.node)&&safeName(r.storage)&&r.id==='storage/'+r.node+'/'+r.storage;
+function snapshot(s){
+ const {rows,old,last,now}=s||{},fresh=Array.isArray(rows)&&old===false&&bytes(now)&&bytes(last)&&last>0&&now>=last&&now-last<=16000;
+ const valid=(Array.isArray(rows)?rows:[]).filter(canonical),counts=new Map();
+ for(const r of valid)counts.set(r.id,1+(counts.get(r.id)||0));
+ const items=[];
+ for(const r of valid){
+  if(counts.get(r.id)!==1)continue;
+  const online=fresh&&['available','online','active'].includes(r.status);
+  const known=online&&bytes(r.disk)&&bytes(r.maxdisk)&&r.maxdisk>0&&r.disk<=r.maxdisk;
+  const percent=known?r.disk/r.maxdisk*100:null,plugin=fresh&&safeName(r.plugintype)?r.plugintype:null;
+  const tokens=fresh?(typeof r.content==='string'?r.content.split(','):Array.isArray(r.content)?r.content:[]):[];
+  const content=[...new Set(tokens.filter(v=>typeof v==='string').map(v=>v.trim()).filter(v=>Object.hasOwn(kinds,v)).map(v=>kinds[v]))];
+  const note=
+   (plugin==='lvm'?'Для LVM это место, выделенное под логические тома, а не занятое файлами внутри ВМ.':
+    plugin==='dir'||r.node==='__ORBIT_NODE__'&&r.storage==='local'?'Из расчётного остатка часть может быть зарезервирована файловой системой.':'Остаток рассчитан как общий объём минус занятый.');
+  items.push({key:r.id,name:r.storage,node:r.node,status:!fresh?'Нет свежих данных':Object.hasOwn(state,r.status)?state[r.status]:'Статус неизвестен',plugin,content,note,total:known?r.maxdisk:null,used:known?r.disk:null,remainder:known?r.maxdisk-r.disk:null,percent,severity:!known?'unknown':percent>=95?'critical':percent>=90?'warning':'ok'});
+ }
+ return {fresh,items:items.sort((a,b)=>a.key.localeCompare(b.key,'en'))};
+}
+const fmt=new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}),gib=n=>n===null?'Нет данных':n>0&&n<2**30/100?'Менее 0,01 ГиБ':fmt.format(n/2**30)+' ГиБ';
+function mount(container,read,explicitNative){
+ const d=container.ownerDocument,E=(tag,txt='',cls='')=>{let e=d.createElement(tag);e.textContent=txt;if(cls)e.className=cls;return e};
+ let selected=null,dead=false,sig=null,timer,focusMap=new Map();
+ function sample(){return snapshot({...read(),now:Date.now()})}
+ function open(key){
+  if(dead)return false;const m=sample();if(!m.fresh||!m.items.some(x=>x.key===key)){update();return false}
+  selected=key;update('title');return true;
+ }
+ function back(){if(dead)return;const from=selected;selected=null;update(from)}
+ function update(actionFocus){
+  if(dead)return;clearTimeout(timer);
+  const s=read(),now=Date.now(),m=snapshot({...s,now});
+  if(m.fresh)timer=setTimeout(()=>update(),s.last+16001-now);
+  const row=selected&&m.items.find(v=>v.key===selected),next=JSON.stringify(selected?[selected,row||null,m.fresh]:[m.items,m.fresh]);
+  if(next===sig){if(actionFocus)focusMap.get(actionFocus)?.focus();return}
+  const prior=[...focusMap].find(([,e])=>e===d.activeElement)?.[0];sig=next;focusMap=new Map();
+  const box=E('section','','sd64'),title=E('h2',selected?(row?.name||'Хранилище'):'Хранилища');
+  title.tabIndex=-1;box.setAttribute('aria-label',selected?'Сведения о хранилище':'Каталог хранилищ');focusMap.set('title',title);
+  function button(label,fn,token){const b=E('button',label);b.type='button';b.addEventListener('click',fn);focusMap.set(token,b);return b}
+  if(!selected){
+   box.append(title);if(!m.fresh)box.append(E('p','Нет свежих данных. Дождись обновления списка.'));
+   const cards=E('div','','sd64-cards');
+   for(const v of m.items){const bt=button('',()=>open(v.key),v.key);bt.className='sd64-card';bt.disabled=!m.fresh;bt.setAttribute('aria-label','Открыть '+v.name+' · '+v.node);
+    bt.append(E('strong',v.name),E('span',v.node+' · '+v.status),E('span',v.remainder===null?'Нет данных о месте':gib(v.remainder)+' · расчётный остаток'));cards.append(bt)}
+   if(!m.items.length&&m.fresh)box.append(E('p','В списке Proxmox нет доступных хранилищ.'));box.append(cards);
+  }else{
+   const nav=button('Назад к хранилищам',back,'back');nav.className='sd64-back';box.append(nav,title);
+   if(!row){box.append(E('p',m.fresh?'Больше нет в списке. Вернись к хранилищам.':'Нет свежих данных о хранилище.'))}
+   else{
+    box.append(E('p',row.node+' · '+row.status+(row.plugin?' · '+row.plugin:' · тип не указан'),'sd64-meta'));
+    if(row.percent!==null){const stats=E('dl','','sd64-stats');for(const [label,val] of [['Расчётный остаток',row.remainder],['Занято',row.used],['Всего',row.total]]){const group=E('div');group.append(E('dt',label),E('dd',gib(val)));stats.append(group)}box.append(stats);
+      const desc=E('p',fmt.format(row.percent)+'% занято','sd64-percent'),meter=E('meter');meter.min=0;meter.max=100;meter.value=row.percent;meter.setAttribute('aria-label','Занято, процентов');box.append(desc,meter);
+      if(row.severity==='critical'||row.severity==='warning')box.append(E('p',row.severity==='critical'?'Почти нет места: перед созданием или расширением диска проверь объём.':'Места остаётся мало. Сверь остаток с размером следующего диска.','sd64-warning'));
+    }else box.append(E('p',m.fresh?'Показатели места недоступны.':'Нет свежих данных: объёмы скрыты.'));
+    box.append(E('p',row.note,'sd64-note'),E('h3','Разрешённые типы содержимого'),E('p',row.content.length?row.content.join(' · '):'Список типов не передан.'),E('p','Это категории, не список томов. Диски ВМ, тома контейнеров и права можно посмотреть в штатной панели.','sd64-note'));
+    const captured=selected,fallback=button('Открыть штатный Proxmox',event=>{if(dead||event?.isTrusted!==true||event.currentTarget!==fallback||selected!==captured||focusMap.get('fallback')!==fallback)return;const current=sample();if(!current.fresh||!current.items.some(x=>x.key===captured)){update();return}if(typeof explicitNative==='function')explicitNative(captured,event)},'fallback');
+    fallback.disabled=!m.fresh||typeof explicitNative!=='function';box.append(fallback);
+   }
+  }
+  container.replaceChildren(box);
+  const tok=actionFocus||prior;if(tok){let target=focusMap.get(tok);if(!target||target.disabled)target=title;target.focus()}
+ }
+ function destroy(){if(dead)return;dead=true;clearTimeout(timer);selected=null;focusMap.clear();container.replaceChildren()}
+ update();return Object.freeze({update,open,back,destroy});
+}
+return {snapshot,mount};
+})();
+const storage64UI=(()=>{
+ function user(){try{const p=parent.Proxmox;return p?.Utils?.authOK?.()&&typeof p.UserName==='string'&&/^[A-Za-z0-9_.-]+@[A-Za-z0-9_.-]+$/.test(p.UserName)?p.UserName:null}catch{return null}}
+ function shown(){try{const f=window.frameElement,l=parent.location;return !disposed&&mode===2&&!document.hidden&&location.href==='about:srcdoc'&&root===l.origin+'/'&&l.protocol==='https:'&&l.pathname==='/'&&!new URLSearchParams(l.search).has('console')&&f?.isConnected&&!f.hidden&&f.getClientRects().length>0&&f.hasAttribute('srcdoc')&&f.matches('iframe.ob-desk')&&f.contentWindow===window&&f.ownerDocument===parent.document}catch{return false}}
+ const original=user();let sessionChanged=false,handle=null,box=null;
+ function allowed(){const current=user();if(original&&original!==current)sessionChanged=true;return !!original&&!sessionChanged&&current===original&&shown()}
+ const read=()=>allowed()&&box?.isConnected&&box===$('#items')?{rows,last,old:orbit61.aged()}:{rows:[],last:0,old:true};
+ function leave(){if(handle)handle.destroy();handle=box=null}
+ function openNative(key,event){const button=event?.currentTarget;
+  if(event?.isTrusted!==true||event.type!=='click'||button?.tagName!=='BUTTON'||button.disabled||!button.isConnected||!button.getClientRects().length||!box?.contains(button)||!allowed())return;
+  const snapshot=orbitStorageDetails.snapshot({...read(),now:Date.now()});if(!snapshot.fresh||!snapshot.items.some(s=>s.key===key)||typeof parent.OrbitVE?.go!=='function')return;
+  parent.OrbitVE.go(key)
+ }
+ function paint(){
+  const target=$('#items');if(!target||target.ownerDocument!==document||typeof target.replaceChildren!=='function'){leave();return false}
+  if(!allowed()){leave();target.textContent='Для просмотра нужен видимый действующий сеанс Proxmox.';return true}
+  if(box!==target||!handle){leave();box=target;handle=orbitStorageDetails.mount(box,read,typeof parent.OrbitVE?.go==='function'?openNative:null)}else handle.update();return true
+ }
+ return Object.freeze({paint,leave})
+})();
+/* End 6.3 storage */
+function drawMonitor(){
+ $('main').innerHTML=`<header><div><h1>Мониторинг</h1><small id="status"></small></div><div class="line"><button onclick="orbitResume(true)" title="Обновить">${i('refresh-cw')}</button><button title="Развернуть или восстановить" onclick="zoomDesk(this)">${i('expand')}</button></div></header>${releaseToolbar()}
+ <div id="warning"></div><div id="notice"></div>
+ <div class="plotTabs row"><div class="switches">${scopes.map((label,j)=>`<button onclick="${j===7?'orbitHistory(0)':'changeScope('+j+')'}">${label}</button>`).join('')}</div>
+ <div class="seg">${periods.map(([label],j)=>`<button title="Диапазон графиков" onclick="setRange(${j})">${label}</button>`).join('')}</div></div>
+ <details class="card load64" id="load64" hidden><summary>Сутки нагрузки · CPU и ОЗУ</summary><p>24 часовые ячейки узла __ORBIT_NODE__, включая неполный текущий час. Точка RRD попадает в час по своей отметке времени. Цифры в ячейке: простое среднее доступных точек Proxmox AVERAGE, не пик и не среднее за непрерывный час. «Точек» показывает их число для CPU / ОЗУ. Прочерк означает, что измерений нет; 0 означает измеренный ноль.</p><p id="load64Text"></p><ul id="load64Cells" aria-label="Часовые значения CPU и использованной ОЗУ"></ul><p>Оттенок показывает загрузку CPU или долю занятой ОЗУ: 0, до 25%, до 50%, до 75%, затем 75–100%. Если общий объём ОЗУ неизвестен хотя бы в одной точке, показываем только ГиБ, без цветовой оценки. Время дано в часовом поясе сводки. Часы с данными не означают, что измерения шли без перерыва.</p></details><div id="guest-picker" hidden></div><div id="tele-info" class="sub"></div>
+ <div id="reading" hidden></div><section id="tele" class="grid graphs"></section><div id="below" class="sub"></div>`
+ updateHistory()
+}
+function changeScope(j){
+ if(!Number.isInteger(j)||j<0||j>7)return;
+ category=j
+ windowIndex=category===7?(guestRange??(currentGuest()?.status==='stopped'?2:0)):hostRange
+ lockedTime=null;chartHover=null
+ updateHistory();charts();scrollTo(0,0)
+}
+function setRange(j){
+ if(category===8||category===9||category===10)return
+ if(!Number.isInteger(j)||!periods[j]||j===windowIndex)return
+ const reset=category!==7&&j!==hostRange
+ if(category===7)guestRange=j;else hostRange=j
+ windowIndex=j;chartHover=null;lockedTime=null
+
+ updateHistory();charts()
+}
+function series(data){
+ return data.filter(p=>Number.isFinite(p.time)).map(p=>({t:p.time*1000,r:p})).sort((a,b)=>a.t-b.t)
+}
+async function updateHistory(force=false){
+ if(mode!==1||disposed)return
+ if(category===7)return updateGuest(force)
+ const key=takeRange()[2],now=Date.now(),fresh=now-(records[key]?.time||0)<55000
+ if(rrdBusy&&rrdBusy!==key){requestID++;rrdBusy=false}
+ if(!force&&(rrdBusy===key||fresh&&now-statsAt<18000&&!rrdError))return
+ const id=++requestID
+ rrdBusy=key
+ const tasks=[]
+ if(!fresh||force||rrdError)tasks.push(api('nodes/__ORBIT_NODE__/rrddata?timeframe='+key+'&cf=AVERAGE').then(a=>{
+  if(id!==requestID)return
+  if(!Array.isArray(a))throw Error()
+  records[key]={points:series(a),time:now};rrdError=''
+ }).catch(()=>{if(id===requestID)rrdError='История Proxmox недоступна'}))
+ if(force||now-statsAt>=18000){
+  tasks.push(api('nodes/__ORBIT_NODE__/status').then(s=>{if(id===requestID){info=s||{};statsAt=now}}).catch(()=>{if(id===requestID)info={}}))
+  if(!gpuChecked||force)tasks.push(api('nodes/__ORBIT_NODE__/hardware/pci').then(a=>{
+   if(id!==requestID)return
+   const cards=a.filter(v=>String(v.class).startsWith('0x03'))
+   const name=cards.length===1?cards[0].device_name||'':''
+   gfxLabel=(name.match(/\[([^\]]+)\]/)?.[1]||name).replace(/ (\d+)GB$/,' · $1 ГБ')
+   gpuChecked=true
+  }).catch(()=>{gpuChecked=true}))
+  if(!mediaInfo.length||force)tasks.push(api('nodes/__ORBIT_NODE__/disks/list').then(a=>{
+   if(id===requestID)mediaInfo=a.map(({devpath,type,model,health,wearout,size})=>({devpath,type,model,health,wearout,size}))
+  }).catch(()=>{}))
+ }
+ await Promise.allSettled(tasks)
+ if(disposed||id!==requestID)return
+ rrdBusy=false
+ if(mode===1)charts()
+}
+setInterval(()=>updateHistory(),20000)
+function makePlot(data,field,tint,label,unitText,index,historical){
+ let points=data.map(({t,r})=>[t,field(r)]),valid=points.filter(v=>Number.isFinite(v[1]))
+ if(!valid.length)return '<div class="missing">'+((category===7?guestBusy:rrdBusy)?'Загрузка…':'Нет измерений за период')+'</div>'
+ let lo=Infinity,hi=-Infinity,sum=0,total=0
+ for(const {r} of data){
+  const v=field(r);if(!Number.isFinite(v))continue
+  const k=field.fieldKey?.(r),scale=field.scale??1
+  const n=k&&Number.isFinite(r._count?.[k])&&r._count[k]>0?r._count[k]:1
+  const low=k&&Number.isFinite(r._min?.[k])?r._min[k]*scale:v
+  const high=k&&Number.isFinite(r._max?.[k])?r._max[k]*scale:v
+  lo=Math.min(lo,low);hi=Math.max(hi,high);sum+=v*n;total+=n
+ }
+ const diff=hi-lo
+ let pad=Math.max(diff*.09,unitText==='°C'?.8:unitText==='МГц'?40:unitText==='%'?.7:Math.max(Math.abs(hi)*.015,.01))
+ let minY=lo>=0?Math.max(0,lo-pad):lo-pad,maxY=hi+pad
+ let t0=valid[0][0],t1=valid.at(-1)[0],step=historical?({hour:60000,day:1800000,week:10800000,month:43200000}[takeRange()[2]]):5000
+ if(historical&&data.length>1){
+  const gaps=data.slice(1).map((p,j)=>p.t-data[j].t).filter(x=>x>0).sort((a,b)=>a-b)
+  if(gaps.length)step=gaps[Math.floor(gaps.length/2)]
+ }
+ let segments=[],line='',prev=0,firstX=0,lastX=0,layer='orbGradient'+index
+ function finishLine(){if(line&&firstX===lastX)segments.push(`<path d="${line}h.1" stroke="${tint}" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`)
+ else if(line)segments.push(`<path d="${line} L${lastX} 120 H${firstX} Z" fill="url(#${layer})"/><path d="${line}" stroke="${tint}" stroke-width="2.1" fill="none" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`);line=''}
+ for(let [t,v] of points){
+ if(!Number.isFinite(v)){finishLine();continue}
+ if(prev&&step&&t-prev>1.8*step)finishLine()
+ let x=t1===t0?499:Math.round((t-t0)*5000/(t1-t0))/10
+ let y=Math.round((112-(v-minY)*101/(maxY-minY))*10)/10
+ if(!line)firstX=x
+ lastX=x;line+=(line?'L':'M')+x+' '+y;prev=t
+ }
+ finishLine()
+ plotRefs[index]={valid,t0,t1,label,unitText,step}
+ return `<div class="orb-chart" data-chart="${index}" tabindex="0" role="button" aria-pressed="false" title="Щёлкните для сравнения показателей по времени" onclick="pinTime(this,event)" aria-label="${esc(label)} · минимум ${unit(lo,unitText)} · максимум ${unit(hi,unitText)}" onpointermove="probe(this,event)" onpointerleave="unprobe(this)" onkeydown="stepPlot(this,event)" onblur="unprobe(this)">
+ <svg viewBox="0 0 500 120" class="plot" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="${layer}" x1="0" x2="0" y1="0" y2="1"><stop stop-color="${tint}" stop-opacity=".28"/><stop offset="1" stop-color="${tint}" stop-opacity=".015"/></linearGradient></defs>${segments.join('')}</svg>
+ ${valid.length===1?'<span class="one">'+(historical?'Один замер за период':'Собираю показания…')+'</span>':''}<div class="probe" hidden><span></span></div></div>
+ <div class="limits"><small>${chartTime(t0)}</small><small>Мин. ${unit(lo)}　Ср. ${unit(sum/total)}　Макс. ${unit(hi,unitText)}</small><small>${!historical&&!stale()&&Date.now()-t1<15000?'Сейчас':chartTime(t1)}</small></div>`
+}
+function probeTime(el,e,xRatio){
+ const ref=plotRefs[el.dataset.chart],rect=el.getBoundingClientRect()
+ const ratio=Math.max(0,Math.min(1,xRatio??((e.clientX-rect.left)/rect.width)))
+ return ref.t0+ratio*(ref.t1-ref.t0)
+}
+function displayTime(t){
+ const badge=$('#reading')
+ if(!badge)return
+ badge.hidden=lockedTime==null
+ if(!badge.hidden&&badge.dataset.time!==String(lockedTime)){badge.dataset.time=String(lockedTime);badge.innerHTML='<span>'+i('clock-3')+'Сравнение · '+stamp(lockedTime)+'</span><button onclick="clearTime()">Снять отметку '+i('x')+'</button>'}
+ let count=0
+ for(const el of document.querySelectorAll('.orb-chart')){
+  const ref=plotRefs[el.dataset.chart],line=el.querySelector('.probe')
+  line.hidden=true;el.setAttribute('aria-pressed',String(lockedTime!=null))
+  if(t==null||!ref||t<ref.t0-ref.step*.55||t>ref.t1+ref.step*.55)continue
+  let k=0
+  for(let j=1;j<ref.valid.length;j++)if(Math.abs(ref.valid[j][0]-t)<Math.abs(ref.valid[k][0]-t))k=j
+  const point=ref.valid[k]
+  if(Math.abs(point[0]-t)>ref.step*.65)continue
+  count++
+  const x=ref.t1===ref.t0?1:(point[0]-ref.t0)/(ref.t1-ref.t0)
+  line.hidden=false;line.style.left=(x*100)+'%'
+  line.firstElementChild.textContent=chartTime(point[0])+' · '+unit(point[1],ref.unitText)
+  line.firstElementChild.style.transform='translateX('+(-100*x)+'%)'
+  el.dataset.cursor=k
+ }
+ return count
+}
+function clearTime(){lockedTime=chartHover=null;displayTime(null)}
+function pinTime(el,e){
+ if(lockedTime!=null)return clearTime()
+ const ref=plotRefs[el.dataset.chart]
+ if(!ref)return
+ const t=e.detail?probeTime(el,e):ref.valid[+el.dataset.cursor]?.[0]??ref.t1
+ const nearest=ref.valid.reduce((a,b)=>Math.abs(a[0]-t)<Math.abs(b[0]-t)?a:b)[0]
+ if(Math.abs(nearest-t)>ref.step*.65)return clearTime()
+ lockedTime=nearest
+ displayTime(lockedTime)
+}
+function probe(el,e){
+ if(lockedTime==null)displayTime(chartHover=probeTime(el,e))
+}
+function unprobe(){chartHover=null;if(lockedTime==null)displayTime(null)}
+function stepPlot(el,e){
+ if(e.key==='Escape')return clearTime()
+ if(['Enter',' '].includes(e.key)){e.preventDefault();return pinTime(el,e)}
+ if(!['ArrowLeft','ArrowRight'].includes(e.key))return
+ e.preventDefault()
+ const ref=plotRefs[el.dataset.chart]
+ let k=Number(el.dataset.cursor??ref.valid.length-1)
+ k=Math.min(ref.valid.length-1,Math.max(0,k+(e.key==='ArrowRight'?1:-1)))
+ displayTime(lockedTime=ref.valid[k][0])
+}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!dlg.open&&mode===1)clearTime()})
+function chooseMetric(el){
+ metricPrefs[el.closest('[data-series]').dataset.series]=el.value
+ charts()
+}
+function chartData(){
+ let r=recentSample()?.r||{},node=stale()?{}:rows.find(n=>n.type==='node'&&n.node==='__ORBIT_NODE__')||{}
+ let [_,span,key]=takeRange(),minT=Date.now()-span*1000
+ let hw=samples.filter(p=>p.t>=minT)
+ let hist=(records[key]?.points||[]).filter(p=>p.t>=minT)
+ let lastR=hist.filter(p=>Number.isFinite(p.r.cpu)).at(-1)?.r||{}
+ let ncpu=info.cpuinfo?.cores||'—',logical=node.maxcpu||info.cpuinfo?.cpus||'—'
+ const pick=(prefix,v,prefer)=>Number.isFinite(v[prefer])?prefer:Object.keys(v).filter(k=>k.startsWith(prefix)&&Number.isFinite(v[k])).sort((a,b)=>v[b]-v[a])[0]
+ const metric=(getKey,scale=1)=>Object.assign(v=>{const x=v[getKey(v)];return Number.isFinite(x)?x*scale:null},{fieldKey:getKey,scale})
+ let cpu=metric(v=>pick('coretemp temp ',v,'coretemp temp Package id 0')),gpu=metric(v=>pick('nouveau temp ',v,'gpuTemp')),nvme=metric(v=>pick('nvme temp ',v,''))
+ let fields=[...hw.reduce((s,p)=>{for(const k of Object.keys(p.r))s.add(k);return s},new Set())]
+ let cores=fields.filter(k=>k.startsWith('coretemp temp Core ')).sort()
+ let devs=fields.filter(k=>k.endsWith(' read')).map(k=>k.split(' ')[0]).sort()
+ let nets=fields.filter(k=>/^[a-zA-Z0-9._-]+ in$/.test(k)).map(k=>k.split(' ')[0]).sort((a,b)=>a.localeCompare(b,'ru',{numeric:true}))
+ const pal=night?['#509eff','#ad83ff','#31ceba','#ff647f','#fbb456','#8396ff']:['#087aff','#8852f5','#09afa5','#fc476d','#fa8b16','#4a67ed']
+ let cards=[]
+ function add(cat,key,title,color,sets,detail,source=hw,historical=source===hist){
+  if(category!==0&&category!==cat)return
+  if(historical)sets=sets.filter((set,n)=>n===0||source.some(p=>Number.isFinite(set[1](p.r))))
+  let [name,field,suffix]=sets.find(s=>s[0]===metricPrefs[key])||sets[0]
+  let index=cards.length,latest=source.filter(p=>Number.isFinite(field(p.r))).at(-1),v=latest?field(latest.r):null
+  let legend=sets.length>1?`<select aria-label="График · ${esc(title)}" onchange="chooseMetric(this)">${sets.map(([label],k)=>`<option value="${esc(label)}" ${label===name?'selected':''}>${esc(label)}</option>`).join('')}</select>`:`<small>${esc(name)}</small>`
+  let graph=makePlot(source,field,pal[color],name,suffix,index,historical)
+  let infoLine=(stale()?[]:detail).filter(x=>x!=null).map(([k,x])=>`<span>${esc(k)} <b>${esc(x)}</b></span>`).join('')
+  let label=latest&&historical?'Среднее Proxmox · '+chartTime(latest.t):latest&&Date.now()-latest.t>17000?'Последний замер · '+chartTime(latest.t):''
+  cards.push(`<article class="card sensorCard" data-series="${esc(key)}" style="--series:${pal[color]}"><div class="headingLine"><h3 title="${esc(title)}">${esc(title)}</h3>${legend}</div><div class="row plotNumber"><h2>${unit(v,suffix,suffix==='°C'?1:2)}</h2><small>${label}</small></div>${graph}<div class="detail">${infoLine}</div></article>`)
+ }
+ const raw=(name,k,suffix)=>[name,metric(()=>k),suffix]
+ const by=(name,k,suffix,f)=>[name,metric(()=>k,f),suffix]
+ if(category===7){
+  const guest=currentGuest()
+  if(!guest)return guestCards()
+  if(guestPlots(guest,add,raw,by))return cards.join('')
+  return '<div class="card sub graph-empty">'+(guestBusy?'Загружаю историю Proxmox…':guestError?'История пока недоступна.':'За этот период данных нет. Попробуйте выбрать более длинный интервал.')+'</div>'
+ }
+ if(hw.length){
+ add(1,'cpu',cpuTitle(),0,[['Температура CPU',cpu,'°C'],raw('Частота','MHz','МГц'),raw('Мощность','watts','Вт'),raw('Загрузка','cpuPct','%'),...cores.map(k=>raw(k.slice(14),k,'°C'))],[['Загрузка',unit(r.cpuPct,'%')],['Частота',unit(r.MHz/1000,'ГГц',3)],['Мощность',unit(r.watts,'Вт')],['Ядра',ncpu+' / '+logical+' пот.'],['Load avg',info.loadavg?.join(' · ')||unit(r.load)],...(category===1?cores.map(k=>[k.slice(14),tempUnit(r[k])]):[])])
+ let gfx=metric(v=>pick('nouveau freq ',v,'gfx')),watts=metric(v=>pick('nouveau power ',v,'gpuWatts')),fan=metric(v=>pick('nouveau fan ',v,''))
+ let opt=[['Температура GPU',gpu,'°C'],['Частота ядра',gfx,'МГц'],['Мощность',watts,'Вт'],raw('Частота памяти','vram','МГц'),['Вентилятор',fan,'об/мин'],raw('Загрузка','gpuBusy','%'),raw('VRAM','gpuMemUsed','МБ'),raw('Контроллер памяти','gpuMemBusy','%'),raw('Вентилятор NVIDIA','gpuFan','%'),raw('Лимит мощности','gpuLimit','Вт')].filter((a,j)=>j===0||hw.some(p=>Number.isFinite(a[1](p.r))))
+ add(2,'gpu','Видеокарта · '+(gfxLabel||'модель не указана'),1,opt,[['Ядро',unit(gfx(r),'МГц')],['Память',unit(r.vram,'МГц')],['Загрузка',unit(r.gpuBusy,'%')],['Мощность',unit(watts(r),'Вт')],['Вентилятор',unit(fan(r),'об/мин')],['Статус',r.gpuStatus||'Нет данных'],['Драйвер',r.gpuDriver||'—'],['VRAM',unit(r.gpuMemUsed,'МБ')+' / '+unit(r.gpuMemTotal,'МБ')],['Вентилятор NVIDIA',unit(r.gpuFan,'%')],['P-state',r.gpuPstate||'—']])
+ }
+ function disk(d){
+  if(!d)return
+  let meta=mediaInfo.find(x=>x.devpath==='/dev/'+d)||{}
+  let nv=d.startsWith('nvme'),options=[raw('Чтение',d+' read','МБ/с'),raw('Запись',d+' write','МБ/с'),raw('IOPS',d+' iops','IOPS'),raw('Занятость',d+' busy','%'),raw('Задержка',d+' delay','мс')]
+  const diskTemp=v=>v[d.replace(/n[0-9]+$/,'')+' temp']??(devs.filter(item=>item.startsWith('nvme')).length===1?nvme(v):null)
+  if(nv&&hw.some(p=>Number.isFinite(diskTemp(p.r))))options.push(['Температура',diskTemp,'°C'])
+  add(4,d,(nv?'NVMe':meta.type?.toUpperCase()||'Диск')+' · '+d,2,options,[['Запись',unit(r[d+' write'],'МБ/с')],['IOPS',unit(r[d+' iops'])],['Задержка',unit(r[d+' delay'],'мс')],['Занято',unit(r[d+' busy'],'%',1)],nv?['Температура',tempUnit(diskTemp(r))]:null,meta.health?['SMART',meta.health]:null,Number.isFinite(meta.wearout)?['Износ',unit(100-meta.wearout,'%')]:null,meta.model?[meta.model,gb(meta.size)]:null])
+ }
+ function net(d){
+  if(!d)return
+  add(5,d,(d.startsWith('vmbr')?'Мост':'Ethernet')+' · '+d,3,[raw('Входящий поток',d+' in','Мбит/с'),raw('Исходящий поток',d+' out','Мбит/с'),raw('Пакеты',d+' packets','пак./с')],[['Исходящий',unit(r[d+' out'],'Мбит/с')],r[d+' speed']>0?['Канал',unit(r[d+' speed'],'Мбит/с')]:null,['Пакеты',unit(r[d+' packets'],'/с',0)],['Ошибки',unit(r[d+' errors'])],['Отброшено',unit(r[d+' drops'])],r[d+' link']==='down'?['Канал','Отключён']:null])
+ }
+ disk(devs[0]);net(nets[0])
+ if(hist.length){
+ add(1,'load','Нагрузка процессора',0,[by('Загрузка','cpu','%',100),by('Ожидание I/O','iowait','%',100),raw('Load average','loadavg','')],[['Сейчас',pct(node.cpu)],['Ожидание I/O',pct(info.wait)],['Потоков',logical]],hist)
+ add(3,'ram','Оперативная память',4,[by('Использовано','memused','ГиБ',1/1073741824),by('Доступно','memavailable','ГиБ',1/1073741824),by('Swap','swapused','ГиБ',1/1073741824),by('ZFS ARC','arcsize','ГиБ',1/1073741824)],[['Сейчас',gb(node.mem)],['Всего',gb(node.maxmem)],['Свободно',gb(info.memory?.free)],['Swap',gb(info.swap?.used)]],hist)
+ add(5,'network','Сеть узла',3,[by('Приём','netin','Мбит/с',.000008),by('Передача','netout','Мбит/с',.000008)],[['Передача',rate(lastR.netout,true)],['Источник','Proxmox RRD']],hist)
+ add(6,'root','Системный раздел',5,[by('Занято','rootused','ГиБ',1/1073741824)],[['Всего',gb(node.maxdisk)],['Доступно',gb(info.rootfs?.avail)],['Аптайм',uptime(node.uptime)]],hist)
+ }
+ if(hist.length&&category===6){
+  const pressure=[['CPU','pressurecpusome'],['Память','pressurememorysome'],['Ввод-вывод','pressureiosome']].filter(([,k])=>hist.some(p=>Number.isFinite(p.r[k])))
+  if(pressure.length)add(6,'pressure','Ожидание ресурсов',4,pressure.map(([n,k])=>raw(n,k,'%')),pressure.map(([n,k])=>[n,unit(lastR[k],'%')]),hist)
+ }
+ if(hw.length){
+ add(6,'power','Питание процессора',5,[raw('CPU Package','watts','Вт'),raw('Частота','MHz','МГц')],[['Частота',unit(r.MHz,'МГц')],['CPU',tempUnit(cpu(r))],['GPU',tempUnit(gpu(r))]])
+ if(category===1){add(1,'clock','Частота CPU',4,[raw('Средняя','MHz','МГц')],[['Текущая',unit(r.MHz,'МГц')]]);add(1,'pcpu','Мощность CPU',2,[raw('Пакет','watts','Вт')],[['Источник','RAPL']])}
+ }
+ devs.slice(1).forEach(disk);nets.slice(1).forEach(net)
+ return cards.join('')
+}
+function charts(){
+ if(disposed)return
+ sensorStatus()
+ const area=$('#tele')
+ if(!area)return
+ if(mode===1)try{load64UI.render()}catch{}
+ const isGuest=category===7
+ $('.plotTabs .seg').hidden=category===10||category===9||category===8||isGuest&&!guestID
+ $('#status').textContent=stale()?(last?'Последние данные · '+stamp(last):'Ожидаю данные Proxmox'):isGuest?(guestBusy?'Загружаю историю машины…':'VM и LXC · обновлено в '+new Date(last).toLocaleTimeString('ru')):'__ORBIT_NODE__ · '+(started?streamStatus():rrdBusy?'Загрузка истории…':stream)
+ document.querySelectorAll('.plotTabs .switches button').forEach((el,j)=>{el.classList.toggle('primary',j===category);el.setAttribute('aria-pressed',String(j===category))})
+ document.querySelectorAll('.plotTabs .seg button').forEach((el,j)=>{el.classList.toggle('on',j===windowIndex);el.setAttribute('aria-pressed',String(j===windowIndex))})
+ guestPicker()
+ $('#tele-info').textContent=isGuest?guestError:rrdError||(started||category===3?'':'Доступны штатные данные Proxmox, без отдельного сборщика температур.')
+ const active=document.activeElement,focusCard=active?.closest?.('[data-series]')?.dataset.series
+ plotRefs=[]
+ const html=chartData()||'<div class="card sub graph-empty">'+(rrdBusy?'Получаю данные…':stale()||rrdError?'Ожидаю данные Proxmox.':started?'Пока нет измерений в этой категории.':'В выбранной категории нет данных API.')+'</div>'
+ // Preserve open native select menus and focused plots across refreshes.
+ const tpl=document.createElement('template');tpl.innerHTML=html
+ const incoming=[...tpl.content.children],current=[...area.children]
+ if(incoming.length===current.length&&incoming.every((c,j)=>c.dataset.series&&c.dataset.series===current[j].dataset.series)){
+  incoming.forEach((card,j)=>{
+   const old=current[j]
+   if(old.contains(active)&&active.matches('select,.orb-chart')){
+    const next=card.querySelector(active.tagName==='SELECT'?'select':'.orb-chart')
+    if(next){
+     if(active.matches('.orb-chart')){
+      active.innerHTML=next.innerHTML;active.dataset.chart=next.dataset.chart;active.setAttribute('aria-label',next.getAttribute('aria-label'))
+     }
+     if(next.matches('select')&&active.value!==next.value)active.value=next.value
+     old.style.cssText=card.style.cssText
+     for(const el of [...old.children]){
+      if(!el.contains(active))el.remove()
+     }
+     const kept=old.firstElementChild
+     let after=false
+     for(const el of [...card.children]){if(el.contains(next)){after=true;continue}old.insertBefore(el,after?null:kept)}
+     return
+    }
+   }
+   old.replaceWith(card)
+  })
+ }else{
+  area.replaceChildren(tpl.content)
+  if(focusCard&&active?.matches('.orb-chart'))[...area.children].find(el=>el.dataset.series===focusCard)?.querySelector('.orb-chart')?.focus({preventScroll:true})
+ }
+ if(lockedTime!=null&&displayTime(lockedTime)===0)clearTime()
+ else if(lockedTime==null)displayTime(chartHover)
+ $('#below').textContent=isGuest?(guestID?'Графики показывают средние значения Proxmox за выбранный период. Текущие показатели обновляются с интервалом '+OrbitSettings.read().interval+' с.':'Выберите машину, чтобы посмотреть графики CPU, памяти, диска и сети.'):'Proxmox хранит историю нагрузки CPU, памяти, системного раздела и трафика. Аппаратная телеметрия не входит в эту версию. Пропуски не заполняются. Нажмите на график, чтобы сравнить значения в один момент.'
+}
+
+let guestID=0,guestContext='',guestToken=0,guestBusy=false,guestError=''
+const guestList=()=>guests().filter(m=>!m.template).sort((a,b)=>Number(b.status==='running')-Number(a.status==='running')||a.vmid-b.vmid)
+const currentGuest=()=>guestList().find(m=>Number(m.vmid)===guestID)
+const guestKey=m=>[m.node,m.type,m.vmid].join('/')
+const guestCache=new Map()
+function reconcileGuests(){
+ const valid=new Set(guestList().map(guestKey))
+ for(const key of guestCache.keys())if(!valid.has(key))guestCache.delete(key)
+ if(guestID&&!valid.has(guestContext)){
+  guestID=0;guestContext='';guestToken++;guestBusy=false;guestError='Машина больше не доступна на выбранном узле.'
+ }
+}
+function guestHistory(id){
+ if(dlg.open)dlg.close()
+ if(mode!==1)parent.OrbitVE.page(1)
+ orbitHistory(id)
+}
+function orbitHistory(id){
+ guestToken++;guestBusy=false;guestError='';guestID=Number(id)||0;guestContext=''
+ if(guestID){
+  const m=currentGuest()
+  if(m)guestContext=guestKey(m)
+  else {guestID=0;guestError='Список машин обновляется. Выберите машину из списка.'}
+ }
+ changeScope(id===null?0:7)
+ scrollTo(0,0)
+}
+window.orbitHistory=orbitHistory
+function guestRecord(m,key){return guestCache.get(guestKey(m))?.[key]}
+async function updateGuest(force){
+ const m=currentGuest(),key=takeRange()[2]
+ if(!m||stale()||disposed)return
+ const id=guestKey(m),request=id+'/'+key
+ if(guestBusy&&guestBusy!==request){guestToken++;guestBusy=false}
+ if(!force&&(guestBusy===request||Date.now()-(guestRecord(m,key)?.time||0)<55000))return
+ const token=++guestToken
+ guestBusy=request;guestError=''
+ try{
+  const result=await api(guestPath(m)+'/rrddata?timeframe='+key+'&cf=AVERAGE')
+  if(disposed||token!==guestToken||id!==guestContext)return
+  if(!Array.isArray(result))throw Error()
+  const records=guestCache.get(id)||{}
+  records[key]={points:series(result),time:Date.now()}
+  guestCache.set(id,records)
+ }catch(e){if(token===guestToken)guestError='Не удалось загрузить историю машины. Проверьте соединение и права на просмотр.'}
+ finally{
+  if(token===guestToken){
+   guestBusy=false
+   if(mode===1&&category===7&&!disposed)charts()
+  }
+ }
+}
+function guestPicker(){
+ const m=currentGuest(),list=guestList(),box=$('#guest-picker')
+ if(category!==7){box.hidden=true;return}
+ box.hidden=false
+ const options=list.map(g=>'<option value="'+Number(g.vmid)+'" '+(m===g?'selected':'')+'>'+Number(g.vmid)+' · '+esc(g.name||g.id)+' · '+(g.type==='lxc'?'LXC':'VM')+'</option>').join('')
+ const signature=[guestID,options,m?.status,stale(),list.filter(g=>g.status==='running').length].join('|')
+ if(box.dataset.key!==signature){
+  box.dataset.key=signature
+  box.innerHTML='<select aria-label="Машина" onchange="orbitHistory(+this.value)"><option value="0">Все машины · '+list.length+'</option>'+options+'</select>'+
+    (m?'<span class="guest-state"><span class="dot '+(m.status!=='running'||stale()?'off':'')+'"></span>'+(stale()?'Нет связи':m.status==='running'?'Работает':m.status==='stopped'?'Выключена':esc(m.status))+'</span><span class="spacer"></span>'+(m.status==='running'&&!stale()?'<button onclick="openConsole('+Number(m.vmid)+')">'+i('terminal')+'Консоль</button>':'')+'<button onclick="goGuest('+Number(m.vmid)+')">Настройки '+i('arrow-up-right')+'</button>':'<small>'+list.filter(g=>g.status==='running').length+' работают</small>')
+ }
+}
+function guestCards(){
+ const machines=guestList()
+ if(!machines.length)return '<p class="sub">Доступных VM и LXC пока нет.</p>'
+ return machines.map(m=>{
+  const id=Number(m.vmid),run=m.status==='running',live=run&&!stale()
+  const stats=live?[['CPU',pct(m.cpu)],['ОЗУ',gb(m.mem)+' / '+gb(m.maxmem)],['Приём / передача',rate(m.netinRate,true)+' · '+rate(m.netoutRate,true)],['Чтение / запись',rate(m.diskreadRate)+' · '+rate(m.diskwriteRate)]]:[['Ресурсы',(m.maxcpu||'—')+' vCPU · '+gb(m.maxmem)],['Диск',gb(m.maxdisk)]]
+  return '<article class="card guest-card"><div class="row"><div><h3>'+esc(m.name||m.id)+'</h3><small><span class="dot '+(live?'':'off')+'"></span>'+(stale()?'Нет связи':run?'Работает':m.status==='stopped'?'Выключена':esc(m.status))+' · '+(m.type==='lxc'?'LXC':'VM')+' '+id+'</small></div><button onclick="orbitHistory('+id+')">'+i('activity')+'Графики</button></div>'+stats.map(([k,v])=>'<div class="row metric">'+k+'<b>'+esc(v)+'</b></div>').join('')+'</article>'
+ }).join('')
+}
+function guestPlots(m,add,raw,by){
+ const hist=(guestRecord(m,takeRange()[2])?.points||[]).filter(p=>p.t>=Date.now()-takeRange()[1]*1000)
+ const cpu=by('Загрузка','cpu','%',100),mem=by('Использовано','mem','ГиБ',1/1073741824)
+ const netin=by('Приём','netin','Мбит/с',.000008),netout=by('Передача','netout','Мбит/с',.000008)
+ const read=by('Чтение','diskread','МБ/с',.000001),write=by('Запись','diskwrite','МБ/с',.000001)
+ if(!hist.some(p=>[cpu,mem,netin,netout,read,write].some(a=>Number.isFinite(a[1](p.r)))))return false
+ const live=m.status==='running'&&!stale()
+ const pair=(k,x)=>live?[k,x]:null
+ const actual='Сейчас'
+ const card=(key,title,color,sets,detail)=>add(7,'guest-'+key,title,color,sets,detail,hist,true)
+ card('cpu','Процессор',0,[cpu,raw('Ожидание CPU','pressurecpusome','%')],[pair(actual,pct(m.cpu)),['Выделено',(m.maxcpu||'—')+' vCPU'],pair('Аптайм',uptime(m.uptime))])
+ card('ram','Оперативная память',1,[mem,by('На хосте','memhost','ГиБ',1/1073741824),raw('Ожидание памяти','pressurememorysome','%')],[pair(actual,gb(m.mem)),['Выделено',gb(m.maxmem)]])
+ card('disk','Дисковый ввод-вывод',2,[read,write,raw('Ожидание I/O','pressureiosome','%')],[pair('Чтение',rate(m.diskreadRate)),pair('Запись',rate(m.diskwriteRate)),['Диск',gb(m.maxdisk)]])
+ card('net','Сеть',3,[netin,netout],[pair('Приём',rate(m.netinRate,true)),pair('Передача',rate(m.netoutRate,true)),['Узел',m.node]])
+ return true
+}
+
+let consoleTimer,stage='off',lastTemp=0
+function streamStatus(){return stream}
+function sensorStatus(){
+ let r=recentSample()?.r||{},cpu=peak(r,'coretemp temp '),gpu=Number.isFinite(r.gpuTemp)?r.gpuTemp:peak(r,'nouveau temp ')
+ let node=stale()?null:rows.find(n=>n.type==='node'&&n.node==='__ORBIT_NODE__')
+ parent.OrbitVE?.meters(!node&&cpu==null?null:[cpu,gpu,node?.cpu,node?.maxmem?node.mem/node.maxmem:null])
+ parent.OrbitVE?.summary?.({load:node?.cpu,used:node?.mem,ram:node?.maxmem,temp:cpu,gpu,mhz:r.MHz,watts:r.watts,stamp:recentSample()?.t,stale:stale(),started,stream:streamStatus(),uptime:node?.uptime})
+ let el=$('#quick')
+ if(el)el.innerHTML=`<div class="row"><b><span class="dot ${recentSample()?'':'off'}"></span>Датчики</b>${i('activity')}</div><div class="row"><small>CPU</small><b>${cpu??'—'} °C</b></div><div class="row"><small>GPU</small><b>${gpu??'—'} °C</b></div><small>${esc(streamStatus())}</small>`
+}
+function watchConsole(m,url){
+ clearInterval(consoleTimer)
+ let frame=$('#display'),label=$('#linkState'),at=Date.now(),vnc=url.includes('novnc=1'),prev=''
+ if(!frame||!vnc)return
+ label.textContent='Подключение noVNC…'
+api(guestPath(m)+'/config').then(cfg=>{if(!frame.isConnected)return;if(/^(none|serial|type=none|type=serial)/.test(cfg.vga||'')){label.insertAdjacentHTML('afterend','<p>Графический адаптер отключён. '+(cfg.serial0?'<button onclick="openConsole('+Number(m.vmid)+',true)">Перейти в Serial</button>':'Проверьте конфигурацию VM.')+'</p>')}}).catch(()=>{})
+ consoleTimer=setInterval(()=>{
+ if(!frame.isConnected){clearInterval(consoleTimer);return}
+ let doc=frame.contentDocument,canvas=doc?.querySelector('#noVNC_container canvas'),ok=doc?.documentElement.classList.contains('noVNC_connected')&&canvas?.width>0&&canvas?.height>0
+ let status=doc?.querySelector('#noVNC_status'),msg=status?.classList.contains('noVNC_status_error')?status.textContent.trim().slice(0,160):''
+ let text=ok?'Подключено · '+canvas.width+' × '+canvas.height:msg||((Date.now()-at)>15000?'Нет изображения. Проверьте видеоустройство VM и права VM.Console.':'Подключение noVNC…')
+ if(prev!==text){prev=text;label.textContent=text;label.style.color=ok?'#25af68':msg?'#f57842':'var(--m)'}
+ },650)
+}
+let density='table',orderKey='status',direction=1,category=0,hostHistory=[]
+const fmt=(x,u='')=>x==null?'—':Number(x).toLocaleString('ru',{maximumFractionDigits:2})+u
+function uptime(s){return !s?'—':(s>=86400?Math.floor(s/86400)+' д ':'')+Math.floor(s%86400/3600)+' ч '+Math.floor(s%3600/60)+' мин'}
+function spark(data,c){let a=data.filter(Number.isFinite),mx=Math.max(...a),mn=Math.min(...a)
+return a.length<2?'<small>Сбор данных…</small>':`<svg viewBox="0 0 210 42" class="spark" preserveAspectRatio="none"><path fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="${a.map((v,j)=>(j?'L':'M')+210*j/(a.length-1)+' '+(mx==mn?22:35-28*(v-mn)/(mx-mn))).join(' ')}"/></svg>`}
+function overview(n,real){
+let run=real.filter(v=>v.status=='running'),r=recentSample()?.r||{},g=[['CPU',n.cpu,pct(n.cpu)],['ОЗУ',n.mem/n.maxmem,gb(n.mem)],['Система',n.disk/n.maxdisk,gb(n.disk)]],palette=['#388eff','#9a76ff','#20c8ab']
+let network=hostHistory.slice(-48),cpu=peak(r,'coretemp temp '),gpu=peak(r,'nouveau temp ')
+return `<div class="overview"><section class="card"><div class="row"><h3 class="line">${i('server')}${esc(n.node)}</h3><span class="pill">${error?'Нет связи':n.status=='online'?'В сети':esc(n.status)} · ${uptime(n.uptime)}</span></div><div class="vital"><svg class="rings" viewBox="0 0 140 140">${g.map(([a,x],j)=>`<circle cx="70" cy="70" r="${62-j*12}" stroke="${palette[j]}" opacity=".14" fill="none" stroke-width="9"/><circle cx="70" cy="70" r="${62-j*12}" transform="rotate(-90 70 70)" pathLength="100" stroke="${palette[j]}" stroke-dasharray="${Math.min(100,(x||0)*100)} 100" stroke-width="9" stroke-linecap="round" fill="none"/>`).join('')}<text x="70" y="73" font-size="25" font-weight="650" fill="currentColor" text-anchor="middle">${run.length}</text><text x="70" y="89" font-size="10" text-anchor="middle" fill="currentColor">из ${real.length}</text></svg><div>${g.map(([a,x,v],j)=>`<div class="row"><span><span class="dot" style="background:${palette[j]}"></span>${a}</span><b title="${pct(x)}">${v}</b></div>`).join('')}<small>${n.maxcpu||'—'} потоков · ${gb(n.maxmem)}</small></div></div></section>
+<section class="card"><div class="row"><h3>Состояние узла</h3><button class="plain" onclick="parent.OrbitVE.page(1)" style="font-size:12px;color:#4596fc">Мониторинг ${i('arrow-up-right')}</button></div>
+${recentSample()?[[cpu,'CPU · '+fmt(r.MHz/1000,' ГГц'),'coretemp temp ','#4094ff'],[gpu,'GPU','nouveau temp ','#9f81ff']].map(([value,label,p,c])=>`<div class="micro"><div class="sensorBox">${label}<br><b>${fmt(value,' °C')}</b></div>${spark(samples.slice(-48).map(x=>peak(x.r,p)),c)}</div>`).join('')+`<small>CPU · ${fmt(r.watts,' Вт')}　 NVMe · ${fmt(peak(r,'nvme temp '),' °C')}</small>`:`<div class="micro"><div class="sensorBox">Загрузка CPU<br><b>${pct(n.cpu)}</b></div>${spark(network.map(v=>v.cpu),'#4094ff')}</div><div class="micro"><div class="sensorBox">ОЗУ<br><b>${pct(n.mem/n.maxmem)}</b></div>${spark(network.map(v=>v.mem),'#9f81ff')}</div><button style="font-size:12px" onclick="parent.OrbitVE.page(1)">${i('thermometer')}История нагрузки</button>`}</section></div>`}
+function sortBy(k){direction=k==orderKey?-direction:['cpu','mem','uptime'].includes(k)?-1:1;orderKey=k;paint()}
+function ordered(a){let value=m=>orderKey=='status'?(m.template?2:m.status=='running'?0:1):m[orderKey]??0
+return a.filter(m=>orbit61.match(m,status61)).sort((a,b)=>direction*(typeof value(a)=='number'&&typeof value(b)=='number'?value(a)-value(b):String(value(a)).localeCompare(String(value(b)),'ru',{numeric:true}))||a.vmid-b.vmid)}
+function more(id){
+let m=guests().find(v=>v.vmid==id);if(!m)return
+let run=m.status=='running'
+modal((m.name||m.id)+' · '+id,`<p class="row"><span>${esc(m.node)} · ${m.type=='qemu'?'KVM':'LXC'} · ${esc(m.status)}</span><span class="line">${m.template?'':'<button onclick="guestHistory('+Number(id)+')">'+i('activity')+'Графики</button>'}<button onclick="goGuest(${id})">Настройки ${i('arrow-up-right')}</button></span></p>${[['Работает',uptime(m.uptime)],['CPU',pct(m.cpu)+' · '+m.maxcpu+' vCPU'],['Память',gb(m.mem)+' / '+gb(m.maxmem)],['Диск',gb(m.maxdisk)],['Чтение / запись',rate(m.diskreadRate)+' / '+rate(m.diskwriteRate)],['Приём / передача',rate(m.netinRate,true)+' / '+rate(m.netoutRate,true)],['Теги',m.tags||'—']].map(([k,v])=>`<p class="row"><small>${k}</small><b>${esc(v)}</b></p>`).join('')}${!m.template&&!error?`<footer>${run?`<button onclick="openConsole(${id})">Консоль</button>${m.type=='qemu'?`<button onclick="openConsole(${id},true)">Serial</button>`:''}`:''}<button onclick="manage(${id},'${run?'shutdown':'start'}')">${run?'Завершить работу':'Запустить'}</button></footer>`:''}`)}
+function table(ms){
+return `<div class="card compact"><table><thead><tr>${[['name','Машина'],['status','Статус'],['cpu','CPU'],['mem','Память'],['uptime','Аптайм'],['vmid','ID']].map(([k,t])=>`<th onclick="sortBy('${k}')">${t}${orderKey==k?direction>0?' ↑':' ↓':''}</th>`).join('')}<th></th></tr></thead><tbody>${ms.map(m=>{
+let run=m.status=='running'&&!m.template,id=Number(m.vmid),ic=m.template?'layers':m.type=='lxc'?'box':/rtr|isp|fw/.test(m.name)?'network':'monitor',col=m.template?'#ed9f3c':m.type=='lxc'?'#906dfa':ic=='network'?'#15af99':'#348aff'
+return `<tr><td><button style="background:transparent;padding:0;text-align:left" title="Открыть в дереве Proxmox" onclick="goGuest(${id})"><div class="smallIcon" style="color:${col};background:${col}1a">${i(ic)}</div><div><b style="font-size:14px">${esc(m.name||m.id)}</b><br><small>${m.type=='qemu'?'VM':'LXC'} · ${gb(m.maxdisk)}</small><small class="tag61">${esc(view61.get(m))}</small></div></button></td><td><span class="dot ${run&&!error?'':'off'}"></span>${m.template?'Шаблон':run?'Работает':m.status=='stopped'?'Выключена':esc(m.status)}</td><td>${run?pct(m.cpu):m.maxcpu+' vCPU'}${run?bar(m.cpu):''}</td><td>${gb(run?m.mem:m.maxmem)}${run?bar(m.mem/m.maxmem):''}</td><td>${uptime(m.uptime)}</td><td class="muted">${id}</td><td><div class="line" style="justify-content:flex-end">${run&&!error?`<button title="Консоль ${id}" onclick="openConsole(${id})">${i('terminal')}${m.type=='qemu'?'noVNC':'LXC'}</button>`:!m.template&&!error&&m.status=='stopped'?`<button title="Запустить ${id}" onclick="manage(${id},'start')">${i('play')}</button>`:''}${m.template?'':'<button class="show-graphs" onclick="guestHistory('+id+')" title="Графики '+id+'">'+i('activity')+'</button>'}<button onclick="more(${id})" title="Параметры ${id}">${i('ellipsis')}</button></div></td></tr>`}).join('')}</tbody></table></div>`}
+document.addEventListener('keydown',e=>{if(dlg.open)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()=='k'){e.preventDefault();if(mode!==0)parent.OrbitVE.page(0);$('.search input')?.focus();$('.search input')?.select()}})
+function goGuest(id){
+ let m=guests().find(v=>v.vmid===id)
+ if(!m)return
+ if(dlg.open)dlg.close()
+ parent.OrbitVE.go(m.id,'summary')
+}
+function zoomDesk(button){
+ let full=parent.OrbitVE.zoom()
+ button.innerHTML=i(full?'shrink':'expand')
+ button.title=full?'Восстановить':'Развернуть'
+}
+window.orbitExit=()=>{globalThis.OrbitDriverCenter?.close();ops64UI.close();storage64UI.leave();workbench62.leave();disposed=true;clearTimeout(noticeTimer);resourceRequest?.abort();if(dlg.open)dlg.close();clearInterval(refreshLoop)}
+window.orbitTheme=value=>{night=value;document.body.classList.toggle('dark',night);if(mode===1)charts()}
+
+window.orbitPage=j=>{if(j!==mode)change(j);else {scrollTo(0,0);paint()}}
+window.orbitFind=()=>{if(mode!==0)parent.OrbitVE.page(0);$('.search input')?.focus();$('.search input')?.select()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)workbench62.leave();else workbench62.paint()});window.addEventListener('pagehide',()=>workbench62.leave());
+document.addEventListener('visibilitychange',()=>{if(mode===1)try{load64UI.render()}catch{};if(document.hidden)storage64UI.leave();else if(mode===2)storage64UI.paint()});window.addEventListener('pagehide',()=>storage64UI.leave());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)ops64UI.leave();else ops64UI.paint()});window.addEventListener('pagehide',()=>ops64UI.close());
+/* ORBIT_RELEASE_MODULES */
+draw();sync();const refreshLoop=setInterval(sync,OrbitSettings.read().interval*1000)
+</script></html>

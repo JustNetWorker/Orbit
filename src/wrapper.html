@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>Orbit · Proxmox VE</title>
+<link rel="icon" href="/pve2/images/logo-128.png">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--paper:#eef3fa;--ink:#17243a;--sub:#5f7086;--line:#cfd9ec;--blue:#116edf}
+@media(prefers-color-scheme:dark){:root{--paper:#101927;--ink:#eff4ff;--sub:#a7b9d1;--line:#283548;--blue:#78b5ff}}
+body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;background:var(--paper);color:var(--ink);font:13px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--line);padding:10px 16px}
+strong,a{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
+strong{font-size:19px;letter-spacing:-.7px}
+svg{color:var(--blue)}
+#message{font-size:12px;color:var(--sub)}
+a{margin-left:auto;text-decoration:none;color:var(--blue);font-weight:550;font-size:12px}
+a:hover{text-decoration:underline}
+section{min-height:0;flex:1;overflow:auto}
+iframe{display:block;width:100%;height:100%;border:0}
+body.ready iframe{min-width:1000px}
+@media(max-width:610px){body.ready.ops64-mobile #workspace{min-width:0}}
+[hidden]{display:none!important}
+@media(max-width:610px){header{flex-wrap:wrap;gap:6px}#message{order:3;flex:100%}}
+</style>
+</head>
+<body>
+<header id="fallback">
+ <strong><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 10-5 10 5-10 5zm0 5 10 5 10-5M2 17l10 5 10-5"/></svg> Orbit</strong>
+ <span id="message" role="status">Подключение к Proxmox…</span>
+ <select hidden id="cluster-node" aria-label="Узел Proxmox"></select>
+ <a href="/" target="_blank" rel="noopener noreferrer">Открыть Proxmox отдельно ↗</a>
+</header>
+<section><iframe title="Proxmox VE" id="workspace" allowfullscreen></iframe></section>
+<script>
+(()=>{
+'use strict'
+const frame=document.querySelector('#workspace')
+const status=document.querySelector('#message')
+const bar=document.querySelector('#fallback')
+function show(message){document.body.classList.remove('ready','ops64-mobile');bar.hidden=false;if(status.textContent!==message)status.textContent=message}
+if(location.protocol!=='https:'||window.top!==window.self){
+ show('Откройте страницу Orbit напрямую по HTTPS.')
+ return
+}
+/* ORBIT_SETTINGS_SOURCE */
+const source=/* ORBIT_PANEL_SOURCE */
+let attached=false,startedAt=0,lastDoc,detected=null,probe=null,lastProbe=0
+function findNode(w) {
+ const immediate=OrbitSettings.chooseNode(OrbitSettings.read(),w.Proxmox?.NodeName);
+ if(immediate)return immediate;
+ if(detected)return detected;
+ if(!probe&&Date.now()-lastProbe>15000){lastProbe=Date.now();const doc=w.document;
+ probe=fetch('/api2/json/nodes',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)})
+ .then(async r=>{if(!r.ok)return;const d=(await r.json()).data;if(w.document!==doc||!Array.isArray(d))return;
+ const names=[...new Set(d.map(x=>x?.node).filter(OrbitSettings.nodeOK))].sort();
+ if(names.length===1){detected=names[0];return}
+ if(names.length>1){let el=document.querySelector('#cluster-node');el.replaceChildren(new Option('Выберите узел…',''),...names.map(n=>new Option(n,n)));el.hidden=false;el.onchange=()=>{if(names.includes(el.value)){detected=el.value;el.hidden=true;observe()}}}})
+ .catch(()=>{}).finally(()=>{probe=null})}return null
+}
+function observe(){
+ try{
+  const w=frame.contentWindow
+  if(!w||w.location.origin!==location.origin||w.location.pathname!=='/'||new URLSearchParams(w.location.search).has('console')){
+   return show('Orbit доступен на основной странице Proxmox.')
+  }
+  if(lastDoc!==w.document){lastDoc=w.document;attached=false;startedAt=0;detected=null;lastProbe=0;document.querySelector('#cluster-node').hidden=true}
+  const workspace=w.Ext?.ComponentQuery?.query('pveStdWorkspace')?.[0]
+  if(!workspace?.rendered)return show('Ожидаю интерфейс Proxmox…')
+  if(!w.Proxmox?.UserName||!w.Proxmox?.Utils?.authOK?.()){
+   show('Для входа используйте форму Proxmox.')
+   return
+  }
+  if(!attached){
+   const node=findNode(w);if(!node)return show('Ожидаю имя доступного узла Proxmox. Если это кластер, выберите узел.');
+   attached=true;startedAt=Date.now()
+   const script=w.document.createElement('script')
+   script.textContent=source.split('__ORBIT_NODE__').join(node)
+   w.document.head.append(script);script.remove()
+  }
+  const done=w.OrbitVE?.webReady?.()
+  if(done){
+   const mobileDesk=w.document.querySelector('iframe.ob-desk');document.body.classList.toggle('ops64-mobile',done==='orbit'&&!!mobileDesk&&!mobileDesk.hidden&&mobileDesk.getClientRects().length>0);
+   bar.hidden=true;document.body.classList.add('ready')
+   const title=(done==='orbit'?'Orbit':'Proxmox VE')+' · '+(w.Proxmox.NodeName||location.hostname)
+   if(document.title!==title)document.title=title
+   return
+  }
+  show(Date.now()-startedAt>5000?'Не удалось включить Orbit. Доступен штатный интерфейс.':'Открываю Orbit…')
+ }catch{show('Откройте Proxmox по прямой ссылке.')}
+}
+frame.addEventListener('load',observe)
+frame.src='/'
+setInterval(observe,900)
+document.addEventListener('visibilitychange',()=>{
+ if(!document.hidden){observe();try{frame.contentWindow.OrbitVE?.refresh?.(false)}catch{}}
+})
+})()
+</script>
+<!-- Lucide
+ISC License
+
+Copyright (c) 2026 Lucide Icons and Contributors
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+—
+
+The following Lucide icons are derived from the Feather project:
+
+airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
+
+The MIT License (MIT) (for the icons listed above)
+
+Copyright (c) 2013-present Cole Bemis
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+-->
+</body>
+</html>

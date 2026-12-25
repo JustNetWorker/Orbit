@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Synthetic Proxmox</title>
+<style>
+*{box-sizing:border-box} body{margin:0;font:13px system-ui}
+#north{position:fixed;inset:0 0 auto;height:50px;display:flex;align-items:center;gap:8px;padding:4px 12px;border-bottom:1px solid #ccd}
+#west{position:fixed;left:0;top:55px;bottom:0;width:300px;padding:8px;border-right:1px solid #ccd}
+#south{position:fixed;bottom:0;right:0;left:300px;height:200px;border-top:1px solid #ccd;padding:10px}
+#content{position:fixed;left:300px;right:0;top:55px;bottom:200px;padding:10px}
+#west .tree{padding:10px;line-height:2} [hidden]{display:none!important}
+#north > div{flex-shrink:0;overflow:hidden} #west > div{width:100%}
+@media(max-width:610px){#north{overflow:hidden} #west,#south{display:none} #content{left:0!important;bottom:0!important;padding:0}}
+</style>
+<body class="x-body">
+<div id="north"><div>Proxmox</div><div id="versioninfo">9.3.1</div><div></div><div>Search</div><div>demo@pve</div><div>Help</div><div>Create VM</div><div>Create CT</div></div>
+<div id="west"><div class="tree">
+<b>Datacenter (synthetic)</b><br>└─ pve<br>　├─ 101 demo-web<br>　├─ 102 demo-worker<br>　├─ 103 demo-db<br>　└─ local
+</div></div>
+<div id="content">Native synthetic workspace</div>
+<div id="south">Synthetic task log — no real tasks</div>
+<script>
+const noop=()=>{};
+function component(dom, options={}) {
+ let c={el:{dom},id:dom.id,hidden:!!options.hidden, region:options.region,
+   setVisible(v){this.hidden=!v;dom.hidden=!v},
+   getWidth(){return Math.round(dom.getBoundingClientRect().width)},
+   getHeight(){return Math.round(dom.getBoundingClientRect().height)},
+   setWidth(w){dom.style.width=w+'px';if(dom.id==='west'){document.querySelector('#content').style.left=w+'px';document.querySelector('#south').style.left=w+'px'}},
+   setHeight(h){dom.style.height=h+'px';if(dom.id==='south')document.querySelector('#content').style.bottom=h+'px'},
+   addCls(cls){dom.classList.add(cls)}, on:noop, getLayout(){return {getActiveItem:()=>null}},
+ };
+ if(options.width)c.setWidth(options.width);
+ if(options.height)c.setHeight(options.height);
+ c.setVisible(!options.hidden);
+ const children=[...dom.children].map(d=>component(d));
+ c.items={items:children,indexOf:item=>children.indexOf(item)};
+ c.insert=(idx,opts)=>{
+   const el=document.createElement('div');el.className=opts.cls||'';el.innerHTML=opts.html||'';
+   dom.insertBefore(el,children[idx]?.el.dom||null);
+   const child=component(el,opts);children.splice(idx,0,child);return child;
+ };
+ return c;
+}
+const north=component(document.querySelector('#north'),{region:'north'});
+const west=component(document.querySelector('#west'));
+const content=component(document.querySelector('#content'));
+const south=component(document.querySelector('#south'));
+const node={isExpanded:()=>true,expand:noop};
+const tree={el:{dom:document.querySelector('.tree')},on:noop, getSelectionModel:()=>({on:noop}),store:{getRootNode:()=>({findChild:()=>node})}};
+const ws={rendered:true,items:{items:[north]},down:key=>({'#west':west,'#content':content,'#south':south,'pveResourceTree':tree})[key],selectById:noop,showLogin:noop};
+window.Ext={ComponentQuery:{query:key=>key==='pveStdWorkspace'?[ws]:[]},suspendLayouts:noop,resumeLayouts:noop};
+window.Proxmox={NodeName:'pve',UserName:/* AUTHENTICATED */ ? 'demo@pve':'',Utils:{authOK:()=>!!window.Proxmox.UserName},CSRFPreventionToken:'SYNTHETIC-NOT-A-REAL-TOKEN'};
+window.PVE={VersionInfo:{version:'9.3.1'}};
+</script>
+</body></html>

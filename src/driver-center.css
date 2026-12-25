@@ -1,0 +1,15 @@
+.orbit-driver-dialog{width:min(760px,94vw);max-width:94vw;max-height:88vh;overflow-y:auto;color:var(--ink,#191c25);background:var(--surface,#fff);border:1px solid var(--edge,#e1e4eb);border-radius:18px;padding:20px;box-shadow:0 12px 40px #18213133}
+.orbit-driver-dialog::backdrop{background:#121c2c66}
+.orbit-driver-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.orbit-driver-head h2{margin:0;min-width:0;overflow-wrap:anywhere}
+.orbit-driver-dialog h3{margin:17px 0 7px;font-size:15px}
+.orbit-driver-dialog p{margin:8px 0;overflow-wrap:anywhere}
+.orbit-driver-list{list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px}
+.orbit-driver-item{border:1px solid var(--edge,#e1e4eb);border-radius:12px;padding:12px;min-width:0}
+.orbit-driver-item h3{margin:0 0 10px;overflow-wrap:anywhere}
+.orbit-driver-item dl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);margin:0;gap:5px 8px}
+.orbit-driver-item dt{color:var(--m,#717989)}
+.orbit-driver-item dd{margin:0;overflow-wrap:anywhere}
+.orbit-driver-item p,.orbit-driver-caveat{font-size:12px;color:var(--m,#717989)}
+.orbit-driver-dialog button:focus-visible{outline:2px solid var(--b,#087aff);outline-offset:3px}
+@media(max-width:480px){.orbit-driver-dialog{padding:14px}.orbit-driver-head h2{font-size:18px}}

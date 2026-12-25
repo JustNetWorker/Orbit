@@ -1,0 +1,111 @@
+'use strict';
+// Local fixture only, no PVE hostname or credentials.
+const {chromium}=require('playwright-core');
+const assert=require('node:assert/strict');
+const {spawn}=require('node:child_process');
+const path=require('node:path');
+const fs=require('node:fs');
+const root=path.resolve(__dirname,'..');
+const net=require('node:net');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function port(){
+ const s=net.createServer();return new Promise((resolve,reject)=>{s.once('error',reject);s.listen(0,'127.0.0.1',()=>{const p=s.address().port;s.close(()=>resolve(p));});});
+}
+(async()=>{
+ const p=await port(),origin='http://127.0.0.1:'+p;
+ const child=spawn('python3',['-m','orbitfleet','--demo','--port',String(p)],{cwd:root,stdio:['ignore','pipe','pipe']});
+ let output='';child.stdout.on('data',v=>output+=v.toString());child.stderr.on('data',v=>output+=v.toString());
+ let browser;
+ try{
+  for(let n=0;n<50&&!output.includes('Orbit Fleet:');n++)await sleep(100);
+  assert.match(output,/Orbit Fleet:/);
+  browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_EXECUTABLE||undefined,args:['--disable-background-networking','--disable-sync','--no-first-run','--disable-component-update','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1','--no-proxy-server']});
+  for(const width of [390,1280]){
+   const context=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block'});
+   const blocked=[],errors=[];
+   await context.route('**/*',async r=>{const url=new URL(r.request().url());if(url.origin!==origin){blocked.push(url.origin);return r.abort();}return r.continue();});
+   const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
+   await page.goto(origin+'/');await page.getByRole('heading',{name:'Demo Beta',exact:true}).waitFor();
+   assert.equal(await page.locator('#sites .site').count(),4);
+   assert.equal(await page.getByText('QEMU 100 • alpha-n1',{exact:true}).count(),1);
+   assert.equal(await page.getByText('QEMU 100 • beta-n1',{exact:true}).count(),1);
+   await page.locator('#search').fill('web VM');
+   assert.equal(await page.locator('#sites').getByText('Demo web VM',{exact:true}).count(),1);
+   assert.equal(await page.locator('#sites').getByText('Demo build VM',{exact:true}).count(),0);
+   await page.locator('#search').fill('');
+   await page.locator('#typeFilter').selectOption('lxc');
+   assert.equal(await page.locator('#sites').getByText('Demo container',{exact:true}).count(),1);
+   assert.equal(await page.locator('#sites').getByText('Demo web VM',{exact:true}).count(),0);
+   await page.locator('#typeFilter').selectOption('');
+   await page.locator('#lang').click();
+   await page.getByText('ДЕМО • вымышленные серверы • управление отключено.',{exact:true}).waitFor();
+   assert.equal(await page.locator('#login').isVisible(),false);
+   assert.equal(await page.locator('#handoffSelector').isVisible(),false);
+   const fit=await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
+   assert.ok(fit,'must fit viewport '+width);
+   assert.deepEqual(blocked,[]);assert.deepEqual(errors,[]);
+   if(process.env.FLEET_SCREENSHOT_DIR)await page.screenshot({path:path.join(process.env.FLEET_SCREENSHOT_DIR,'fleet-'+width+'.png'),fullPage:true});
+   await context.close();console.log('Fleet synthetic browser '+width+'px PASS');
+  }
+  await managed(browser);
+ }finally{if(browser)await browser.close();child.kill('SIGINT');await Promise.race([new Promise(r=>child.once('exit',r)),sleep(3000)]);if(child.exitCode===null)child.kill('SIGTERM');}
+})().catch(err=>{console.error(err);process.exitCode=1;});
+
+async function managed(browser){
+ const origin='https://fleet-fixture.invalid';
+ const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});
+ const calls=[],bad=[];
+ const snapshot={mode:'live',totals:{freshSites:1,configuredSites:1,runningGuests:0,visibleGuests:1,onlineNodes:1,cpuContributingNodes:1,memoryContributingNodes:1},sites:[{id:'alpha',label:'Fixture Alpha',state:'fresh',guests:[{type:'qemu',vmid:100,node:'demo',status:'stopped',isTemplate:false,name:'Fixture VM'}],nodes:[{node:'demo',status:'online',cpuFraction:.1,cpuThreads:8,memBytes:1024,maxMemBytes:2048}]}]};
+ let logged=false;
+ await context.route('**/*',async r=>{
+  const q=r.request(),url=new URL(q.url());if(url.origin!==origin){bad.push(url.origin);return r.abort();}
+  const assets={'/':'index.html','/fleet.js':'fleet.js','/locale.js':'locale.js','/fleet.css':'fleet.css'};
+  if(assets[url.pathname])return r.fulfill({contentType:url.pathname==='/'?'text/html':url.pathname.endsWith('.css')?'text/css':'text/javascript',body:fs.readFileSync(path.join(root,'orbitfleet/web',assets[url.pathname]))});
+  const body=q.postDataJSON()||null;calls.push({path:url.pathname,body,method:q.method()});
+  const send=json=>r.fulfill({json});
+  switch(url.pathname){
+   case '/api/v1/session':return send({mode:'managed',authenticated:logged,csrf:logged?'fixture-csrf':null});
+   case '/api/v1/login':logged=true;return send({authenticated:true,csrf:'fixture-csrf'});
+   case '/api/v1/snapshot':assert.ok(logged);return send(snapshot);
+   case '/api/v1/actions':return send({guests:[{siteId:'alpha',type:'qemu',vmid:100,actions:['start','snapshot-create','config-update']}],creatable:[{siteId:'alpha',nodes:['demo'],storages:['example-store'],vmids:[200]}],ctCreatable:[{siteId:'alpha',nodes:['demo'],storages:['example-store'],vmids:[201],templates:['template:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst']}],native:[{action:'backup'}]});
+   case '/api/v1/recent':return send([]);
+   case '/api/v1/plan':
+    assert.ok(logged);assert.equal(q.headers()['x-orbit-csrf'],'fixture-csrf');
+    return send({...body,planId:'fixture-plan',confirmation:body.action==='ct-create'?'CT-CREATE alpha lxc/201':'START alpha qemu/100',node:'demo',before:body.action==='ct-create'?'absent':'stopped',after:body.action==='ct-create'?'stopped':'running',...(body.action==='ct-create'?{afterConfig:body.options}:{})});
+   case '/api/v1/execute':assert.equal(body.confirmation,'START alpha qemu/100');return send({actionId:'fixture-action',state:'accepted'});
+   case '/api/v1/action/status':return send({actionId:'fixture-action',state:'succeeded'});
+   case '/api/v1/inspect':return send({mode:'native',dispatchAllowed:false,completeVisibility:false,visibleGuestCounts:{active:1,unknown:0,stopped:0},visibleBlockers:[{type:'qemu',vmid:100,status:'running'}],checklist:['visible_active_guests','incomplete_visibility','confirm_reboot_in_native']});
+   case '/api/v1/handoff':return send({mode:'native',checklist:{en:['Fixture checklist, no changes'],ru:['Демо, изменений нет']}});
+   case '/api/v1/logout':logged=false;return send({authenticated:false});
+   default:bad.push(url.pathname);return r.abort();
+  }
+ });
+ const page=await context.newPage();await page.goto(origin+'/');await page.locator('#login').waitFor();
+ await page.locator('#password').fill('fixture-only-password');await page.locator('#loginButton').click();
+ await page.locator('#sites').getByText('Fixture VM',{exact:true}).waitFor();await page.locator('#createPanel').waitFor();
+ await page.locator('#sites').getByRole('button',{name:'Start',exact:true}).click();
+ await page.locator('#confirmationText').waitFor();await page.locator('#confirmation').fill('WRONG');
+ await page.locator('#execute').click();assert.equal(calls.filter(x=>x.path==='/api/v1/execute').length,0);
+ await page.locator('#confirmation').fill('START alpha qemu/100');await page.locator('#execute').click();
+ await page.getByText('Verified complete',{exact:true}).waitFor();
+ assert.equal(calls.filter(x=>x.path==='/api/v1/execute').length,1);
+ await page.locator('#cancel').click();
+ await page.locator('#supportItems').getByRole('button',{name:'Manual native PVE'}).click();
+ await page.getByText('Fixture checklist, no changes',{exact:true}).waitFor();
+ await page.locator('#createType').selectOption('lxc');
+ await page.locator('#createTemplate').waitFor();
+ await page.locator('#createName').fill('ct-fixture');
+ await page.locator('#createSubmit').click();
+ await page.getByText('CT-CREATE alpha lxc/201',{exact:true}).waitFor();
+ const ctPlan=calls.find(x=>x.path==='/api/v1/plan'&&x.body.action==='ct-create');
+ assert.equal(ctPlan.body.type,'lxc');assert.equal(ctPlan.body.vmid,201);
+ assert.equal(ctPlan.body.options.template,'template:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst');
+ assert.equal(ctPlan.body.options.hostname,'ct-fixture');
+ await page.locator('#cancel').click();
+ await page.locator('#sites select').selectOption('maintenance');
+ await page.locator('#sites').getByRole('button',{name:'Inspect',exact:true}).click();
+ await page.getByText('Manual Proxmox maintenance only — Fleet cannot prove the node is empty or reboot it safely.',{exact:true}).waitFor({timeout:8000});
+ assert.equal(calls.filter(x=>x.path==='/api/v1/execute').length,1);
+ assert.deepEqual(bad,[]);
+ await context.close();console.log('Fleet managed UI synthetic action/handoff PASS');
+}

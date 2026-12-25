@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "sites": [
+    {
+      "id": "alpha",
+      "label": "Example alpha",
+      "endpoint": "https://alpha.pve.example:8006",
+      "connect_ip": "192.168.10.2",
+      "token_file": "alpha-read.token",
+      "ca_file": "alpha-ca.pem"
+    },
+    {
+      "id": "beta",
+      "label": "Example beta",
+      "endpoint": "https://beta.pve.example:8006",
+      "connect_ip": "192.168.20.2",
+      "token_file": "beta-read.token",
+      "ca_file": "beta-ca.pem"
+    }
+  ]
+}

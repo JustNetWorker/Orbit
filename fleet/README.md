@@ -1,0 +1,109 @@
+# Orbit Fleet · 7.0 beta
+
+Fleet is a separate, local multi-site dashboard. Orbit Web 6.9.1 remains independent; installing Fleet does not modify Proxmox or the native panel. The endpoint for each entry is one distinct Proxmox cluster or standalone host, not a second node in the same cluster.
+
+## Start with the fictional demo
+
+Requirements: Linux, Python 3.11+; for real polling, a maintained system curl 8+. The demo uses fictional resources and no PVE credentials or network requests to PVE.
+
+Obtain the release archive and the independently trusted published checksum. A checksum from the same untrusted download source is not proof of authenticity. In a private download directory:
+
+```sh
+grep -E '^[0-9a-f]{64}  Orbit-Fleet-7\.0\.0-beta\.zip$' SHA256SUMS | sha256sum -c
+# Only proceed if the correct archive is verified.
+unzip Orbit-Fleet-7.0.0-beta.zip
+python3 -I orbit-fleet.pyz --demo
+```
+
+Open http://127.0.0.1:8766/. Ctrl+C stops the process.
+
+## Read-only connection
+
+Use a dedicated local OS account or a trusted single-user workstation. **Local loopback is not user authentication** in read-only mode: other programs/users able to access that local port can see inventory. Never publish this HTTP port or put it behind a shared reverse proxy.
+
+1. In native PVE, create a dedicated service identity on each site and enable privilege separation for its API token, with expiry. On both user and token, grant only the needed audit privileges (`Sys.Audit` for selected nodes, `VM.Audit` for selected guests). For storage inventory use `Datastore.Audit` on selected storage only where required. PVE filters objects/fields by permission; success is not proof of full visibility. Never give Fleet a root or Administrator token.
+2. Copy the example and edit it locally:
+
+```sh
+umask 077
+mkdir -p "$HOME/.config/orbit-fleet"
+chmod 700 "$HOME/.config/orbit-fleet"
+cp examples/config.json "$HOME/.config/orbit-fleet/config.json"
+chmod 600 "$HOME/.config/orbit-fleet/config.json"
+```
+
+3. Set each HTTPS endpoint certificate name, explicit pinned private IP and unique file names. Names do not cause DNS lookups; the pinned address is used and the HTTPS certificate must validate for the endpoint name. Use correct IP SAN if the endpoint is an IP literal. If the private Proxmox CA is needed, obtain and authenticate the **public CA certificate** independently, store it as a regular file in the private directory (0600 recommended). Remove ca_file only if system trust covers the endpoint. Never disable TLS verification. The supplied .example names and addresses are fictional.
+4. Save the private PVE token value directly in each named file through your own trusted local editor, owned by your OS user, mode 0600. It is one line in the form `user@realm!tokenid=UUID` with no PVEAPIToken prefix. Never paste secrets into chat, browser inputs, terminal arguments, logs or a repository.
+5. Start from the extracted archive directory:
+
+```sh
+python3 -I orbit-fleet.pyz --config "$HOME/.config/orbit-fleet/config.json"
+```
+
+The snapshot distinguishes connected, stale, unavailable, denied and partially visible sites. Missing measurements are unknown, not zero. Totals describe configured visible fresh nodes, not a synchronized measurement or proof of distinct physical hardware. Never add duplicate destinations for the same cluster.
+
+## Optional authenticated management beta
+
+This mode requires local explicit opt-in, a dedicated state directory, trusted TLS certificate for the Fleet UI (including IP SAN 127.0.0.1), and an app password set privately on the collector machine. Use your existing trusted internal CA or independently install/verify a local CA; do not click through certificate warnings. The Fleet UI TLS key is distinct from the PVE public CA file.
+
+```sh
+umask 077
+mkdir -p "$HOME/.local/state/orbit-fleet"
+chmod 700 "$HOME/.local/state/orbit-fleet"
+python3 -I orbit-fleet.pyz --init-password --state-dir "$HOME/.local/state/orbit-fleet"
+python3 -I orbit-fleet.pyz --managed \
+  --config "$HOME/.config/orbit-fleet/config.json" \
+  --state-dir "$HOME/.local/state/orbit-fleet" \
+  --tls-cert "$HOME/.config/orbit-fleet/ui-cert.pem" \
+  --tls-key "$HOME/.config/orbit-fleet/ui-key.pem"
+```
+
+Open https://127.0.0.1:8767/, verify trust, authenticate. A private authenticated SSH tunnel may carry the loopback port if the client and server use the same port; the browser must still authenticate the UI and verify its TLS identity. Never expose the listener publicly.
+
+Configure management only where needed. A site may include the following optional object (illustrative, not a usable enrollment):
+
+```json
+{
+  "exclusive": true,
+  "tokens": { "power": "power.token" },
+  "guests": [],
+  "nodes": [],
+  "storages": [],
+  "bridges": [],
+  "templates": [],
+  "new_vmids": []
+}
+```
+
+This is the value of the site's management field. Enroll a guest only after checking its actual type, VMID, UID and registration time (rtime) in the native API and your own inventory. Use a distinct privilege-separated token, limited to VM.PowerMgmt and the necessary VM.Audit on that exact guest path. An entry has fields type, vmid, uid and rtime. No enrollment means no write authority. Different roles and token files are necessary for other implemented capabilities; do not grant them simply to make a disabled control available. Configuration changes require restarting Fleet. Do not edit or recreate an enrolled resource in another UI while its operation is pending; PVE lifecycle endpoints lack an atomic incarnation guard.
+
+### Implemented capability table (beta; native contracts and isolated fixtures, not a live PVE certification)
+
+| Direct capability | Preconditions and dedicated credentials |
+| --- | --- |
+| Inventory and maintenance plan | Audit-only token per site. Node health, network, storage, services and available updates can be inspected in managed mode. Selected-node maintenance checklist shows token-visible active and unknown guests, but never authorizes or performs reboot. |
+| Guest start / graceful shutdown / reboot | Exact enrolled UID+registration time, VM.Audit + VM.PowerMgmt at the guest; no HA or pending configuration. |
+| Create disk snapshot | Stopped enrolled guest, unique name, native feature check, no RAM capture; management token file key `backup` needs only VM.Snapshot + VM.Audit at that guest for this function. Do **not** grant VM.Backup unless another separately reviewed feature requires it. |
+| View core count/RAM; reduce CPU/RAM | Read-only view for visible guest; stopped enrolled guest, native digest, `allocate` token with VM.Config.CPU and VM.Config.Memory + VM.Audit on that guest. Reducing resources can affect applications after reboot. |
+| Create blank QEMU VM | Explicit reserved VMID in new_vmids, allowlisted online node and existing thick nonshared LVM storage, capacity and global VMID collision check; single empty disk, no NIC/OS/auto-start. `allocate` token needs exact new VMID's VM.Allocate and appropriate VM.Config.*, plus Datastore.AllocateSpace and read rights on selected storage and node. VM.Allocate is broad within its path; restrict to the exact reserved ID. |
+| Create unprivileged LXC | Exact independently verified Debian/Ubuntu amd64 traditional OS template in `management.templates`, its source dir in storages, reserved free VMID, approved node and thick nonshared LVM rootdir; exact template volume, size and ctime checked before dispatch. No credentials, NIC, extra mounts/features, startup or HA. The native API exposes no trusted archive digest; operator verifies the archive independently and guarantees it is unchanged through reconciliation. Use `allocate` limited to new VMID's VM.Allocate and required VM.Config.*, exact target/storage allocation and required template access/audit. Configure login/network manually later. |
+| Stage disconnected QEMU NIC | Stopped enrolled no-NIC plain QEMU; approved existing active portless manual bridge, no new bridge or host configuration. Dedicated `network` token: VM.Config.Network + VM.Audit on exact guest and SDN.Use on known bridge plus required node audit. Native digest PUT fixed net0=VirtIO, link_down=1, firewall=1; check persisted disconnected link and native generated valid MAC. No IP, MAC supplied by browser, VLAN, host firewall rule modification, actual connectivity or global uniqueness claim. Enable connectivity manually later in native PVE. |
+| Full QEMU clone (same node) | Only simple stopped enrolled guest, no NICs/host resources/snapshots, exact free reserved destination ID, verified owned volume sizes and thick local nonshared LVM destination. `allocate` token needs VM.Clone at the source, VM.Allocate at the exact destination, necessary storage rights and audit visibility. A native task must be reconciled with the new guest. |
+| Full LXC clone (same node) | Plain stopped enrolled unprivileged Debian/Ubuntu amd64 CT only; solely one rootfs, no network/device/mount/features/custom hooks/snapshots/pending. Source and target thick nonshared LVM rootdir; exact source and destination volume sizes, unique reserved ID, verified archived native task and new incarnation, no auto-enroll/start. `allocate` limited to VM.Clone source, VM.Allocate exact destination and necessary storage/audit scopes. Native clone copies guest filesystem data, stored passwords/keys and per-guest firewall metadata; it stays disconnected. |
+| Cold QEMU migration (same cluster) | Only stopped enrolled QEMU, explicitly secure datacenter policy, confirmed quorum, positive native preflight, shared storage on both nodes, verified matching owned volumes, no NICs/local resources/hooks/snapshots/replication. Separate `migrate` token requires VM.Migrate + VM.Audit for the exact guest, strictly necessary storage and node/cluster audit. No cross-cluster migration or implicit fallback. |
+
+Direct actions are deliberately narrow. Backup and restore, snapshot rollback/deletion, other CT creation/clone, CT migration, other guest config, host network and storage changes, package-index refresh, actual package upgrades and service control, reboot/shutdown of the Proxmox node, console, and VM/CT deletion are **manual native operations only**. Fleet displays a read-only checklist rather than executing them. Native backup can inherit host defaults including hooks the restricted token cannot reliably disable. Node reboot cannot prove every guest is stopped with ACL-filtered inventories or acquire a native admission lock to exclude new guest activity. Service APIs do not expose unit overrides/dependencies or an atomic unit identity; package index refresh inherits local apt configuration/hooks. Host network pending-config revert is not a guaranteed rollback of already applied changes; storage configuration rights are broad and affected workload visibility can be partial. Fleet therefore leaves those operations as explicit manual steps. No unsafe permission escalation is a solution. No claimed direct full parity with the native PVE panel.
+
+Keep exclusive access to the named resource during a plan, execution and reconciliation (no concurrent deletion/recreation, migrations or changes from other clients). The native API does not provide an atomic incarnation guard for all operations. Unknown cases remain locked; if task history lacks evidence, use native PVE to reconcile and do not clear or delete the journal to evade that lock. Fleet currently has no automatic unknown-claim clearing or online password rotation.
+
+### Scope and limits
+
+- Only actions explicitly marked available and enabled by the operator are executable. A plan or native handoff is not an executed operation. Unsupported permissions, missing identities on older PVE releases, failed prerequisites and incompatible API schemas disable direct actions.
+- For direct actions, review the exact target/site, effect and pending configuration. Confirm the displayed phrase and wait for accepted/running/completed/unknown state. Accepted does not mean success.
+- A lost response is ambiguous. Fleet must not automatically retry changes; reconcile the exact task and target in the native panel before further actions. Graceful shutdown cannot guarantee guest applications saved. Never use a force-stop workaround.
+- Deletion, root shell, unsafe host network/storage changes, actual system package upgrades and features without verified safe API support remain in native Proxmox. A backup completion isn't proof a restore will work. Do not use this beta as your only recovery method.
+- Current compatibility is limited to tested capability contracts, not certification for every PVE 9.x release. Test first on an isolated disposable environment. No live PVE tests are part of the development fixtures.
+
+## Remove
+
+Stop with Ctrl+C, revoke dedicated API tokens through native PVE, and remove private configuration and state only when unresolved operations are reconciled and audit records are no longer needed. No Proxmox patch or package uninstall is necessary.

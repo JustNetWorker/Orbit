@@ -135,7 +135,7 @@ function installHeader(){
  north.addCls('ob-top');west.addCls('ob-west');south.addCls('ob-log');content.addCls('ob-core')
  headerParts[6]?.addCls('ob-create');headerParts[7]?.addCls('ob-create-alt')
  brand=component(north,0,{hidden:true,width:238,height:44,cls:'ob-mount',html:`<div class="ob-web-brand">
-   <button type="button" class="ob-brand" id="orb-brand">${ico('layers')}<strong>Orbit</strong></button>
+   <button type="button" class="ob-brand" id="orb-brand"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="12" stroke-width="4"/><ellipse cx="18" cy="18" rx="18" ry="6" transform="rotate(-32 18 18)"/><circle cx="30" cy="7" r="3.5" class="satellite"/></svg><strong>Orbit</strong></button>
    <button type="button" id="orb-standard">Proxmox</button>
    <a href="/" class="ob-direct" target="_blank" rel="noopener noreferrer">${ico('external-link')}</a>
  </div>`})

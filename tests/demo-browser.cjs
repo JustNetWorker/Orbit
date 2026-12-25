@@ -16,6 +16,17 @@ const entry=pathToFileURL(path.resolve(root,'dist/orbit-demo.html')).href;
  await p.goto(entry);
  await p.locator('#rows .guest').nth(7).waitFor();
  assert.equal(await p.locator('#rows .guest').count(),8);
+ assert.equal(await p.locator('.brand svg.logo ellipse').getAttribute('transform'),'rotate(-32 18 18)');
+ const colors={cpu:'#1766cc',ram:'#7548c8',disk:'#a85b10',net:'#08796e'};
+ const darkColors={cpu:'#63adff',ram:'#ae8bff',disk:'#fbb56b',net:'#31c9b5'};
+ for(const metric of Object.keys(colors)){
+   assert.equal(await p.locator('.metrics .chart.'+metric).evaluate(el=>getComputedStyle(el).getPropertyValue('--series').trim()),colors[metric]);
+ }
+ if(width===390){
+   const heights=await p.locator('nav button,#languages button,#theme').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().height));
+   assert.ok(heights.every(h=>h>=44),'mobile demo navigation targets '+heights);
+ }
+
  await p.locator('#query').fill('<img src=https://demo.invalid/attack>');
  assert.equal(await p.locator('#rows .guest').count(),0);
  await p.locator('#clear').click();
@@ -31,6 +42,8 @@ const entry=pathToFileURL(path.resolve(root,'dist/orbit-demo.html')).href;
  assert.equal(await p.locator('#scope').inputValue(),'104');
  assert.equal(await p.locator('#stopped-note').isVisible(),true);
  assert.equal(await p.locator('#charts .chart').count(),4);
+ for(const metric of Object.keys(colors))assert.equal(await p.locator('#charts .chart.'+metric).evaluate(el=>getComputedStyle(el).getPropertyValue('--series').trim()),colors[metric]);
+
  await p.locator('[data-hours="24"]').click();
  await p.locator('#scope').selectOption('101');
  assert.equal(await p.locator('#stopped-note').isVisible(),false);
@@ -52,6 +65,7 @@ const entry=pathToFileURL(path.resolve(root,'dist/orbit-demo.html')).href;
  await p.locator('#rows .guest').nth(7).waitFor();
  assert.equal(await p.locator('html').getAttribute('data-mode'),'dark');
  assert.equal(await p.locator('html').getAttribute('lang'),'en');
+ for(const metric of Object.keys(darkColors))assert.equal(await p.locator('.metrics .chart.'+metric).evaluate(el=>getComputedStyle(el).getPropertyValue('--series').trim()),darkColors[metric]);
  assert.deepEqual(traffic,[],'No outbound traffic from ordinary demo interaction');
  // Intentional isolated CSP probes to synthetic invalid origins. Playwright interception
  // independently prevents all actual HTTP traffic.

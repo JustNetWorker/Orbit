@@ -92,7 +92,7 @@ class BuildTests(unittest.TestCase):
         files = build.artifacts()
         manifest = json.loads(files['manifest.json'])
         self.assertEqual(manifest, {
-            'version': '6.9', 'pve_major': 9, 'asset': 'orbit.html',
+            'version': '6.9.1', 'pve_major': 9, 'asset': 'orbit.html',
             'sha256': hashlib.sha256(files['orbit.html']).hexdigest()
         })
         lines = files.pop('SHA256SUMS').decode('ascii').splitlines()
@@ -100,7 +100,7 @@ class BuildTests(unittest.TestCase):
             hashlib.sha256(content).hexdigest() + '  ' + name
             for name, content in files.items()
         ])
-        release_tag = b'<meta name="orbit-release" content="6.9">'
+        release_tag = b'<meta name="orbit-release" content="6.9.1">'
         self.assertEqual(files['orbit.html'].count(release_tag), 1)
         self.assertNotIn(release_tag, files['orbit-demo.html'])
 

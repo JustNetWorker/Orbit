@@ -47,7 +47,7 @@ class ReleaseTests(unittest.TestCase):
             target.write_bytes(b'private-canary')
         line = release.package()
         self.assertEqual(line, release.package(check=True))
-        path = self.base / 'release/Orbit-Web-6.9.zip'
+        path = self.base / 'release/Orbit-Web-6.9.1.zip'
         data = path.read_bytes()
         self.assertEqual(line, f'{sha(data)}  {path.name}')
         assets = ('orbit.html', 'orbit-demo.html')
@@ -72,7 +72,7 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual(len(archive.namelist()), len(set(archive.namelist())))
             for item in archive.infolist():
                 name = item.filename
-                self.assertRegex(name, r'^Orbit-Web-6\.9/(?:manage\.py|README(?:\.ru)?\.md|LICENSE|'
+                self.assertRegex(name, r'^Orbit-Web-6\.9\.1/(?:manage\.py|README(?:\.ru)?\.md|LICENSE|'
                                        r'THIRD_PARTY_NOTICES\.txt|docs/(?:RELEASE\.md|[a-z-]+\.png)|'
                                        r'dist/(?:orbit(?:-demo)?\.html|manifest\.json|SHA256SUMS))$')
                 self.assertTrue(stat.S_ISREG(item.external_attr >> 16))
@@ -81,12 +81,12 @@ class ReleaseTests(unittest.TestCase):
                 self.assertEqual(archive.read(item), (self.base / name.split('/', 1)[1]).read_bytes())
             # README links continue to work after extracting the binary distribution.
             for relative in ('README.md', 'README.ru.md', 'docs/RELEASE.md'):
-                filename = 'Orbit-Web-6.9/' + relative
+                filename = 'Orbit-Web-6.9.1/' + relative
                 for url in re.findall(r'\]\(([^)]+)\)', archive.read(filename).decode()):
                     link = url.split('#')[0]
                     if link and '://' not in link:
                         normalized = (self.base / Path(relative).parent / link).resolve().relative_to(self.base)
-                        self.assertIn('Orbit-Web-6.9/' + str(normalized), archive.namelist())
+                        self.assertIn('Orbit-Web-6.9.1/' + str(normalized), archive.namelist())
 
     def test_modified_page_or_linked_file_is_not_packaged(self):
         public = self.base / 'dist/orbit.html'
@@ -105,7 +105,7 @@ class ReleaseTests(unittest.TestCase):
     def test_packaged_manager_and_page_install_then_uninstall_in_a_new_mock_root(self):
         with zipfile.ZipFile(BytesIO(release.archive())) as bundle:
             bundle.extractall(self.sandbox)
-        directory = self.sandbox / 'Orbit-Web-6.9'
+        directory = self.sandbox / 'Orbit-Web-6.9.1'
         root = self.sandbox / 'mock'
         web = root / 'usr/share/pve-manager/js'
         web.mkdir(parents=True)
@@ -129,7 +129,7 @@ class ReleaseTests(unittest.TestCase):
         run('check')
         run('install')
         self.assertEqual(public.read_bytes(), data)
-        self.assertIn('6.9', run('status'))
+        self.assertIn('6.9.1', run('status'))
         self.assertEqual(set(web.iterdir()), {stock, public})
         run('uninstall')
         self.assertEqual(set(web.iterdir()), {stock})

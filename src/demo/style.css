@@ -12,10 +12,10 @@
   --iris: #7354ce;
   --lagoon: #007f79;
   --rose: #bc4066;
-  --cpu: #2077e9;
-  --ram: #895bdf;
-  --disk: #df801f;
-  --net: #029b8a;
+  --cpu: #1766cc;
+  --ram: #7548c8;
+  --disk: #a85b10;
+  --net: #08796e;
   --ok: #087c56;
   --demo-bg: #fff2d6;
   --demo: #914a0e;
@@ -421,15 +421,16 @@ fieldset .seg button { flex: 1; height: 39px; }
   footer { flex-direction: column; gap: 3px; text-align: center; }
 }
 @media (max-width: 520px) {
+  nav button, #languages button, #theme, .filters button, .filters select, #ranges button, #scope, .actions button { min-height: 44px; }
   .shell { width: calc(100% - 28px); }
   .identity { display: grid; grid-template-columns: auto auto; gap: 3px 9px; }
   .brand { grid-row: span 2; font-size: 21px; gap: 5px; }
   .logo { width: 29px; height: 29px; }
   .identity .badge { justify-self: start; font-size: 10px; padding: 2px 6px; }
   .synthetic { font-size: 11px; }
-  .icon-button { min-width: 38px; padding: 5px; }
+  .icon-button { min-width: 44px; padding: 5px; }
   .icon-button svg { width: 20px; height: 20px; }
-  #languages button { padding-inline: 8px; min-height: 33px; }
+  #languages button { padding-inline: 8px; min-height: 44px; }
   nav { gap: 3px; }
   nav button { font-size: 13px; padding: 8px 4px; gap: 5px; }
   nav button svg { width: 16px; height: 16px; }

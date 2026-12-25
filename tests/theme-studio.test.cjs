@@ -49,3 +49,14 @@ test('contrast chooses black or white on accent and danger',()=>{
   assert.equal(foreground('#FFFF00'),'#000000');
   assert.equal(foreground('#0000FF'),'#FFFFFF');
 });
+
+test('v1 graph colors map to semantic metrics in both themes without changing saved values',()=>{
+ const p=fresh();
+ for(const [i,n] of ['cpu','ram','disk','net','gpu','other'].entries()){
+  p.light['graph'+(i+1)]='#00000'+i; p.dark['graph'+(i+1)]='#ABCDE'+i;
+  const d=css(p,'desk');
+  assert.match(d,new RegExp('body:not\\(\\.dark\\)\\{[^}]*--metric-'+n+':#00000'+i+';'));
+  assert.match(d,new RegExp('body\\.dark\\{[^}]*--metric-'+n+':#ABCDE'+i+';'));
+ }
+ assert.deepEqual(parse(JSON.stringify(p)),p);
+});

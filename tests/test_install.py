@@ -24,7 +24,7 @@ DPKG = ("Package: unrelated\nVersion: 8.0\nDescription: mentions pve-manager\n"
         " Package: pve-manager\n\nPackage: pve-manager\n"
         "Status: install ok installed\nVersion: 9.0.4\n")
 OLD = b"synthetic old page" * 100
-NEW = b'<meta name="orbit-release" content="6.9">' + b"synthetic new page" * 100
+NEW = b'<meta name="orbit-release" content="6.9.1">' + b"synthetic new page" * 100
 DEMO = b"synthetic standalone demo"
 
 
@@ -56,7 +56,7 @@ class InstallTests(unittest.TestCase):
         self.dist.mkdir(parents=True)
         self.package()
         # A tiny deterministic stand-in avoids bundling the previous distribution.
-        # Only the migration tests substitute the accepted 6.8 digest.
+        # Only the migration tests substitute the accepted 6.9 digest.
         change = patch.object(manager, "RELEASE", self.dist.parent)
         change.start()
         self.addCleanup(change.stop)
@@ -66,7 +66,7 @@ class InstallTests(unittest.TestCase):
         self.assertFalse(list(self.root.rglob(".orbit-stage-*")))
 
     def package(self, *, page=NEW, raw=None, **changes):
-        manifest = {"version": "6.9", "pve_major": 9, "asset": "orbit.html", "sha256": sha(page)}
+        manifest = {"version": "6.9.1", "pve_major": 9, "asset": "orbit.html", "sha256": sha(page)}
         manifest.update(changes)
         files = {"orbit.html": page, "orbit-demo.html": DEMO,
                  "manifest.json": raw if raw is not None else json.dumps(manifest).encode()}
@@ -113,10 +113,10 @@ class InstallTests(unittest.TestCase):
 
         self.assertIn("verified", run("check"))
         self.assertIn("absent", run("status"))
-        run("install")
+        self.assertIn("Installed Orbit 6.9.1.", run("install"))
         self.assertEqual(self.public.read_bytes(), NEW)
         self.assertEqual(stat.S_IMODE(self.public.stat().st_mode), 0o644)
-        self.assertIn("Verified Orbit 6.9", run("status"))
+        self.assertIn("Verified Orbit 6.9.1", run("status"))
         self.assertIn("unverified", self.invoke("status", expected=None))
         run("install", False)
         run("uninstall")
@@ -125,8 +125,9 @@ class InstallTests(unittest.TestCase):
 
     def test_explicit_migration_and_rollback_without_distribution(self):
         self.legacy(save=False)
-        self.assertIn("6.8", self.invoke("status", expected=None))
-        self.refuse("uninstall")
+        self.assertIn("6.9", self.invoke("status", expected=None))
+        with self.assertRaisesRegex(ValueError, r"verified Orbit 6\.9\.1\."):
+            self.invoke("uninstall")
         self.refuse("rollback")
         self.refuse("update")
         self.assertFalse(self.backup.parent.exists())
@@ -152,7 +153,7 @@ class InstallTests(unittest.TestCase):
         self.assertIn("Orbit public page absent", self.invoke("check", root=self.root))
         self.assertEqual(list(self.web.iterdir()), [self.stock])
         self.legacy(save=False)
-        self.assertIn("Verified Orbit 6.8", self.invoke("check", root=self.root))
+        self.assertIn("Verified Orbit 6.9", self.invoke("check", root=self.root))
         self.assertFalse(self.backup.parent.exists())
         self.pve.write_text(DPKG.replace("9.0.4", "8.0.4"))
         self.refuse("check", root=self.root)
@@ -173,9 +174,9 @@ class InstallTests(unittest.TestCase):
         self.assertEqual(list(self.backup.parent.iterdir()), [self.backup])
         self.assertEqual(self.backup.read_bytes(), OLD)
 
-    def test_expected_6_8_digest_is_pinned_before_migration(self):
+    def test_expected_6_9_digest_is_pinned_before_migration(self):
         self.assertEqual(manager.PREVIOUS,
-                         "53363a9bbea7d0eaefaf9d68ba6ab753e55d8fdd37947fa0ffbfe6020365e3c2")
+                         "1d853d72d7f6d6942a10355c78cb708802e9682766a6db4dcf90e20ba9d920ad")
         self.public.write_bytes(OLD)
         self.public.chmod(0o644)
         self.refuse("backup")
@@ -191,7 +192,7 @@ class InstallTests(unittest.TestCase):
         self.refuse("install", expected=sha(OLD))  # trusted digest alone lacks the marker
         for changes in ({"pve_major": 8}, {"pve_major": 9.0}, {"version": "7.0"},
                         {"asset": "../orbit.html"}, {"sha256": sha(DEMO)}, {"extra": True},
-                        {"raw": b'{"version":"6.9","version":"6.9"}'}, {"raw": b"{"}):
+                        {"raw": b'{"version":"6.9.1","version":"6.9.1"}'}, {"raw": b"{"}):
             with self.subTest(changes=changes):
                 self.package(**changes)
                 self.refuse("install")

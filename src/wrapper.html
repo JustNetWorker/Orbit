@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="orbit-release" content="6.9">
+<meta name="orbit-release" content="6.9.1">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="same-origin">
 <title>Orbit · Proxmox VE</title>
@@ -16,6 +16,7 @@ header{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--li
 strong,a{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}
 strong{font-size:19px;letter-spacing:-.7px}
 svg{color:var(--blue)}
+#fallback .satellite{fill:var(--blue);stroke:var(--paper);stroke-width:1.6}
 #message{font-size:12px;color:var(--sub)}
 a{margin-left:auto;text-decoration:none;color:var(--blue);font-weight:550;font-size:12px}
 a:hover{text-decoration:underline}
@@ -33,7 +34,7 @@ body.ready iframe{min-width:1000px}
 </head>
 <body>
 <header id="fallback">
- <strong><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 10-5 10 5-10 5zm0 5 10 5 10-5M2 17l10 5 10-5"/></svg> Orbit</strong>
+ <strong><svg class="logo" width="23" height="23" viewBox="0 0 36 36" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="18" r="12" stroke-width="4"/><ellipse cx="18" cy="18" rx="18" ry="6" transform="rotate(-32 18 18)"/><circle cx="30" cy="7" r="3.5" class="satellite"/></svg> Orbit</strong>
  <span id="message" role="status">Подключение к Proxmox…</span>
  <select hidden id="cluster-node" aria-label="Узел Proxmox"></select>
  <button type="button" id="orbit-language">EN</button>

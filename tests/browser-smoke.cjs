@@ -13,6 +13,16 @@ async function russian({page,native,desk,width,requests,screenshot}){
    assert.ok(viewport>0, 'desk visible');
    if(width===390)assert.ok(viewport<=390,'mobile nested desk must fit viewport: '+viewport);
    await desk.locator('#wbPlanner summary').waitFor();
+   const compact=await desk.locator('#wbPlanner details').evaluate(el=>({open:el.open,height:el.getBoundingClientRect().height,summary:el.querySelector('summary').getBoundingClientRect().height}));
+   assert.equal(compact.open,false);
+   assert.ok(compact.height<=56&&compact.summary>=44,'compact, tappable memory planner '+JSON.stringify(compact));
+   const rings=await desk.locator('.rings circle[transform]').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).stroke));
+   assert.deepEqual(rings,['rgb(23, 102, 204)','rgb(117, 72, 200)','rgb(168, 91, 16)']);
+   assert.equal(await native.locator('#orb-brand svg.logo ellipse').getAttribute('transform'),'rotate(-32 18 18)');
+   if(width===390){
+     const targets=await desk.locator('#orb-mobile-pages button,.release68 button').evaluateAll(nodes=>nodes.map(el=>el.getBoundingClientRect().height));
+     assert.ok(targets.every(h=>h>=44),'mobile navigation targets: '+targets);
+   }
    await fits(desk,'RU overview');
    await screenshot(width===1280?'preview':'overview-ru-mobile');
    // Theme Studio / driver checks are supplied by the actual built desk.
@@ -31,6 +41,17 @@ async function russian({page,native,desk,width,requests,screenshot}){
    await studio.locator('[data-action=import]').click();
    await studio.locator('.ots-status.error').waitFor();
    palette.light.accent='#125BAC';
+   palette.light.graph1='#123456';
+   palette.light.graph2='#643211';
+   palette.light.graph3='#682461';
+   palette.light.graph4='#126F58';
+   palette.dark.graph1='#ABCDEF';
+   await area.fill(JSON.stringify(palette));
+   await studio.locator('[data-action=import]').click();
+   const ringColors=()=>desk.locator('.rings circle[transform]').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).stroke));
+   assert.deepEqual(await ringColors(),['rgb(18, 52, 86)','rgb(100, 50, 17)','rgb(104, 36, 97)'],'import previews graph palette');
+   await studio.locator('[data-action=reset]').click();
+   assert.deepEqual(await ringColors(),['rgb(23, 102, 204)','rgb(117, 72, 200)','rgb(168, 91, 16)'],'reset previews semantic defaults');
    await area.fill(JSON.stringify(palette));
    await studio.locator('[data-action=import]').click();
    await studio.locator('[data-action=save]').click();
@@ -38,6 +59,15 @@ async function russian({page,native,desk,width,requests,screenshot}){
    const persisted=await desk.locator('body').evaluate(()=>JSON.parse(localStorage.getItem('orbit.theme-studio.v1')));
    assert.equal(persisted.light.accent,'#125BAC');
    assert.equal(await native.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--ob-accent').trim()),'#125BAC');
+   assert.deepEqual(await desk.locator('.rings circle[transform]').evaluateAll(nodes=>nodes.map(el=>getComputedStyle(el).stroke)),['rgb(18, 52, 86)','rgb(100, 50, 17)','rgb(104, 36, 97)']);
+   assert.equal(await desk.locator('.meter[data-metric=cpu] > div').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(18, 52, 86)');
+   assert.equal(await desk.locator('.meter[data-metric=ram] > div').first().evaluate(el=>getComputedStyle(el).backgroundColor),'rgb(100, 50, 17)');
+   await native.locator('#orb-theme').click();
+   await desk.locator('body.dark').waitFor();
+   assert.deepEqual(await ringColors(),['rgb(171, 205, 239)','rgb(174, 139, 255)','rgb(251, 181, 107)'],'separate custom dark CPU and default RAM/disk');
+   await native.locator('#orb-theme').click();
+   await desk.locator('body:not(.dark)').waitFor();
+   assert.deepEqual(await ringColors(),['rgb(18, 52, 86)','rgb(100, 50, 17)','rgb(104, 36, 97)']);
    await fits(desk,'RU palette');
    const drivers=desk.locator('#orb-driver-center');
    await drivers.click();
@@ -51,6 +81,17 @@ async function russian({page,native,desk,width,requests,screenshot}){
    await driver.waitFor({state:'detached'});
    // Overview -> actual monitor toolbar, then scope/range/history switches.
    await desk.locator('#nodes').getByRole('button',{name:'Мониторинг',exact:true}).click();
+   await desk.getByRole('heading',{name:'Мониторинг',exact:true}).waitFor();
+   await desk.locator('[data-series="root"] .orb-chart').waitFor();
+   await checkSeries(desk,{load:'rgb(18, 52, 86)',ram:'rgb(100, 50, 17)',network:'rgb(18, 111, 88)',root:'rgb(104, 36, 97)'});
+
+   // Storage meters share the disk identity even when graph colors are customized.
+   await desk.locator('body').evaluate(()=>parent.OrbitVE.page(2));
+   await desk.locator('.sd64-card').first().click();
+   const diskMeter=desk.locator('meter[data-metric=disk]');
+   await diskMeter.waitFor();
+   assert.equal(await diskMeter.evaluate(el=>getComputedStyle(el).accentColor),'rgb(104, 36, 97)');
+   await desk.locator('body').evaluate(()=>parent.OrbitVE.page(1));
    await desk.getByRole('heading',{name:'Мониторинг',exact:true}).waitFor();
    await desk.locator('#orb-settings').click();
    const settings=desk.locator('dialog[open]');
@@ -94,6 +135,13 @@ async function russian({page,native,desk,width,requests,screenshot}){
 
 const languageKey='orbit.web.public.language.v1';
 
+async function checkSeries(desk,colors){
+  for(const [key,color] of Object.entries(colors)){
+    const card=desk.locator('[data-series="'+key+'"]');
+    assert.equal(await card.locator('.plotNumber h2').evaluate(el=>getComputedStyle(el).color),color,key);
+    assert.equal(await card.locator('svg.plot path[stroke]').first().evaluate(el=>getComputedStyle(el).stroke),color,key+' trace');
+  }
+}
 async function fits(desk,label){
   const measurements=await desk.locator('html').evaluate(root=>{
     const over=[...root.querySelectorAll('dialog[open], #orb-mobile-pages button, .release68 button, header button')]
@@ -124,6 +172,7 @@ async function switchTo(desk,lang){
 
 async function languageFlow({page,native,desk,width,count,requests,screenshot,settings}){
   await page.getByText('Для входа используйте форму Proxmox.',{exact:true}).waitFor();
+  assert.equal(await page.locator('#fallback svg.logo ellipse').getAttribute('transform'),'rotate(-32 18 18)');
   const nativeLogin=native.locator('#fixture-login');
   await nativeLogin.waitFor();
   await native.locator('#native-edit').fill('Do not replace native UI');
@@ -275,6 +324,8 @@ async function languageFlow({page,native,desk,width,count,requests,screenshot,se
   await nav.locator('[data-mode="1"]').click();
   await desk.locator('.plotTabs .seg button').nth(2).click();
   await desk.locator('#tele .orb-chart').first().waitFor();
+  await desk.locator('[data-series="root"] .orb-chart').waitFor();
+  await checkSeries(desk,{load:'rgb(23, 102, 204)',ram:'rgb(117, 72, 200)',network:'rgb(8, 121, 110)',root:'rgb(168, 91, 16)'});
   if(width===1280&&process.env.ORBIT_SMOKE_SCREENSHOT==='1'){
     await native.locator('#orb-note').waitFor({state:'hidden'});
     await screenshot('monitor-en');
@@ -290,6 +341,8 @@ async function languageFlow({page,native,desk,width,count,requests,screenshot,se
   await desk.locator('.plotTabs .switches button').nth(7).click();
   await desk.getByRole('combobox',{name:'Guest',exact:true}).selectOption('101');
   await desk.locator('#tele .orb-chart').first().waitFor();
+  await desk.locator('[data-series="guest-net"] .orb-chart').waitFor();
+  await checkSeries(desk,{'guest-cpu':'rgb(23, 102, 204)','guest-ram':'rgb(117, 72, 200)','guest-disk':'rgb(168, 91, 16)','guest-net':'rgb(8, 121, 110)'});
   await englishText(desk,'guest charts');
   await page.reload({waitUntil:'domcontentloaded'});
   await desk.getByRole('heading',{name:'Overview',exact:true}).waitFor();

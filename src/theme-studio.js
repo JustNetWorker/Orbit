@@ -7,22 +7,22 @@
     accent:tr('Акцент', 'Accent'), text:tr('Основной текст', 'Main text'), muted:tr('Второстепенный текст', 'Secondary text'),
     background:tr('Фон', 'Background'), surface:tr('Карточки', 'Cards'), secondary:tr('Панели и поля', 'Panels and inputs'),
     border:tr('Границы', 'Borders'), success:tr('Успех', 'Success'), warning:tr('Предупреждение', 'Warning'), danger:tr('Ошибка', 'Error'),
-    graph1:tr('График 1 · CPU', 'Chart 1 · CPU'), graph2:tr('График 2 · RAM', 'Chart 2 · RAM'), graph3:tr('График 3 · I/O', 'Chart 3 · I/O'),
-    graph4:tr('График 4', 'Chart 4'), graph5:tr('График 5', 'Chart 5'), graph6:tr('График 6', 'Chart 6')
+    graph1:tr('График 1 · CPU', 'Chart 1 · CPU'), graph2:tr('График 2 · RAM', 'Chart 2 · RAM'), graph3:tr('График 3 · Диск', 'Chart 3 · Disk'),
+    graph4:tr('График 4 · Сеть', 'Chart 4 · Network'), graph5:tr('График 5 · GPU', 'Chart 5 · GPU'), graph6:tr('График 6 · Прочее', 'Chart 6 · Other')
   });
   const MODES = ['light','dark'];
   const defaults = Object.freeze({
     light:Object.freeze({
       accent:'#166EDC',text:'#17243A',muted:'#677890',background:'#F7F9FC',
       surface:'#FFFFFF',secondary:'#F0F4FA',border:'#E1E7F0',success:'#058858',
-      warning:'#A76108',danger:'#C33444',graph1:'#087AFF',graph2:'#8852F5',
-      graph3:'#09AFA5',graph4:'#FC476D',graph5:'#FA8B16',graph6:'#4A67ED'
+      warning:'#A76108',danger:'#C33444',graph1:'#1766CC',graph2:'#7548C8',
+      graph3:'#A85B10',graph4:'#08796E',graph5:'#BC4066',graph6:'#667A99'
     }),
     dark:Object.freeze({
       accent:'#68ACFF',text:'#E6EDF9',muted:'#9EAFC6',background:'#121A27',
       surface:'#182231',secondary:'#202D40',border:'#293548',success:'#48CF94',
-      warning:'#FBB456',danger:'#FF757B',graph1:'#509EFF',graph2:'#AD83FF',
-      graph3:'#31CEBA',graph4:'#FF647F',graph5:'#FBB456',graph6:'#8396FF'
+      warning:'#FBB456',danger:'#FF757B',graph1:'#63ADFF',graph2:'#AE8BFF',
+      graph3:'#FBB56B',graph4:'#31C9B5',graph5:'#FE91AF',graph6:'#93A6C1'
     })
   });
   function fresh(){ return {version:1,light:{...defaults.light},dark:{...defaults.dark}}; }
@@ -62,7 +62,9 @@
   const deskMap={
     '--b':'accent','--accent':'accent','--canvas':'background','--mainText':'text',
     '--ink':'text','--m':'muted','--surface':'surface','--faint':'secondary',
-    '--edge':'border','--line':'border','--l':'border','--wash':'secondary','--green':'success'
+    '--edge':'border','--line':'border','--l':'border','--wash':'secondary','--green':'success',
+    '--metric-cpu':'graph1','--metric-ram':'graph2','--metric-disk':'graph3',
+    '--metric-net':'graph4','--metric-gpu':'graph5','--metric-other':'graph6'
   };
   const shellMap={
     '--ob-canvas':'background','--ob-side':'secondary','--ob-pane':'surface','--ob-pane2':'secondary',

@@ -137,3 +137,10 @@ test('desk revocation blocks refresh and switching across sign-out or account ch
     await assert.rejects(evaluate("api('cluster/resources')"), /session or data changed/);
   }
 });
+
+test('fallback storage capacity bars use the disk metric rather than CPU',()=>{
+ const {evaluate}=desk('en');
+ const html=evaluate("orbit61.storage([{type:'storage',storage:'local',node:'pve',status:'available',disk:25,maxdisk:100}],false)");
+ assert.match(html,/data-metric="disk"/);
+ assert.match(html,/background:var\(--metric-disk\)/);
+});

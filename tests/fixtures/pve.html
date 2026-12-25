@@ -15,7 +15,10 @@
 <div id="west"><div class="tree">
 <b>Datacenter (synthetic)</b><br>└─ pve<br>　├─ 101 demo-web<br>　├─ 102 demo-worker<br>　├─ 103 demo-db<br>　└─ local
 </div></div>
-<div id="content">Native synthetic workspace</div>
+<div id="content">Native synthetic workspace
+ <button type="button" lang="de" id="fixture-login" hidden>Anmelden</button>
+ <input id="native-edit" aria-label="Native text" value="Kept by Proxmox">
+</div>
 <div id="south">Synthetic task log — no real tasks</div>
 <script>
 const noop=()=>{};
@@ -49,6 +52,9 @@ const tree={el:{dom:document.querySelector('.tree')},on:noop, getSelectionModel:
 const ws={rendered:true,items:{items:[north]},down:key=>({'#west':west,'#content':content,'#south':south,'pveResourceTree':tree})[key],selectById:noop,showLogin:noop};
 window.Ext={ComponentQuery:{query:key=>key==='pveStdWorkspace'?[ws]:[]},suspendLayouts:noop,resumeLayouts:noop};
 window.Proxmox={NodeName:'pve',UserName:/* AUTHENTICATED */ ? 'demo@pve':'',Utils:{authOK:()=>!!window.Proxmox.UserName},CSRFPreventionToken:'SYNTHETIC-NOT-A-REAL-TOKEN'};
+const signIn=document.querySelector('#fixture-login');
+signIn.hidden=!!Proxmox.UserName;
+signIn.onclick=()=>{Proxmox.UserName='demo@pve';signIn.hidden=true};
 window.PVE={VersionInfo:{version:'9.3.1'}};
 </script>
 </body></html>

@@ -1,14 +1,14 @@
 /* Orbit Theme Studio: local preference only; no network or dynamic code. */
-(function (global) {
+(function (global, tr) {
   'use strict';
   const KEY = 'orbit.theme-studio.v1';
   const MAX_JSON = 4096;
   const FIELDS = Object.freeze({
-    accent:'Акцент', text:'Основной текст', muted:'Второстепенный текст',
-    background:'Фон', surface:'Карточки', secondary:'Панели и поля',
-    border:'Границы', success:'Успех', warning:'Предупреждение', danger:'Ошибка',
-    graph1:'График 1 · CPU', graph2:'График 2 · RAM', graph3:'График 3 · I/O',
-    graph4:'График 4', graph5:'График 5', graph6:'График 6'
+    accent:tr('Акцент', 'Accent'), text:tr('Основной текст', 'Main text'), muted:tr('Второстепенный текст', 'Secondary text'),
+    background:tr('Фон', 'Background'), surface:tr('Карточки', 'Cards'), secondary:tr('Панели и поля', 'Panels and inputs'),
+    border:tr('Границы', 'Borders'), success:tr('Успех', 'Success'), warning:tr('Предупреждение', 'Warning'), danger:tr('Ошибка', 'Error'),
+    graph1:tr('График 1 · CPU', 'Chart 1 · CPU'), graph2:tr('График 2 · RAM', 'Chart 2 · RAM'), graph3:tr('График 3 · I/O', 'Chart 3 · I/O'),
+    graph4:tr('График 4', 'Chart 4'), graph5:tr('График 5', 'Chart 5'), graph6:tr('График 6', 'Chart 6')
   });
   const MODES = ['light','dark'];
   const defaults = Object.freeze({
@@ -32,22 +32,25 @@
       && keys.every(k=>Object.prototype.hasOwnProperty.call(v,k));
   }
   function validate(v){
-    if (!exactKeys(v,['version','light','dark']) || v.version!==1) throw Error('Неверный формат палитры Orbit.');
+    if (!exactKeys(v,['version','light','dark']) || v.version!==1) throw Error(tr('Неверный формат палитры Orbit.', 'Invalid Orbit palette format.'));
     const result = {version:1};
     for (const mode of MODES) {
-      if (!exactKeys(v[mode],Object.keys(FIELDS))) throw Error('Палитра должна содержать все известные поля.');
+      if (!exactKeys(v[mode],Object.keys(FIELDS))) throw Error(tr('Палитра должна содержать все известные поля.', 'Include every supported palette field.'));
       result[mode]={};
       for (const name of Object.keys(FIELDS)) {
         const color=v[mode][name];
-        if(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)) throw Error('Цвета должны быть в формате #RRGGBB.');
+        if(typeof color!=='string'||!/^#[0-9a-f]{6}$/i.test(color)) throw Error(tr('Цвета должны быть в формате #RRGGBB.', 'Use #RRGGBB for each color.'));
         result[mode][name]=color.toUpperCase();
       }
     }
     return result;
   }
   function parse(raw){
-    if(typeof raw!=='string'||raw.length>MAX_JSON) throw Error('JSON слишком большой (максимум 4096 символов).');
-    return validate(JSON.parse(raw));
+    if(typeof raw!=='string'||raw.length>MAX_JSON) throw Error(tr('JSON слишком большой (максимум 4096 символов).', 'JSON is too large (4096 characters maximum).'));
+    let parsed;
+    try { parsed=JSON.parse(raw); }
+    catch { throw Error(tr('Проверьте синтаксис JSON.', 'Check the JSON syntax.')); }
+    return validate(parsed);
   }
   function load(storage){
     try {const raw=storage.getItem(KEY); return raw===null?fresh():parse(raw);} catch(_){return fresh();}
@@ -161,8 +164,13 @@ body .ots-dialog textarea{display:block;width:100%;height:100px;border-radius:9p
   function apply(value){
     putStyle(doc,'orbit-theme-studio-desk',css(value,'desk'));
     try{
-      if(global.parent!==global && global.parent.location.origin===global.location.origin)
-        putStyle(global.parent.document,'orbit-theme-studio-parent',css(value,'parent'));
+      // about:srcdoc has no URL origin of its own. Verify the embedding Orbit
+      // frame before styling Orbit controls on the parent document.
+      const host=global.parent, frame=global.frameElement;
+      if(global.location.href==='about:srcdoc' && host.location.protocol==='https:' &&
+         host.location.pathname==='/' && frame?.matches('iframe.ob-desk[srcdoc]') &&
+         frame.ownerDocument===host.document && frame.contentWindow===global && host.OrbitVE)
+        putStyle(host.document,'orbit-theme-studio-parent',css(value,'parent'));
     }catch(_){}
   }
   apply(stored);
@@ -175,7 +183,31 @@ body .ots-dialog textarea{display:block;width:100%;height:100px;border-radius:9p
     dialog=doc.createElement('dialog');
     dialog.className='ots-dialog';
     dialog.setAttribute('aria-labelledby','ots-title');
-    dialog.innerHTML='<h2 id="ots-title">Студия темы</h2><p>Настрой светлую и тёмную палитры Orbit. Изменения хранятся только в этом браузере.</p><div class="ots-mode" role="group" aria-label="Палитра"><button type="button" data-mode="light">Светлая</button><button type="button" data-mode="dark">Тёмная</button></div><div class="ots-grid"></div><details><summary>Импорт и экспорт JSON</summary><p>Экспортируй обе палитры или вставь JSON из сохранённого файла.</p><textarea maxlength="4096" aria-label="JSON палитры"></textarea><div class="ots-actions"><button type="button" data-action="export">Экспорт</button><button type="button" data-action="import">Импорт</button></div></details><div class="ots-status" role="status" aria-live="polite"></div><div class="ots-actions"><button type="button" data-action="reset">Сбросить палитры</button><button type="button" data-action="cancel">Отмена</button><button type="button" class="ots-save" data-action="save">Сохранить</button></div>';
+    dialog.innerHTML=`
+      <h2 id="ots-title">${tr('Студия темы', 'Theme Studio')}</h2>
+      <p>${tr('Настрой светлую и тёмную палитры Orbit. Изменения хранятся только в этом браузере.',
+              'Adjust the light and dark Orbit palettes. Changes are saved only in this browser.')}</p>
+      <div class="ots-mode" role="group" aria-label="${tr('Палитра', 'Palette')}">
+        <button type="button" data-mode="light">${tr('Светлая', 'Light')}</button>
+        <button type="button" data-mode="dark">${tr('Тёмная', 'Dark')}</button>
+      </div>
+      <div class="ots-grid"></div>
+      <details>
+        <summary>${tr('Импорт и экспорт JSON', 'Import and export JSON')}</summary>
+        <p>${tr('Экспортируй обе палитры или вставь JSON из сохранённого файла.',
+                'Export both palettes or paste JSON from a saved file.')}</p>
+        <textarea maxlength="4096" aria-label="${tr('JSON палитры', 'Palette JSON')}"></textarea>
+        <div class="ots-actions">
+          <button type="button" data-action="export">${tr('Экспорт', 'Export')}</button>
+          <button type="button" data-action="import">${tr('Импорт', 'Import')}</button>
+        </div>
+      </details>
+      <div class="ots-status" role="status" aria-live="polite"></div>
+      <div class="ots-actions">
+        <button type="button" data-action="reset">${tr('Сбросить палитры', 'Reset palettes')}</button>
+        <button type="button" data-action="cancel">${tr('Отмена', 'Cancel')}</button>
+        <button type="button" class="ots-save" data-action="save">${tr('Сохранить', 'Save')}</button>
+      </div>`;
     const grid=dialog.querySelector('.ots-grid'),status=dialog.querySelector('.ots-status'),area=dialog.querySelector('textarea');
     function say(msg,error=false){status.textContent=msg;status.classList.toggle('error',error);}
     function draw(){
@@ -191,16 +223,16 @@ body .ots-dialog textarea{display:block;width:100%;height:100px;border-radius:9p
     }
     dialog.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;draw();say('');}));
     function on(action,fn){dialog.querySelector('[data-action="'+action+'"]').addEventListener('click',fn);}
-    on('export',()=>{area.value=JSON.stringify(draft,null,2);area.focus();area.select();say('JSON готов к копированию.');});
-    on('import',()=>{try{draft=parse(area.value);draw();say('Палитры загружены. Нажми «Сохранить».');}catch(e){say('Не удалось импортировать. '+e.message,true);}});
-    on('reset',()=>{draft=fresh();draw();say('Палитры сброшены. Нажми «Сохранить».');});
+    on('export',()=>{area.value=JSON.stringify(draft,null,2);area.focus();area.select();say(tr('JSON готов к копированию.', 'JSON is ready to copy.'));});
+    on('import',()=>{try{draft=parse(area.value);draw();say(tr('Палитры загружены. Нажми «Сохранить».', 'Palettes imported. Select Save to keep them.'));}catch(e){say(tr('Не удалось импортировать. ', 'Import failed. ')+e.message,true);}});
+    on('reset',()=>{draft=fresh();draw();say(tr('Палитры сброшены. Нажми «Сохранить».', 'Palettes reset. Select Save to keep them.'));});
     on('cancel',()=>dialog.close());
     on('save',()=>{
       try{const next=validate(draft);global.localStorage.setItem(KEY,JSON.stringify(next));stored=next;dialog.close();}
-      catch(_){say('Не удалось сохранить в браузере. Палитры не записаны.',true);}
+      catch(_){say(tr('Не удалось сохранить в браузере. Палитры не записаны.', 'The browser could not save the palettes.'),true);}
     });
     dialog.addEventListener('close',()=>{apply(stored);dialog.remove();dialog=null;if(previous?.isConnected)previous.focus();},{once:true});
     doc.body.appendChild(dialog);draw();dialog.showModal();
   }
   global.OrbitThemeStudio=Object.freeze({open});
-})(typeof globalThis==='undefined'?window:globalThis);
+})(globalThis, typeof tr === 'function' ? tr : ru => ru);

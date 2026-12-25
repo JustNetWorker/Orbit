@@ -1,8 +1,14 @@
-# Orbit Web · 6.8 Public Beta
+# Orbit Web · 6.9 Public Beta
 
-A compact operations desk for Proxmox VE. Switch between a guest overview, resource history, storage and the native interface without a separate account. Self-hosted, one HTML file, no hosted service, telemetry or API key. The interface is currently in Russian. [Руководство на русском](README.ru.md).
+A compact operations desk for Proxmox VE. Switch between a guest overview, resource history, storage and the native interface without a separate account. Self-hosted, one HTML file, no hosted service, telemetry or API key. Orbit supports English and Russian; you can switch at any time outside an open dialog or pending action. The existing native Proxmox interface retains its own language. The first run defaults to Russian: choose **EN** in the header/tool row. Changing language with selected guests in Memory Planner asks before clearing the local calculation. [Руководство на русском](README.ru.md).
 
-![Orbit dashboard showing synthetic guests and a synthetic node, not a real installation](docs/preview.png)
+![Orbit dashboard showing synthetic guests and a synthetic node, not a real installation](docs/overview-en.png)
+
+### Try the independent demo
+
+Open [orbit-demo.html](dist/orbit-demo.html) directly in a modern browser (available inside the installation ZIP and as a separate release asset). Choose **EN** or **RU** in the demo header. No host, server login, web server, token or Internet access is needed. It shows fictional guests, CPU/memory/storage/network graphs and a PCI inventory. Try filtering guests, selecting a graph range, a light or dark appearance, colour presets and both languages. These are **demo data, not a connection to Proxmox**. The demo has no console or power controls that can contact a host, and it stores only validated local appearance/language preferences.
+
+![Standalone Orbit demo with synthetic data](docs/demo-en.png)
 
 ### What you can do
 
@@ -11,26 +17,58 @@ A compact operations desk for Proxmox VE. Switch between a guest overview, resou
 - **Theme Studio** (Палитра): adjust light and dark palettes, text and surfaces, borders, brand and status colours, charts and gradients, with live preview. Save locally, cancel, reset, export or import a validated JSON palette. The native Proxmox view keeps its own theme. These controls cover Orbit’s theme roles, not every native widget or third-party console.
 - **Driver Center** (Драйверы): read the node kernel and PCI inventory. See driver and IOMMU group *if the PVE API supplies them*. “Not reported” is not “driver missing”. A device bound to VFIO is not proof of guest assignment. No shell, probing, DKMS rebuild, driver installation or changes to the node.
 - **Settings** (Настройки): pick the diagnostics node from the current inventory, or use automatic selection; set guest-list refresh to 3, 5 or 10 seconds. Stored only for this HTTPS origin; applying reloads Orbit.
-- Open native consoles. Eligible guest start and graceful shutdown require explicit confirmation; the server still checks the signed-in user’s permissions. Orbit as a whole is **not** read-only. Use an appropriately scoped PVE account.
+- Open native consoles. Eligible guest start and graceful shutdown require explicit confirmation; the server still checks the signed-in user’s permissions. Orbit also requires sufficient UID, registration time, configuration and observed state evidence; power actions can therefore be unavailable for some guests. Orbit as a whole is **not** read-only. Use an appropriately scoped PVE account.
 
 ### Install alongside Proxmox
 
-Designed for the PVE 9 web interface. This public build has been tested with a **synthetic PVE browser fixture**, not certified against a live version or production cluster. Try a test node first. Python 3.9+ builds the file without external dependencies.
+Target: PVE web interface major version 9. The manager checks the local installed `pve-manager` package in dpkg; this is a version-family gate, **not certification for all 9.x releases**. Browser verification uses a synthetic PVE fixture. Use a test node first, with a working native UI at `/` and valid TLS. Do not run during PVE upgrades or concurrent manual edits to Orbit.
 
-1. Copy the reviewed release folder to a test node. In that folder run:
-   ```sh
-   python3 build.py
-   (cd dist && sha256sum -c SHA256SUMS)
-   sudo python3 manage.py install
-   ```
-2. On that same node's normal HTTPS origin and port, visit **`/pve2/js/orbit-public.html`**. For example, `https://<your-node>:8006/pve2/js/orbit-public.html`. Use the native Proxmox login form; Orbit does not collect credentials. Open directly, not embedded in another site. Trust your server’s normal valid TLS certificate.
-3. Click **Палитра**, **Драйверы** or **Настройки** below the header. If Orbit cannot attach to the native UI, use the normal Proxmox page at `/`. No service restart is needed.
+From a fresh download directory obtain the release ZIP and the external `SHA256SUMS` through a trusted channel. Before extracting or running privileged code, compute the archive hash and compare it with the independently trusted ZIP checksum.
 
-Install adds only `/usr/share/pve-manager/js/orbit-public.html` and **refuses to overwrite any file**. It does not patch stock assets, add a daemon, modify guest configuration or enable interfaces. In a cluster this file is per node; preferences are per browser origin. Opening from a file URL or generic static host does not connect to your cluster.
+```sh
+sha256sum Orbit-Web-6.9.zip
+# Proceed only after the checksum matches the trusted ZIP line:
+unzip Orbit-Web-6.9.zip
+cd Orbit-Web-6.9
+```
 
-**Remove using the same build:** `sudo python3 manage.py uninstall`. It only removes the named, byte-identical public asset. If the file is different or a link, it stops; inspect it rather than forcing removal. To upgrade, use the previous release to uninstall, then install the reviewed new one. The checksum detects damage; it is not a signature. A PVE upgrade may change the native UI and require a compatible Orbit version.
+The external checksum list also includes the two standalone downloadable HTML assets. Also obtain the trusted SHA256 of the specific `dist/orbit.html` asset; set it in the variable below, replacing the placeholder (64 lowercase hexadecimal characters). A digest pulled from the same untrusted ZIP is not independent verification. `manage.py check` verifies the HTML against your supplied digest and checks the local manifest/file consistency; it does not authenticate its own Python code or independently sign the demo.
 
-### Development & local tests
+**Check and fresh install**
+
+```sh
+ORBIT_SHA='<trusted 6.9 orbit.html SHA256>'
+python3 manage.py check --sha256 "$ORBIT_SHA"
+sudo python3 manage.py status
+sudo python3 manage.py install --sha256 "$ORBIT_SHA"
+```
+
+Open **`/pve2/js/orbit-public.html`** on that node's normal HTTPS origin and port. Use the existing native Proxmox login; no separate credential store. Open directly (not embedded). The normal PVE UI at `/` remains available. Additional nodes need an installation of their own.
+
+**Upgrade only the exact public 6.8**
+
+```sh
+sudo python3 manage.py backup --backup before-6-9
+sudo python3 manage.py update --backup before-6-9 --sha256 "$ORBIT_SHA"
+sudo python3 manage.py status --sha256 "$ORBIT_SHA"
+```
+
+The backup ID is unique (use a new identifier if it already exists). The manager pins the original 6.8 hash and refuses modified or unknown installations. It adds a 0600 backup under the 0700 directory `/var/lib/orbit-web` and requires that verified backup for update. Preserve it until you have verified the new UI.
+
+**Rollback or remove**
+
+```sh
+# Restore the known 6.8 from the specified backup:
+sudo python3 manage.py rollback --backup before-6-9 --sha256 "$ORBIT_SHA"
+# OR remove a still-installed verified 6.9 (not the restored 6.8):
+sudo python3 manage.py uninstall --sha256 "$ORBIT_SHA"
+```
+
+Commands operate on a single public HTML file, never the existing native or unrelated Orbit panel. Fresh installation and backup publish the staged file with an atomic no-replace rename rather than a hard link. Linux filesystems without supported no-replace rename are refused. Update and rollback use a staged atomic replacement. An interruption before commit may leave a temporary staging file, so review any leftover file rather than forcing a retry. The backup remains available even after rollback; retain the exact 6.9 digest and manager. An unknown, changed, nonregular or linked file is refused. A manager lock serializes manager invocations, not independent root or package operations. No network download, automatic update, package change, service restart or guest action occurs.
+
+### Development & local tests (Git checkout only)
+
+Use a source checkout of Orbit (not the installation ZIP which intentionally contains no build/test sources). Python 3.9+ builds both standalone files with no dependencies.
 
 ```sh
 python3 build.py
@@ -38,7 +76,9 @@ node --test tests/*.test.cjs
 python3 -m unittest discover -s tests -p 'test_*.py'
 ```
 
-The optional browser test needs Node.js 20+, `playwright-core` with `routeWebSocket` (1.48+), and compatible local Chromium. Supply a Playwright Chromium via its cache, or set `CHROMIUM_EXECUTABLE` to its executable. Run `node tests/browser-smoke.cjs`. Set `ORBIT_SMOKE_SCREENSHOT=1` to regenerate the synthetic screenshot. Browser tests use an intercepted `.invalid` origin, isolated browser contexts and fake data; no real Proxmox login or infrastructure is required.
+The optional browser test needs Node.js 20+, `playwright-core` with `routeWebSocket` (1.48+), and compatible local Chromium. Supply a Playwright Chromium via its cache, or set `CHROMIUM_EXECUTABLE` to its executable. Run `node tests/browser-smoke.cjs`. Set `ORBIT_SMOKE_SCREENSHOT=1` to regenerate the synthetic PVE screenshots. Run `node tests/demo-browser.cjs` for the standalone demo. Browser tests use an intercepted `.invalid` origin, isolated browser contexts and fake data; no real Proxmox login or infrastructure is required.
+
+For maintainers only, after reviewing the source, running tests and collecting the synthetic screenshots, run `python3 release.py` to create a reproducible installation ZIP, both standalone HTML files and an external SHA256 list for all three; `python3 release.py --check` verifies that the local archive matches the reviewed inputs. The installation ZIP contains the built assets, manager, notices and documentation; development sources belong in the repository. No publication is performed by either command.
 
 ### Boundaries
 

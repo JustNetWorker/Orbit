@@ -1,5 +1,5 @@
 /* Orbit Driver Center: two bounded, same-origin, read-only Proxmox requests. */
-(function () {
+(function (tr) {
  'use strict';
  const MAX_BYTES=524288, MAX_ROWS=256, FRESH_MS=60000, REQUEST_MS=12000;
  const object=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
@@ -78,30 +78,32 @@
   x.dialog.remove();
   try{if(x.focus?.isConnected)x.focus.focus()}catch{}
  }
- const failure=(e)=>e?.status===403?'Недостаточно прав.':e?.status===401?'Сеанс истёк.':'Сведения недоступны. Повторите вручную.';
- const missing='API не сообщает';
+ const failure=(e)=>e?.status===403?tr('Недостаточно прав.', 'Insufficient permissions.'):e?.status===401?tr('Сеанс истёк.', 'Session expired.'):tr('Сведения недоступны. Повторите вручную.', 'Details unavailable. Try again manually.');
+ const missing=tr('API не сообщает', 'Not reported by the API');
  function detail(dl,key,value){
   dl.append(el('dt',key),el('dd',value??missing));
  }
  function renderDevices(x,s){
-  x.summary.textContent=s.rows.length+' устройств показано'+(s.ignored?' · отброшено/повторы: '+s.ignored:'')+(s.truncated?' · показана только первая выборка до '+MAX_ROWS:'')+'.';
-  if(!s.rows.length)x.list.append(el('p','В выборке нет подтверждённых PCI-устройств. Это не доказывает их отсутствие.'));
+  x.summary.textContent=tr('Показано устройств: ','Devices shown: ')+s.rows.length
+   +(s.ignored?tr(' · пропуски и повторы: ',' · skipped or duplicate: ')+s.ignored:'')
+   +(s.truncated?tr(' · первые записи, не более ',' · limited to the first ')+MAX_ROWS:'')+'.';
+  if(!s.rows.length)x.list.append(el('p',tr('В выборке нет подтверждённых PCI-устройств. Это не доказывает их отсутствие.', 'No PCI devices could be confirmed from this sample. Devices may still be present.')));
   for(const r of s.rows){
    const item=el('li',undefined,'orbit-driver-item'),dl=el('dl');
    item.append(el('h3',[r.deviceName,r.vendorName].filter(Boolean).join(' · ')||r.id));
    detail(dl,'PCI (BDF)',r.id);
-   detail(dl,'Vendor ID',r.vendor);
-   detail(dl,'Device ID',r.device);
-   detail(dl,'Class',r.class);
-   detail(dl,'Драйвер хоста',r.driver);
-   detail(dl,'IOMMU-группа',r.group);
-   if(r.driver==='vfio-pci')item.append(el('p','API сообщает привязку к vfio-pci. Это не доказывает назначение или использование устройством ВМ.'));
+   detail(dl,tr('ID производителя','Vendor ID'),r.vendor);
+   detail(dl,tr('ID устройства','Device ID'),r.device);
+   detail(dl,tr('Класс','Class'),r.class);
+   detail(dl,tr('Драйвер хоста', 'Host driver'),r.driver);
+   detail(dl,tr('IOMMU-группа', 'IOMMU group'),r.group);
+   if(r.driver==='vfio-pci')item.append(el('p',tr('API сообщает привязку к vfio-pci. Это не доказывает назначение или использование устройством ВМ.', 'The API reports a vfio-pci binding. This does not confirm assignment to or use by a VM.')));
    item.append(dl);x.list.append(item);
   }
  }
  async function load(x){
   if(!valid(x)){close();return}
-  clear(x);const c=x.c=new AbortController();x.read.disabled=true;x.note.textContent='Читаю сведения Proxmox…';
+  clear(x);const c=x.c=new AbortController();x.read.disabled=true;x.note.textContent=tr('Читаю сведения Proxmox…', 'Reading Proxmox information…');
   let revoked=false;
   const active=()=>valid(x)&&x.c===c&&!c.signal.aborted&&!revoked;
   const current=()=>valid(x)&&x.c===c;
@@ -116,13 +118,13 @@
   try{
    const [status,pci]=await Promise.allSettled([get(x.paths[0],kernel),get(x.paths[1],devices)]);
    if(!current()){if(view===x)close();return}
-   if(revoked){clear(x);x.note.textContent='Сеанс Proxmox истёк. Войдите штатно.';x.read.disabled=true;return}
-   if(c.signal.aborted){x.note.textContent='Запрос прерван по времени. Повторите вручную.';return}
+   if(revoked){clear(x);x.note.textContent=tr('Сеанс Proxmox истёк. Войдите штатно.', 'Proxmox session expired. Sign in through Proxmox.');x.read.disabled=true;return}
+   if(c.signal.aborted){x.note.textContent=tr('Запрос прерван по времени. Повторите вручную.', 'Request timed out. Try again manually.');return}
    const checked=new Date();
-   x.note.textContent='Снимок: '+checked.toLocaleTimeString('ru')+' · только чтение';
+   x.note.textContent=tr('Снимок: ', 'Snapshot at ')+checked.toLocaleTimeString(tr('ru','en'))+tr(' · только чтение', ' · read-only');
    x.kernel.textContent=status.status==='fulfilled'?(status.value??missing):failure(status.reason);
    if(pci.status==='fulfilled')renderDevices(x,pci.value);else x.summary.textContent=failure(pci.reason);
-   x.expiry=setTimeout(()=>{if(!valid(x)){close();return}clear(x);x.note.textContent='Снимок устарел. Обновите вручную.'},FRESH_MS);
+   x.expiry=setTimeout(()=>{if(!valid(x)){close();return}clear(x);x.note.textContent=tr('Снимок устарел. Обновите вручную.', 'Snapshot expired. Refresh manually.')},FRESH_MS);
   }finally{
    if(view===x&&x.c===c){clearTimeout(x.timeout);x.timeout=null;x.c=null;x.read.disabled=revoked;}
   }
@@ -131,13 +133,13 @@
   let endpoints;try{endpoints=paths(options?.node)}catch{return false}
   const ctx=context();if(!ctx)return false;if(view)close();
   const dialog=el('dialog',undefined,'orbit-driver-dialog');dialog.id='orbitDriverCenterDialog';dialog.setAttribute('aria-labelledby','orbitDriverCenterTitle');
-  const head=el('div',undefined,'orbit-driver-head'),heading=el('h2','Центр драйверов · '+options.node);heading.id='orbitDriverCenterTitle';
-  const dismiss=el('button','Закрыть');dismiss.type='button';dismiss.addEventListener('click',close);head.append(heading,dismiss);
-  const read=el('button','Обновить');read.type='button';
+  const head=el('div',undefined,'orbit-driver-head'),heading=el('h2',tr('Центр драйверов · ', 'Driver Center · ')+options.node);heading.id='orbitDriverCenterTitle';
+  const dismiss=el('button',tr('Закрыть', 'Close'));dismiss.type='button';dismiss.addEventListener('click',close);head.append(heading,dismiss);
+  const read=el('button',tr('Обновить', 'Refresh'));read.type='button';
   const note=el('p');note.setAttribute('role','status');
   const kernelValue=el('p'),summary=el('p'),list=el('ul',undefined,'orbit-driver-list');
-  const caveat=el('p','Только сведения, которые Proxmox возвращает через API. Не проверяются DKMS, гостевые драйверы, назначение PCI в ВМ или совместимость. Установок и изменений нет.','orbit-driver-caveat');
-  dialog.append(head,el('p','Узел Proxmox · инвентаризация PCI без Shell.'),read,note,el('h3','Работающее ядро'),kernelValue,el('h3','PCI-устройства'),summary,list,caveat);
+  const caveat=el('p',tr('Только сведения, которые Proxmox возвращает через API. Не проверяются DKMS, гостевые драйверы, назначение PCI в ВМ или совместимость. Установок и изменений нет.', 'Shows only data returned by the Proxmox API. DKMS, guest drivers, PCI assignment and compatibility are not checked. Nothing is installed or changed.'),'orbit-driver-caveat');
+  dialog.append(head,el('p',tr('Узел Proxmox · инвентаризация PCI без Shell.', 'Proxmox node · PCI inventory without shell access.')),read,note,el('h3',tr('Работающее ядро', 'Running kernel')),kernelValue,el('h3',tr('PCI-устройства', 'PCI devices')),summary,list,caveat);
   const focus=document.activeElement;
   document.body.append(dialog);
   const x=view={dialog,focus,context:ctx,paths:endpoints,read,note,kernel:kernelValue,summary,list,c:null,changed:()=>{if(!valid(x))close()},close};
@@ -153,4 +155,4 @@
   dismiss.focus();void load(x);return true;
  }
  globalThis.OrbitDriverCenter=Object.freeze({open,close});
-})();
+})(typeof tr === 'function' ? tr : ru => ru);

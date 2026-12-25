@@ -1,79 +1,24 @@
 'use strict';
-// Browser smoke is wholly synthetic. No live PVE credentials, cookies or host are used.
-// Run with playwright-core installed, and a Playwright Chromium or CHROMIUM_EXECUTABLE.
-const {chromium}=require('playwright-core');
+// Exercise the actual built wrapper, injected panel, and nested Orbit desk.
 const assert=require('node:assert/strict');
-const fs=require('node:fs');
-const path=require('node:path');
-const root=path.resolve(__dirname,'..');
-const wrapper=fs.readFileSync(path.join(root,'dist','orbit.html'),'utf8');
-const fixture=fs.readFileSync(path.join(__dirname,'fixtures','pve.html'),'utf8');
-const origin='https://orbit-smoke.invalid';
-const entry=origin+'/pve2/js/orbit-public.html';
-const G=1024**3;
-const inventory=[
- {id:'node/pve',type:'node',node:'pve',status:'online',cpu:.24,maxcpu:8,mem:6*G,maxmem:16*G,disk:25*G,maxdisk:100*G,uptime:91456},
- {id:'qemu/101',type:'qemu',node:'pve',vmid:101,name:'demo-web',status:'running',cpu:.12,maxcpu:2,mem:1*G,maxmem:2*G,disk:8*G,maxdisk:32*G,uptime:78204,netin:10824,netout:9452,diskread:1024,diskwrite:256},
- {id:'qemu/102',type:'qemu',node:'pve',vmid:102,name:'demo-worker',status:'stopped',cpu:0,maxcpu:2,mem:0,maxmem:4*G,disk:5*G,maxdisk:32*G,uptime:0},
- {id:'lxc/103',type:'lxc',node:'pve',vmid:103,name:'demo-db',status:'running',cpu:.08,maxcpu:1,mem:1*G,maxmem:3*G,disk:14*G,maxdisk:32*G,uptime:48204},
- {id:'storage/pve/local',type:'storage',node:'pve',storage:'local',status:'available',disk:25*G,maxdisk:100*G,content:'iso,vztmpl,backup'},
- {id:'storage/pve/local-lvm',type:'storage',node:'pve',storage:'local-lvm',status:'available',disk:87*G,maxdisk:500*G,content:'images,rootdir'}
-];
-async function scenario(browser,width,authenticated){
- const context=await browser.newContext({viewport:{width,height:width===390?844:1080},colorScheme:'light',serviceWorkers:'block'});
- const errors=[],badRequests=[],requests=[];
- await context.route('**/*',async route=>{
-   const request=route.request(),u=new URL(request.url());
-   requests.push([request.method(),u.pathname]);
-   if(u.origin!==origin||request.method()!=='GET'){
-     badRequests.push(request.method()+' '+u.origin+u.pathname);return route.abort();
-   }
-   if(u.pathname==='/pve2/js/orbit-public.html')return route.fulfill({contentType:'text/html; charset=utf-8',body:wrapper});
-   if(u.pathname==='/')return route.fulfill({contentType:'text/html; charset=utf-8',body:fixture.replace('/* AUTHENTICATED */',String(authenticated))});
-   if(u.pathname==='/api2/json/cluster/resources')return route.fulfill({json:{data:inventory}});
-   if(/^\/api2\/json\/nodes\/pve\/(?:qemu\/101\/)?rrddata$/.test(u.pathname)){
-      const time=Math.floor(Date.now()/1000),data=Array.from({length:5},(_,i)=>({time:time-(5-i)*60,cpu:.12+i*.02,mem:6*G,maxmem:16*G,memtotal:16*G,memused:6*G,netin:4096,netout:1024}));
-      return route.fulfill({json:{data}});
-   }
-   if(u.pathname==='/api2/json/nodes/pve/disks/list')return route.fulfill({json:{data:[]}});
-   if(u.pathname==='/api2/json/nodes/pve/status')return route.fulfill({json:{data:{'current-kernel':{release:'6.14.0-demo'}}}});
-   if(u.pathname==='/api2/json/nodes/pve/hardware/pci')return route.fulfill({json:{data:[
-      {id:'0000:01:00.0',vendor:'0x1234',device:'0x1111',device_name:'Demo PCI adapter',vendor_name:'Synthetic',driver:'demo-driver',iommugroup:2},
-      {id:'0000:02:00.0',vendor:'0x1234',device:'0x2222',device_name:'Demo PCI bridge'}
-   ]}});
-   if(u.pathname.startsWith('/api2/json/'))return route.fulfill({status:403,json:{data:null}});
-   return route.fulfill({status:404,body:''});
- });
- assert.equal(typeof context.routeWebSocket,'function','Playwright 1.48+ required to block WebSockets');
- await context.routeWebSocket('**/*',ws=>{badRequests.push('WebSocket '+ws.url());ws.close();});
- const page=await context.newPage();
- page.on('pageerror',error=>errors.push(String(error)));
- try {
-   await page.goto(entry,{waitUntil:'domcontentloaded'});
-   const native=page.frameLocator('#workspace');
-   if(!authenticated){
-     await page.locator('#message').filter({hasText:'Для входа используйте форму Proxmox.'}).waitFor();
-     assert.equal(await native.locator('iframe.ob-desk').count(),0);
-     assert.equal(requests.filter(x=>x[1].startsWith('/api2/')).length,0);
-     return;
-   }
-   const desk=native.frameLocator('iframe.ob-desk');
+const {launch,synthetic,origin}=require('./pve-browser.cjs');
+
+async function russian({page,native,desk,width,requests,screenshot}){
    await desk.getByText('demo-web',{exact:true}).first().waitFor({timeout:15000});
    await desk.getByText('demo-db',{exact:true}).first().waitFor();
    await page.locator('body.ready').waitFor();
-   assert.ok(requests.some(r=>r[1]==='/api2/json/cluster/resources'));
+   assert.ok(requests.some(r=>r.pathname==='/api2/json/cluster/resources'));
    // Native wrapper, real panel source and nested desk rendered, not a stand-alone HTML approximation.
    const viewport=await native.locator('iframe.ob-desk').evaluate(e=>e.getBoundingClientRect().width);
    assert.ok(viewport>0, 'desk visible');
    if(width===390)assert.ok(viewport<=390,'mobile nested desk must fit viewport: '+viewport);
-   if(width===1280&&process.env.ORBIT_SMOKE_SCREENSHOT==='1'){
-     fs.mkdirSync(path.join(root,'docs'),{recursive:true});
-     await page.screenshot({path:path.join(root,'docs','preview.png'),animations:'disabled'});
-   }
+   await desk.locator('#wbPlanner summary').waitFor();
+   await fits(desk,'RU overview');
+   await screenshot(width===1280?'preview':'overview-ru-mobile');
    // Theme Studio / driver checks are supplied by the actual built desk.
    const theme=desk.locator('#orb-theme-studio');
    await theme.waitFor({state:'attached'});
-   if(await theme.isVisible())await theme.click();else await theme.evaluate(()=>window.OrbitThemeStudio.open());
+   await theme.click();
    const studio=desk.locator('dialog.ots-dialog[open]');
    await studio.waitFor();
    assert.equal(await studio.locator('input[type=color]').count(),16);
@@ -92,6 +37,8 @@ async function scenario(browser,width,authenticated){
    await studio.waitFor({state:'detached'});
    const persisted=await desk.locator('body').evaluate(()=>JSON.parse(localStorage.getItem('orbit.theme-studio.v1')));
    assert.equal(persisted.light.accent,'#125BAC');
+   assert.equal(await native.locator('html').evaluate(el=>getComputedStyle(el).getPropertyValue('--ob-accent').trim()),'#125BAC');
+   await fits(desk,'RU palette');
    const drivers=desk.locator('#orb-driver-center');
    await drivers.click();
    const driver=desk.locator('#orbitDriverCenterDialog[open]');
@@ -99,11 +46,11 @@ async function scenario(browser,width,authenticated){
    await driver.getByText('6.14.0-demo',{exact:true}).waitFor();
    await driver.getByText('demo-driver',{exact:true}).waitFor();
    await driver.getByText('API не сообщает',{exact:true}).first().waitFor();
-   assert.equal(requests.filter(r=>r[1]==='/api2/json/nodes/pve/hardware/pci').length,1);
+   assert.equal(requests.filter(r=>r.pathname==='/api2/json/nodes/pve/hardware/pci').length,1);
    await driver.getByRole('button',{name:'Закрыть',exact:true}).click();
    await driver.waitFor({state:'detached'});
    // Overview -> actual monitor toolbar, then scope/range/history switches.
-   await desk.getByRole('button',{name:'Мониторинг',exact:true}).click();
+   await desk.locator('#nodes').getByRole('button',{name:'Мониторинг',exact:true}).click();
    await desk.getByRole('heading',{name:'Мониторинг',exact:true}).waitFor();
    await desk.locator('#orb-settings').click();
    const settings=desk.locator('dialog[open]');
@@ -118,8 +65,8 @@ async function scenario(browser,width,authenticated){
    await desk.getByRole('combobox',{name:'Машина'}).selectOption('101');
    await desk.locator('#tele').waitFor();
    // This wait ensures the request actually executed instead of just rendering the controls.
-   if(!requests.some(r=>r[1]==='/api2/json/nodes/pve/qemu/101/rrddata'))await page.waitForRequest(r=>r.url().includes('/qemu/101/rrddata'),{timeout:5000});
-   assert.ok(requests.some(r=>r[1]==='/api2/json/nodes/pve/rrddata'));
+   if(!requests.some(r=>r.pathname==='/api2/json/nodes/pve/qemu/101/rrddata'))await page.waitForRequest(r=>r.url().includes('/qemu/101/rrddata'),{timeout:5000});
+   assert.ok(requests.some(r=>r.pathname==='/api2/json/nodes/pve/rrddata'));
    if(width===1280){
      await native.locator('#orb-standard').click();
      await native.locator('iframe.ob-desk').waitFor({state:'hidden'});
@@ -143,20 +90,311 @@ async function scenario(browser,width,authenticated){
    await native.locator('body').evaluate(()=>{window.Proxmox.UserName=''});
    await page.locator('#message').filter({hasText:'Для входа используйте форму Proxmox.'}).waitFor();
    await native.locator('iframe.ob-desk').waitFor({state:'detached'});
- } finally {
-   await context.close();
-   assert.deepEqual(badRequests,[],'non-fixture traffic / mutation rejected');
-   assert.deepEqual(errors,[],'page exceptions');
- }
 }
-(async()=>{
- const options={headless:true,args:['--disable-background-networking','--disable-sync','--no-first-run','--host-resolver-rules=MAP * ~NOTFOUND']};
- if(process.env.CHROMIUM_EXECUTABLE)options.executablePath=process.env.CHROMIUM_EXECUTABLE;
- const browser=await chromium.launch(options);
- try{
-  for(const [w,auth] of [[1280,false],[1280,true],[390,true]]){
-   await scenario(browser,w,auth);
-   console.log('PASS '+w+'px '+(auth?'synthetic signed-in wrapper + desk':'login guard'));
+
+const languageKey='orbit.web.public.language.v1';
+
+async function fits(desk,label){
+  const measurements=await desk.locator('html').evaluate(root=>{
+    const over=[...root.querySelectorAll('dialog[open], #orb-mobile-pages button, .release68 button, header button')]
+      .filter(el=>el.getClientRects().length&&
+        (el.getBoundingClientRect().right>innerWidth+1||el.getBoundingClientRect().left< -1||el.scrollWidth>el.clientWidth+1))
+      .map(e=>[e.id||e.title,e.clientWidth,e.scrollWidth]);
+    return {extra:root.scrollWidth-innerWidth,over};
+  });
+  assert.deepEqual(measurements,{extra:0,over:[]},label+' must fit the desk');
+}
+
+async function englishText(desk,label){
+  const leaked=await desk.locator('body').evaluate(body=>{
+    const text=[body.innerText];
+    for(const el of body.querySelectorAll('[title],[aria-label],[placeholder],[alt]')){
+      for(const attr of ['title','aria-label','placeholder','alt'])text.push(el.getAttribute(attr)||'');
+    }
+    return text.join('\n').split('\n').filter(line=>/[а-яё]/i.test(line));
+  });
+  assert.deepEqual(leaked,[],label+' has untranslated Orbit labels');
+  await fits(desk,label);
+}
+
+async function switchTo(desk,lang){
+  await desk.locator('#orb-language').click();
+  await desk.locator('html[lang="'+lang+'"] #orb-language').waitFor();
+}
+
+async function languageFlow({page,native,desk,width,count,requests,screenshot,settings}){
+  await page.getByText('Для входа используйте форму Proxmox.',{exact:true}).waitFor();
+  const nativeLogin=native.locator('#fixture-login');
+  await nativeLogin.waitFor();
+  await native.locator('#native-edit').fill('Do not replace native UI');
+  await page.locator('#orbit-language').click();
+  await page.getByText('Use the Proxmox form to sign in.',{exact:true}).waitFor();
+  assert.equal(await nativeLogin.textContent(),'Anmelden');
+  assert.equal(await nativeLogin.getAttribute('lang'),'de');
+  assert.equal(await native.locator('iframe.ob-desk').count(),0);
+  assert.equal(requests.filter(u=>u.pathname.startsWith('/api2/')).length,0,'no API while signed out');
+  assert.equal(await page.evaluate(key=>localStorage.getItem(key),languageKey),'en');
+  settings.authenticated=true; // the synthetic session must survive the explicit page reload later
+  await nativeLogin.click();
+  await desk.getByText('demo-web',{exact:true}).first().waitFor();
+  await page.locator('body.ready').waitFor();
+  assert.equal(await desk.locator('html').getAttribute('lang'),'en');
+  assert.equal(await desk.locator('h1').innerText(),'Overview');
+  await desk.locator('#wbPlanner summary').waitFor();
+  await englishText(desk,'overview');
+  for(const id of ['orb-brand','orb-standard','orb-theme','orb-shell']){
+    const b=await native.locator('#'+id).boundingBox();
+    assert.ok(b&&b.x>=0&&b.x+b.width<=width,'header clipped: '+id+' '+JSON.stringify(b));
   }
- }finally{await browser.close();}
-})().catch(e=>{console.error(e);process.exitCode=1;});
+  await screenshot(width===1280?'overview-en':'overview-en-mobile');
+  const nativeText=await native.locator('#orb-nav,.ob-web-brand,.ob-shell,.ob-actions').evaluateAll(nodes=>
+    nodes.map(n=>[n.textContent,...[...n.querySelectorAll('button,a')].map(e=>[e.title,e.getAttribute('aria-label')])]));
+  assert.doesNotMatch(JSON.stringify(nativeText),/[а-яё]/i);
+
+  const search=desk.getByRole('searchbox',{name:'Search guests'});
+  await search.fill('demo-db');
+  await desk.locator('[data-state61="running"]').click();
+  await desk.locator('#filters button').nth(2).click();
+  assert.equal(await desk.locator('#items tbody tr').count(),1);
+  await switchTo(desk,'ru');
+  await desk.getByText('demo-db',{exact:true}).first().waitFor();
+  assert.equal(await desk.locator('h1').innerText(),'Обзор');
+  assert.equal(await desk.locator('.search input').inputValue(),'demo-db');
+  assert.equal(await desk.locator('[data-state61="running"]').getAttribute('aria-pressed'),'true');
+  assert.match(await desk.locator('#filters button.on').innerText(),/LXC/);
+  assert.equal(await native.locator('html').getAttribute('lang'),'en','native document locale unchanged');
+  assert.equal(await native.locator('#orb-nav [data-mode="0"]').textContent().then(s=>s.trim()),'Обзор');
+  assert.equal(await native.locator('#native-edit').inputValue(),'Do not replace native UI');
+  await switchTo(desk,'en');
+  await search.fill('');
+  await desk.locator('#filters button').first().click();
+  await desk.locator('[data-state61="all"]').click();
+  await desk.getByText('demo-web',{exact:true}).first().waitFor();
+  assert.equal(count('/'),1,'changing language must not reload the native frame');
+  assert.equal(await page.evaluate(()=>localStorage.length),1,'filters and API data stay out of storage');
+
+  await desk.locator('#orb-theme-studio').click();
+  const theme=desk.locator('dialog.ots-dialog[open]');
+  await theme.getByText('Theme Studio',{exact:true}).waitFor();
+  await theme.getByText('Dark',{exact:true}).click();
+  await theme.locator('summary').click();
+  await theme.locator('textarea').fill('{invalid json}');
+  await theme.getByRole('button',{name:'Import',exact:true}).click();
+  await theme.getByText('Import failed. Check the JSON syntax.',{exact:true}).waitFor();
+  assert.equal(await native.locator('body').evaluate(()=>window.OrbitVE.language()),false,'modal owns the desk');
+  assert.equal(await theme.isVisible(),true);
+  await englishText(desk,'theme studio');
+  await theme.getByRole('button',{name:'Cancel',exact:true}).click();
+  await theme.waitFor({state:'detached'});
+
+  await desk.locator('#orb-driver-center').click();
+  const driver=desk.locator('#orbitDriverCenterDialog');
+  await driver.getByText('Not reported by the API',{exact:true}).first().waitFor();
+  await driver.getByText(/does not confirm assignment/).waitFor();
+  await englishText(desk,'driver center');
+  settings.driverError=403;
+  await driver.getByRole('button',{name:'Refresh'}).click();
+  await driver.getByText('Insufficient permissions.',{exact:true}).waitFor();
+  assert.doesNotMatch(await driver.innerText(),/demo-driver/);
+  settings.driverError=0;
+  await driver.getByRole('button',{name:'Close',exact:true}).click();
+
+  await desk.locator('#orb-settings').click();
+  await desk.getByText('Orbit settings',{exact:true}).waitFor();
+  await englishText(desk,'settings');
+  await desk.getByRole('button',{name:'Close',exact:true}).click();
+
+  await desk.locator('#wbPlanner summary').click();
+  await desk.locator('#wbPlanner input[type=checkbox]').first().check();
+  await englishText(desk,'resource planner');
+  // A selected planner calculation is not carried into the replacement desk.
+  // Declining the warning preserves the current language and selection; acceptance
+  // clears only the local planning state, never sends a guest action.
+  await desk.locator('#orb-language').click();
+  const plannerWarning=desk.locator('dialog[open]');
+  await plannerWarning.getByText('Reset planner on language change',{exact:true}).waitFor();
+  await plannerWarning.getByRole('button',{name:'Cancel'}).click();
+  assert.equal(await desk.locator('html').getAttribute('lang'),'en');
+  assert.equal(await desk.locator('#wbPlanner input[type=checkbox]:checked').count(),1);
+  await desk.locator('#orb-language').click();
+  await plannerWarning.locator('#orb-language-confirm').click();
+  await desk.locator('html[lang=ru] #orb-language').waitFor();
+  assert.equal(await desk.locator('#wbPlanner input[type=checkbox]:checked').count(),0);
+  await desk.locator('#wbPlanner summary').click();
+  await desk.locator('#wbPlanner input[type=checkbox]').first().check();
+  await desk.locator('#orb-language').click();
+  await plannerWarning.getByText('Сброс расчёта при смене языка',{exact:true}).waitFor();
+  await plannerWarning.locator('#orb-language-confirm').click();
+  await desk.locator('html[lang=en] #orb-language').waitFor();
+  assert.equal(await desk.locator('#wbPlanner input[type=checkbox]:checked').count(),0);
+
+  await desk.locator('#ops64 summary').click();
+  await desk.locator('#ops64Passport').click();
+  await desk.locator('#ops64Select').selectOption('qemu/101');
+  await desk.locator('#ops64Body').filter({hasText:'RAM limit'}).waitFor();
+  await englishText(desk,'guest details');
+  await desk.locator('#ops64Journal').click();
+  await desk.locator('#ops64Read').click();
+  await desk.locator('#ops64Body').filter({hasText:'No verified tasks'}).waitFor();
+  await englishText(desk,'task log');
+  await desk.locator('#ops64Copies').click();
+  await englishText(desk,'backup evidence');
+  await desk.locator('#ops64Network').click();
+  await desk.locator('#ops65Detail select').selectOption({index:1});
+  await desk.getByRole('button',{name:'Read selected guest network'}).click();
+  await desk.locator('#ops65Detail').filter({hasText:'vmbr0'}).waitFor();
+  await englishText(desk,'network map');
+  await desk.locator('#ops64Finder').click();
+  await desk.getByRole('searchbox',{name:'Search guests and storage'}).fill('demo-web');
+  await desk.locator('.orbit65-star').first().click();
+  await desk.locator('.orbit65-star[aria-pressed=true]').first().waitFor();
+  await englishText(desk,'search and favorites');
+  await desk.locator('#ops64 summary').click();
+
+  // Two-phase power flow on a fake stopped guest. A wrong ID may never issue a POST.
+  await desk.locator('button[title="Start 102"]').click();
+  await desk.getByRole('button',{name:'Check',exact:true}).click();
+  const confirmation=desk.locator('dialog[open]');
+  await confirmation.locator('input[name=check]').fill('101');
+  await confirmation.getByRole('button',{name:'Start',exact:true}).click();
+  await confirmation.locator('#err').filter({hasText:'No request sent.'}).waitFor();
+  await englishText(desk,'power safeguards');
+  assert.equal(await page.evaluate(()=>window.OrbitLanguage.switchLanguage()),false);
+  await confirmation.getByRole('button',{name:'Cancel'}).click();
+
+  const nav=width===390?desk.locator('#orb-mobile-pages'):native.locator('#orb-nav');
+  await nav.locator('[data-mode="2"]').click();
+  await desk.locator('.sd64-card').first().click();
+  await desk.getByText('Allowed content types',{exact:true}).waitFor();
+  await englishText(desk,'storage');
+  await desk.locator('.sd64-back').click();
+  await desk.locator('#wbBackup summary').click();
+  await desk.locator('#wbRead').click();
+  await desk.locator('#wbRows').filter({hasText:'No verified records'}).waitFor();
+  await englishText(desk,'backup history');
+  await nav.locator('[data-mode="1"]').click();
+  await desk.locator('.plotTabs .seg button').nth(2).click();
+  await desk.locator('#tele .orb-chart').first().waitFor();
+  if(width===1280&&process.env.ORBIT_SMOKE_SCREENSHOT==='1'){
+    await native.locator('#orb-note').waitFor({state:'hidden'});
+    await screenshot('monitor-en');
+  }
+  await desk.locator('#load64 summary').click();
+  await englishText(desk,'node charts');
+  await desk.locator('.plotTabs .switches button').nth(1).click();
+  await switchTo(desk,'ru');
+  await desk.getByRole('heading',{name:'Мониторинг',exact:true}).waitFor();
+  assert.equal(await desk.locator('.plotTabs .seg button').nth(2).getAttribute('aria-pressed'),'true');
+  assert.equal(await desk.locator('.plotTabs .switches button').nth(1).getAttribute('aria-pressed'),'true');
+  await switchTo(desk,'en');
+  await desk.locator('.plotTabs .switches button').nth(7).click();
+  await desk.getByRole('combobox',{name:'Guest',exact:true}).selectOption('101');
+  await desk.locator('#tele .orb-chart').first().waitFor();
+  await englishText(desk,'guest charts');
+  await page.reload({waitUntil:'domcontentloaded'});
+  await desk.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+  await desk.getByText('demo-web',{exact:true}).first().waitFor();
+  assert.equal(await desk.locator('.search input').inputValue(),'');
+  await desk.locator('#orb-driver-center').click();
+  await desk.getByText('demo-driver',{exact:true}).waitFor();
+  await native.locator('body').evaluate(()=>{window.Proxmox.Utils.authOK=()=>false});
+  await page.getByText('Use the Proxmox form to sign in.',{exact:true}).waitFor();
+  await native.locator('iframe.ob-desk').waitFor({state:'detached'});
+  assert.equal(await native.locator('.sh-frame').count(),0);
+  assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage)),[languageKey]);
+  await page.locator('#orbit-language').click();
+  await page.getByText('Для входа используйте форму Proxmox.',{exact:true}).waitFor();
+}
+
+async function edgeCases(browser){
+  const guestName='Обзор <img src=x>';
+  await synthetic(browser,390,{guestName},async({page,native,desk})=>{
+    await page.locator('body.ready').waitFor();
+    await desk.locator('#items').getByText(guestName,{exact:true}).waitFor();
+    await desk.locator('.search input').fill(guestName);
+    await switchTo(desk,'en');
+    await desk.locator('#items').getByText(guestName,{exact:true}).waitFor();
+    assert.equal(await desk.locator('#items img').count(),0);
+    assert.equal(await desk.locator('.search input').inputValue(),guestName);
+    assert.equal(await native.locator('#native-edit').inputValue(),'Kept by Proxmox');
+    assert.equal(await page.evaluate(()=>sessionStorage.length),0);
+    assert.equal(await page.evaluate(()=>document.cookie),'');
+    assert.doesNotMatch(await page.evaluate(()=>JSON.stringify(localStorage)),/img|Обзор/);
+  });
+  await synthetic(browser,1280,{inventoryError:401},async({page,native,desk,count,settings})=>{
+    // A native client may still claim authentication after repeated HTTP 401s.
+    await desk.locator('#warning').filter({hasText:'Проверяю сеанс'}).waitFor();
+    await desk.locator('#warning button').click();
+    await native.locator('iframe.ob-desk').waitFor({state:'detached'});
+    await page.locator('#message').filter({hasText:'Сеанс Proxmox истёк'}).waitFor({timeout:3000});
+    await page.locator('#orbit-language').click();
+    await page.locator('#message').filter({hasText:'Proxmox session expired'}).waitFor();
+    await native.locator('body').evaluate(()=>window.OrbitVE.refreshSession());
+    assert.equal(count('/api2/json/cluster/resources'),2);
+    assert.equal(await native.locator('iframe.ob-desk').count(),0);
+    await native.locator('body').evaluate(()=>{window.Proxmox.UserName=''});
+    await page.locator('#message').filter({hasText:'Use the Proxmox form'}).waitFor();
+    settings.inventoryError=0;
+    await native.locator('body').evaluate(()=>{window.Proxmox.UserName='demo@pve'});
+    await desk.getByText('demo-web',{exact:true}).first().waitFor();
+  });
+  await synthetic(browser,390,{node:'',init:()=>{
+    localStorage.setItem('orbit.web.public.language.v1','en-invalid');
+    localStorage.setItem('orbit.web.public.settings.v1','{"node":"../malformed","interval":5}');
+  }},async({page,native,desk,count})=>{
+    const nodes=page.locator('#cluster-node');
+    await nodes.waitFor();
+    assert.equal(await nodes.locator('option').count(),3,'invalid node excluded');
+    assert.equal(await count('/api2/json/cluster/resources'),0);
+    await page.locator('#orbit-language').click();
+    assert.equal(await nodes.locator('option').first().innerText(),'Select a node…');
+    await nodes.selectOption('pve');
+    await desk.getByText('demo-web',{exact:true}).first().waitFor();
+    await desk.locator('.search input').fill('stay with original account');
+    await native.locator('body').evaluate(()=>{window.Proxmox.UserName='other@pve'});
+    await page.waitForFunction(()=>document.querySelector('#workspace').contentDocument
+      .querySelector('.ob-desk')?.contentWindow?.orbitLanguageState?.()?.mode===0);
+    await desk.getByRole('heading',{name:'Overview',exact:true}).waitFor();
+    await desk.getByText('demo-web',{exact:true}).first().waitFor();
+    assert.equal(await desk.locator('.search input').inputValue(),'');
+    assert.equal(await native.locator('.ob-desk').count(),1);
+  });
+  await synthetic(browser,1280,{shell:true,init:()=>{
+    Object.defineProperty(window,'localStorage',{get(){throw new Error('test storage blocked')}});
+  }},async({page,native,desk,count})=>{
+    await page.locator('body.ready').waitFor();
+    await native.locator('#orb-shell').click();
+    const terminal=native.frameLocator('iframe.sh-frame');
+    await terminal.getByText('Native test terminal').waitFor();
+    await native.locator('#sh-hide').click();
+    await switchTo(desk,'en');
+    await native.locator('#orb-note').filter({hasText:'Could not save your language'}).waitFor();
+    assert.equal(await native.locator('.sh-frame').count(),1);
+    assert.equal(await terminal.locator('html').getAttribute('lang'),'de');
+    assert.equal(await native.locator('#sh-restart').getAttribute('title'),'Reconnect to node');
+    assert.equal(count('/'),2,'shell and native frame each loaded once');
+    await page.reload();
+    await desk.getByRole('heading',{name:'Обзор',exact:true}).waitFor();
+  });
+  for(const entry of [origin+'/index.html','http://orbit-smoke.invalid/pve2/js/orbit-public.html']){
+    await synthetic(browser,390,{entry},async({page,requests})=>{
+      await page.locator('#orbit-language').click();
+      await page.getByText(/Open Orbit directly over HTTPS/).waitFor();
+      assert.equal(requests.length,1);
+    });
+  }
+}
+
+(async()=>{
+  const browser=await launch();
+  try{
+    for(const width of [390,1280]){
+      await synthetic(browser,width,{},russian);
+      console.log('PASS '+width+'px RU · native switch, palette, drivers, monitor, settings, logout');
+      await synthetic(browser,width,{authenticated:false,powerCheck:true},languageFlow);
+      console.log('PASS '+width+'px EN/RU · login, language, all pages, dialogs, guards, logout');
+    }
+    await edgeCases(browser);
+    console.log('PASS escaping, repeated 401s, re-login, node discovery, blocked storage, shell continuity and wrapper isolation');
+  }finally{await browser.close();}
+})().catch(error=>{console.error(error);process.exitCode=1;});

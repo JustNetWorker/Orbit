@@ -1,0 +1,68 @@
+{
+  "endMinuteUTC": 1080,
+  "host": {
+    "id": 0, "name": "atlas-01", "cores": 16, "memoryGiB": 64,
+    "uptimeHours": 581, "cpu": 38.6, "ram": 34.8, "disk": 12.4, "net": 96.2
+  },
+  "guests": [
+    {
+      "id": 101, "name": "demo-web-01", "type": "VM", "cores": 4,
+      "memoryGiB": 8, "volumeGiB": 64, "uptimeHours": 343,
+      "cpu": 29.7, "ram": 3.6, "disk": 1.6, "net": 31.4
+    },
+    {
+      "id": 102, "name": "demo-cache", "type": "LXC", "cores": 2,
+      "memoryGiB": 4, "volumeGiB": 16, "uptimeHours": 278,
+      "cpu": 14.8, "ram": 2.9, "disk": 0.3, "net": 12.4
+    },
+    {
+      "id": 103, "name": "demo-db-01", "type": "VM", "cores": 4,
+      "memoryGiB": 16, "volumeGiB": 256, "uptimeHours": 343,
+      "cpu": 62.3, "ram": 11.6, "disk": 7.3, "net": 13.9
+    },
+    {
+      "id": 104, "name": "demo-worker", "type": "LXC", "cores": 2,
+      "memoryGiB": 4, "volumeGiB": 32, "uptimeHours": 0,
+      "cpu": 0, "ram": 0, "disk": 0, "net": 0
+    },
+    {
+      "id": 105, "name": "demo-analytics", "type": "VM", "cores": 4,
+      "memoryGiB": 12, "volumeGiB": 128, "uptimeHours": 115,
+      "cpu": 42.6, "ram": 8.3, "disk": 1.9, "net": 8.6
+    },
+    {
+      "id": 106, "name": "demo-proxy", "type": "LXC", "cores": 2,
+      "memoryGiB": 2, "volumeGiB": 16, "uptimeHours": 441,
+      "cpu": 17.4, "ram": 0.8, "disk": 0.3, "net": 21.1
+    },
+    {
+      "id": 107, "name": "demo-web-02", "type": "VM", "cores": 4,
+      "memoryGiB": 8, "volumeGiB": 64, "uptimeHours": 0,
+      "cpu": 0, "ram": 0, "disk": 0, "net": 0
+    },
+    {
+      "id": 108, "name": "demo-queue", "type": "LXC", "cores": 1,
+      "memoryGiB": 2, "volumeGiB": 32, "uptimeHours": 51,
+      "cpu": 34.2, "ram": 1.1, "disk": 0.6, "net": 7.2
+    }
+  ],
+  "kernel": "6.14.0-demo",
+  "devices": [
+    {
+      "bdf": "0000:01:00.0", "kind": "ethernet", "id": "1234:1001",
+      "driver": "demo-net", "group": 2
+    },
+    {
+      "bdf": "0000:02:00.0", "kind": "nvme", "id": "1234:2001",
+      "driver": "demo-storage", "group": 7
+    },
+    {
+      "bdf": "0000:03:00.0", "kind": "display", "id": "1234:3001",
+      "driver": "vfio-pci", "group": 8
+    },
+    {
+      "bdf": "0000:04:00.0", "kind": "bridge", "id": "1234:4001",
+      "driver": null, "group": null
+    }
+  ]
+}

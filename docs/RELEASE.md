@@ -1,9 +1,16 @@
-# Public beta verification
+# Orbit Web 6.9 Public Beta · release notes
 
-- Self-contained, deterministic Python build. Nested script encoding and placeholder uniqueness tested.
-- Browser-only preferences. No external API, analytics, platform messaging bridge or remote code loader.
-- Native API/guest identity checks remain enabled. Driver Center never requests a console or a write endpoint. Missing driver information is exposed as unavailable, not inferred.
-- Tests use synthetic users, guests, PCI devices and content. Chromium covers the native login guard, 390/1280 layout, palette import/export and storage, kernel/PCI rendering, native history, settings persistence through reload, and logout. It rejects every real network origin, WebSocket and mutating request during those scenarios.
-- Installer tests under a temporary filesystem: no overwrite, refusal of symlinks and modified files, non-destructive uninstall, missing destination refusal.
-- No live node, GPU, shell, driver or guest was modified for verification. Native console sessions, guest power actions, mixed clusters and PVE version compatibility still require local staging; no smoke test proves real-host safety or access.
-- The maintainer selected the MIT license for Orbit’s own code. Lucide and Feather notices are preserved.
+## New in 6.9
+
+- Live English/Russian Orbit localization with a local preference; view position, sorting, filters and chart range are retained when supported. Active confirmation dialogs and pending power operations block switching. A selected Memory Planner calculation requires a localized warning; declining preserves the selection and accepting clears the local calculation. Native Proxmox UI and server-provided names remain unmodified.
+- A separate, standalone and bilingual interactive **DEMO**. All node, guest, PCI and chart records are synthetic. It has no authenticated PVE wrapper, request client, remote control or console session. Its built document has a hash-tied inline script and a restrictive Content Security Policy.
+- Offline manager with package-family check, independently supplied HTML SHA256, local manifest/file validation, explicitly named verified 6.8 backup, staged 6.9 installation/update, rollback and uninstall. Fresh install and backup now use native atomic no-replace rename (no hard-link crash window); unsupported filesystems fail closed. Does not update Proxmox itself and does not change stock files or services.
+- Mobile navigation improvements; Theme Studio and Driver Center are localized. Hardware data still depends on the native PVE API and guest management still depends on native account permissions.
+
+## Verification scope
+
+Build outputs, screenshots and browser interactions use synthetic data only. Browser tests block all traffic outside the local intercepted fixture; the standalone demo test opens the generated file. Installation tests use temporary mock host filesystems. No package installation, hardware changes, live guest actions, authenticated live requests or deployments were performed.
+
+The PVE 9.x gate is not proof of compatibility with every native UI build. Guest power operations additionally require adequate UID, registration time, configuration and observed state evidence, so some guests may have these controls unavailable. No live-cluster certification is implied. Native console and power operations require appropriately scoped accounts, normal PVE access and separate real-host evaluation.
+
+The installation package includes only allowlisted files; both built HTML downloads are also provided separately. The external SHA256SUMS covers the ZIP and both HTML assets. Verify a downloaded ZIP against its independently trusted hash before extracting and running the included code. Manager checksum validation authenticates the HTML against a supplied digest; it does not authenticate its own Python script or independently sign the demo. Avoid concurrent manual edits and package upgrades. MIT and third-party icon notices are included.

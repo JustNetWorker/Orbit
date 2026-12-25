@@ -2,10 +2,11 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
+<meta name="orbit-release" content="6.9">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="same-origin">
 <title>Orbit · Proxmox VE</title>
-<link rel="icon" href="/pve2/images/logo-128.png">
+<link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
 :root{color-scheme:light dark;--paper:#eef3fa;--ink:#17243a;--sub:#5f7086;--line:#cfd9ec;--blue:#116edf}
@@ -18,6 +19,10 @@ svg{color:var(--blue)}
 #message{font-size:12px;color:var(--sub)}
 a{margin-left:auto;text-decoration:none;color:var(--blue);font-weight:550;font-size:12px}
 a:hover{text-decoration:underline}
+#orbit-language,select{color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:8px;font:inherit;min-height:36px;padding:6px 10px}
+#orbit-language{cursor:pointer;font-weight:650;color:var(--blue)}
+#orbit-language:hover,#orbit-language:focus-visible{border-color:var(--blue)}
+#language-notice{font-size:12px;flex-basis:100%}header{flex-wrap:wrap}
 section{min-height:0;flex:1;overflow:auto}
 iframe{display:block;width:100%;height:100%;border:0}
 body.ready iframe{min-width:1000px}
@@ -31,50 +36,142 @@ body.ready iframe{min-width:1000px}
  <strong><svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 10-5 10 5-10 5zm0 5 10 5 10-5M2 17l10 5 10-5"/></svg> Orbit</strong>
  <span id="message" role="status">Подключение к Proxmox…</span>
  <select hidden id="cluster-node" aria-label="Узел Proxmox"></select>
+ <button type="button" id="orbit-language">EN</button>
  <a href="/" target="_blank" rel="noopener noreferrer">Открыть Proxmox отдельно ↗</a>
+ <span id="language-notice" role="status" hidden></span>
 </header>
 <section><iframe title="Proxmox VE" id="workspace" allowfullscreen></iframe></section>
 <script>
 (()=>{
 'use strict'
+/* ORBIT_LOCALE_SOURCE */
+/* ORBIT_SETTINGS_SOURCE */
+const source=/* ORBIT_PANEL_SOURCE */
 const frame=document.querySelector('#workspace')
 const status=document.querySelector('#message')
 const bar=document.querySelector('#fallback')
-function show(message){document.body.classList.remove('ready','ops64-mobile');bar.hidden=false;if(status.textContent!==message)status.textContent=message}
-if(location.protocol!=='https:'||window.top!==window.self){
- show('Откройте страницу Orbit напрямую по HTTPS.')
+const nodeSelect=document.querySelector('#cluster-node')
+const switcher=document.querySelector('#orbit-language')
+const notice=document.querySelector('#language-notice')
+const language=OrbitLocale.create(window)
+const {tr}=language
+const supported=location.protocol==='https:' && location.pathname==='/pve2/js/orbit-public.html' && window.top===window.self
+let attached=false,startedAt=0,lastDoc,detected=null,probe=null,lastProbe=0,lastUser=''
+let message=['Подключение к Proxmox…','Connecting to Proxmox…']
+
+function show(ru,en){
+ document.body.classList.remove('ready','ops64-mobile')
+ bar.hidden=false
+ message=[ru,en]
+ const next=tr(ru,en)
+ if(status.textContent!==next)status.textContent=next
+}
+function localize(){
+ document.documentElement.lang=language.value
+ switcher.textContent=tr('EN','RU')
+ switcher.title=tr('Переключить на английский','Switch to Russian')
+ switcher.setAttribute('aria-label',switcher.title)
+ bar.querySelector('a').textContent=tr('Открыть Proxmox отдельно ↗','Open Proxmox separately ↗')
+ nodeSelect.setAttribute('aria-label',tr('Узел Proxmox','Proxmox node'))
+ if(nodeSelect.options.length)nodeSelect.options[0].text=tr('Выберите узел…','Select a node…')
+ status.textContent=tr(...message)
+ notice.textContent=tr('Не удалось сохранить язык. Выбор действует до перезагрузки.',
+                       'Could not save your language. Your choice lasts until reload.')
+}
+function switchLanguage(){
+ // An Orbit action or dialog can own the desk. Never reload the native frame.
+ try{
+  const w=frame.contentWindow
+  const panel=attached && w.document===lastDoc ? w.OrbitVE : null
+  if(attached && !panel?.canSwitchLanguage?.())return false
+  const saved=language.toggle()
+  localize()
+  notice.hidden=saved
+  if(panel)panel.languageChanged(saved ? '' : notice.textContent)
+  return true
+ }catch{return false}
+}
+Object.defineProperty(window,'OrbitLanguage',{value:Object.freeze({
+ get value(){return language.value}, tr, switchLanguage
+})})
+switcher.addEventListener('click',switchLanguage)
+localize()
+if(!supported){
+ show('Откройте страницу Orbit напрямую по HTTPS по адресу /pve2/js/orbit-public.html.',
+      'Open Orbit directly over HTTPS at /pve2/js/orbit-public.html.')
  return
 }
-/* ORBIT_SETTINGS_SOURCE */
-const source=/* ORBIT_PANEL_SOURCE */
-let attached=false,startedAt=0,lastDoc,detected=null,probe=null,lastProbe=0
+
+function clearDiscovery(){
+ detected=null
+ lastProbe=0
+ probe?.abort()
+ probe=null
+ nodeSelect.hidden=true
+ nodeSelect.onchange=null
+ nodeSelect.replaceChildren()
+}
 function findNode(w) {
- const immediate=OrbitSettings.chooseNode(OrbitSettings.read(),w.Proxmox?.NodeName);
- if(immediate)return immediate;
- if(detected)return detected;
- if(!probe&&Date.now()-lastProbe>15000){lastProbe=Date.now();const doc=w.document;
- probe=fetch('/api2/json/nodes',{credentials:'same-origin',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(8000)})
- .then(async r=>{if(!r.ok)return;const d=(await r.json()).data;if(w.document!==doc||!Array.isArray(d))return;
- const names=[...new Set(d.map(x=>x?.node).filter(OrbitSettings.nodeOK))].sort();
- if(names.length===1){detected=names[0];return}
- if(names.length>1){let el=document.querySelector('#cluster-node');el.replaceChildren(new Option('Выберите узел…',''),...names.map(n=>new Option(n,n)));el.hidden=false;el.onchange=()=>{if(names.includes(el.value)){detected=el.value;el.hidden=true;observe()}}}})
- .catch(()=>{}).finally(()=>{probe=null})}return null
+ const immediate=OrbitSettings.chooseNode(OrbitSettings.read(),w.Proxmox?.NodeName)
+ if(immediate)return immediate
+ if(detected)return detected
+ if(!probe&&Date.now()-lastProbe>15000){
+  lastProbe=Date.now()
+  const doc=w.document,user=w.Proxmox.UserName,controller=probe=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),8000)
+  const current=()=>w.document===doc && w.Proxmox?.UserName===user && w.Proxmox?.Utils?.authOK?.()
+  fetch('/api2/json/nodes',{mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'error',signal:controller.signal})
+   .then(async r=>{
+    if(!r.ok)return
+    const d=(await r.json()).data
+    if(controller.signal.aborted||!current()||!Array.isArray(d))return
+    const names=[...new Set(d.map(x=>x?.node).filter(OrbitSettings.nodeOK))].sort()
+    if(names.length===1){detected=names[0];return}
+    if(names.length>1){
+     nodeSelect.replaceChildren(new Option(tr('Выберите узел…','Select a node…'),''),...names.map(n=>new Option(n,n)))
+     nodeSelect.hidden=false
+     nodeSelect.onchange=()=>{
+      if(current()&&names.includes(nodeSelect.value)){
+       detected=nodeSelect.value;nodeSelect.hidden=true;observe()
+      }
+     }
+    }
+   }).catch(()=>{}).finally(()=>{
+    clearTimeout(timer)
+    if(probe===controller)probe=null
+   })
+ }
+ return null
 }
 function observe(){
  try{
   const w=frame.contentWindow
   if(!w||w.location.origin!==location.origin||w.location.pathname!=='/'||new URLSearchParams(w.location.search).has('console')){
-   return show('Orbit доступен на основной странице Proxmox.')
+   return show('Orbit доступен на основной странице Proxmox.','Orbit is available on the Proxmox home page.')
   }
-  if(lastDoc!==w.document){lastDoc=w.document;attached=false;startedAt=0;detected=null;lastProbe=0;document.querySelector('#cluster-node').hidden=true}
+  if(lastDoc!==w.document){
+   lastDoc=w.document;attached=false;startedAt=0;lastUser='';clearDiscovery()
+  }
   const workspace=w.Ext?.ComponentQuery?.query('pveStdWorkspace')?.[0]
-  if(!workspace?.rendered)return show('Ожидаю интерфейс Proxmox…')
-  if(!w.Proxmox?.UserName||!w.Proxmox?.Utils?.authOK?.()){
-   show('Для входа используйте форму Proxmox.')
-   return
+  if(!workspace?.rendered)return show('Ожидаю интерфейс Proxmox…','Waiting for the Proxmox interface…')
+  const user=w.Proxmox?.Utils?.authOK?.() && w.Proxmox?.UserName || ''
+  if(lastUser!==user){
+   lastUser=user;clearDiscovery()
+   if(attached)w.OrbitVE?.refreshSession?.()
+  }
+  if(!user){
+   document.title='Orbit · Proxmox VE'
+   return show('Для входа используйте форму Proxmox.','Use the Proxmox form to sign in.')
+  }
+  if(attached&&w.OrbitVE?.loginNeeded?.()){
+   document.title='Orbit · Proxmox VE'
+   return show('Сеанс Proxmox истёк. Войдите в Proxmox и перезагрузите Orbit.',
+               'Proxmox session expired. Sign in through Proxmox and reload Orbit.')
   }
   if(!attached){
-   const node=findNode(w);if(!node)return show('Ожидаю имя доступного узла Proxmox. Если это кластер, выберите узел.');
+   const node=findNode(w)
+   if(!node)return show('Ожидаю имя доступного узла Proxmox. Если это кластер, выберите узел.',
+                        'Waiting for an available Proxmox node. Select a node if this is a cluster.')
    attached=true;startedAt=Date.now()
    const script=w.document.createElement('script')
    script.textContent=source.split('__ORBIT_NODE__').join(node)
@@ -82,14 +179,17 @@ function observe(){
   }
   const done=w.OrbitVE?.webReady?.()
   if(done){
-   const mobileDesk=w.document.querySelector('iframe.ob-desk');document.body.classList.toggle('ops64-mobile',done==='orbit'&&!!mobileDesk&&!mobileDesk.hidden&&mobileDesk.getClientRects().length>0);
+   const mobileDesk=w.document.querySelector('iframe.ob-desk')
+   document.body.classList.toggle('ops64-mobile',done==='orbit'&&!!mobileDesk&&!mobileDesk.hidden&&mobileDesk.getClientRects().length>0)
    bar.hidden=true;document.body.classList.add('ready')
    const title=(done==='orbit'?'Orbit':'Proxmox VE')+' · '+(w.Proxmox.NodeName||location.hostname)
    if(document.title!==title)document.title=title
    return
   }
-  show(Date.now()-startedAt>5000?'Не удалось включить Orbit. Доступен штатный интерфейс.':'Открываю Orbit…')
- }catch{show('Откройте Proxmox по прямой ссылке.')}
+  if(Date.now()-startedAt>5000)show('Не удалось включить Orbit. Доступен штатный интерфейс.',
+                                  'Could not start Orbit. The native interface is available.')
+  else show('Открываю Orbit…','Opening Orbit…')
+ }catch{show('Откройте Proxmox по прямой ссылке.','Open Proxmox using the direct link.')}
 }
 frame.addEventListener('load',observe)
 frame.src='/'
@@ -99,51 +199,5 @@ document.addEventListener('visibilitychange',()=>{
 })
 })()
 </script>
-<!-- Lucide
-ISC License
-
-Copyright (c) 2026 Lucide Icons and Contributors
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted, provided that the above
-copyright notice and this permission notice appear in all copies.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
-WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
-MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
-ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
-WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
-ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
-OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
-
-—
-
-The following Lucide icons are derived from the Feather project:
-
-airplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out
-
-The MIT License (MIT) (for the icons listed above)
-
-Copyright (c) 2013-present Cole Bemis
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-
--->
 </body>
 </html>

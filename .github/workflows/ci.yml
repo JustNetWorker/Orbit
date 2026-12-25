@@ -50,5 +50,15 @@ jobs:
         run: npx --no-install playwright-core install --with-deps chromium
       - name: Run offline Chromium fixture and standalone demo
         run: npm run test:browser
+      - name: Run Fleet isolated Python tests
+        run: python3 -m unittest discover -s fleet/tests -p 'test_*.py' -v
+      - name: Verify the deterministic Fleet archive
+        run: |
+          python3 fleet/build.py --out "$RUNNER_TEMP/orbit-fleet-a"
+          python3 fleet/build.py --out "$RUNNER_TEMP/orbit-fleet-b"
+          diff -r "$RUNNER_TEMP/orbit-fleet-a" "$RUNNER_TEMP/orbit-fleet-b"
+          (cd "$RUNNER_TEMP/orbit-fleet-a" && sha256sum --check SHA256SUMS)
+      - name: Run isolated Fleet browser fixtures
+        run: node fleet/tests/browser.cjs
       - name: Confirm tests did not modify tracked files
         run: git diff --exit-code

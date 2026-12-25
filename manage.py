@@ -19,9 +19,9 @@ RELEASE = Path(__file__).resolve().parent
 PUBLIC = "orbit-public.html"
 WEB_DIR = "usr/share/pve-manager/js"
 BACKUPS = "var/lib/orbit-web"
-# The public 6.8 HTML at d2eabf8831fc312e657cf8f0c264726807ba9fc7.
-PREVIOUS = "53363a9bbea7d0eaefaf9d68ba6ab753e55d8fdd37947fa0ffbfe6020365e3c2"
-MARKER = b'<meta name="orbit-release" content="6.9">'
+# The public 6.9 HTML at ad56fdacdd337665978ad6fe0d782fd8b12e69e7.
+PREVIOUS = "1d853d72d7f6d6942a10355c78cb708802e9682766a6db4dcf90e20ba9d920ad"
+MARKER = b'<meta name="orbit-release" content="6.9.1">'
 MAX_PAGE = 4_000_000
 
 
@@ -153,9 +153,9 @@ def verified_page(expected):
         raw = read_file(fd, "manifest.json", 1024, packaged=True).data
         sums = read_file(fd, "SHA256SUMS", 1024, packaged=True).data.decode("ascii")
     if digest(page) != expected or len(page) < 1024 or MARKER not in page:
-        raise ValueError("Orbit 6.9 page does not match the trusted --sha256 or release marker.")
+        raise ValueError("Orbit 6.9.1 page does not match the trusted --sha256 or release marker.")
     manifest = json.loads(raw.decode("ascii"), object_pairs_hook=unique_object)
-    if (manifest != {"version": "6.9", "pve_major": 9, "asset": "orbit.html", "sha256": expected}
+    if (manifest != {"version": "6.9.1", "pve_major": 9, "asset": "orbit.html", "sha256": expected}
             or type(manifest["pve_major"]) is not int):
         raise ValueError("Unexpected release, PVE compatibility or checksum in manifest.json.")
     files = {"orbit.html": page, "orbit-demo.html": demo, "manifest.json": raw}
@@ -230,15 +230,15 @@ def migrate(args, current, page, package):
     with directory(args.root, BACKUPS, private=True, create=create) as fd:
         if create:
             publish(fd, name, current.data, 0o600, preserve=(package, current))
-            print(f"Backed up Orbit 6.8 to /{BACKUPS}/{name}.")
+            print(f"Backed up Orbit 6.9 to /{BACKUPS}/{name}.")
             return
         backup = read_file(fd, name, mode=0o600)
         if digest(backup.data) != PREVIOUS:
-            raise ValueError("Backup does not match Orbit 6.8.")
+            raise ValueError("Backup does not match Orbit 6.9.")
         update = args.action == "update"
         data = page if update else backup.data
         publish(current.fd, PUBLIC, data, 0o644, replace=current, preserve=(package, backup))
-        operation = "Updated Orbit 6.8 to 6.9" if update else "Restored Orbit 6.8"
+        operation = "Updated Orbit 6.9 to 6.9.1" if update else "Restored Orbit 6.9"
         print(f"{operation}. Retained /{BACKUPS}/{name}.")
 
 
@@ -248,7 +248,7 @@ def run(args):
     if action in ("check", "install", "update"):
         page = verified_page(args.sha256)
         if action == "check":
-            print("Orbit 6.9 release verified locally. Target PVE 9.x.")
+            print("Orbit 6.9.1 release verified locally. Target PVE 9.x.")
             if args.root is None:
                 print("Host not inspected.")
                 return
@@ -269,7 +269,7 @@ def run(args):
                 print(f"pve-manager {version}. Orbit public page absent.")
             elif action == "install":
                 publish(fd, PUBLIC, page, 0o644, preserve=(package,))
-                print(f"Installed Orbit 6.9. Open /pve2/js/{PUBLIC} over HTTPS.")
+                print(f"Installed Orbit 6.9.1. Open /pve2/js/{PUBLIC} over HTTPS.")
             else:
                 raise ValueError("No public Orbit installation.") from None
             return
@@ -280,9 +280,9 @@ def run(args):
         checksum = digest(current.data)
         old = checksum == PREVIOUS
         if action in ("backup", "update") and not old:
-            raise ValueError("Only the known public 6.8 may be backed up or updated.")
+            raise ValueError("Only the known public 6.9 may be backed up or updated.")
         if action in ("rollback", "uninstall") and old:
-            raise ValueError("Rollback and uninstall require verified Orbit 6.9.")
+            raise ValueError("Rollback and uninstall require verified Orbit 6.9.1.")
         if not old:
             if MARKER not in current.data or len(current.data) < 1024:
                 raise ValueError("Unknown or modified installation.")
@@ -292,7 +292,7 @@ def run(args):
             if checksum != args.sha256:
                 raise ValueError("Unknown or modified installation. Check the trusted --sha256.")
         if action == "status":
-            print(f"pve-manager {version}. Verified Orbit {'6.8' if old else '6.9'}.")
+            print(f"pve-manager {version}. Verified Orbit {'6.9' if old else '6.9.1'}.")
         elif action in ("backup", "update", "rollback"):
             migrate(args, current, page, package)
         elif action == "uninstall":
@@ -308,11 +308,11 @@ def main(argv=None):
     parser.add_argument("action", choices=["check", "status", "install", "backup", "update",
                                            "rollback", "uninstall"],
                         help="check verifies the release (and the host only with --root). "
-                             "backup saves known 6.8 before update.")
+                             "backup saves known 6.9 before update.")
     parser.add_argument("--root", type=Path,
                         help="Canonical filesystem root of a mock PVE (default / except for check).")
-    parser.add_argument("--sha256", help="Trusted 6.9 orbit.html digest obtained independently.")
-    parser.add_argument("--backup", metavar="ID", help="Local 6.8 backup ID, e.g. before-6-9.")
+    parser.add_argument("--sha256", help="Trusted 6.9.1 orbit.html digest obtained independently.")
+    parser.add_argument("--backup", metavar="ID", help="Local 6.9 backup ID, e.g. before-6-9-1.")
     args = parser.parse_args(argv)
     if args.action in ("backup", "update", "rollback"):
         if not re.fullmatch("[a-z0-9][a-z0-9_-]{0,47}", args.backup or ""):
@@ -320,10 +320,10 @@ def main(argv=None):
     elif args.backup is not None:
         parser.error("--backup only applies to backup, update and rollback.")
     if args.sha256 is not None and args.action == "backup":
-        parser.error("backup accepts only the built-in public 6.8 digest, omit --sha256.")
+        parser.error("backup accepts only the built-in public 6.9 digest, omit --sha256.")
     if args.sha256 is not None or args.action not in ("status", "backup"):
         if not re.fullmatch("[0-9a-f]{64}", args.sha256 or "") or args.sha256 == PREVIOUS:
-            parser.error("Supply an independent --sha256 for 6.9 orbit.html (64 lowercase hex).")
+            parser.error("Supply an independent --sha256 for 6.9.1 orbit.html (64 lowercase hex).")
     run(args)
 
 

@@ -5,3 +5,6 @@ node_modules/
 .env*
 *.key
 *.pem
+
+# Local prebuilt release artifacts
+/release/

@@ -1,16 +1,22 @@
-# Orbit Web 6.9 Public Beta · release notes
+# Orbit Web 6.9.1 Public Beta · release notes
 
-## New in 6.9
+## 6.9.1 beta maintenance
 
-- Live English/Russian Orbit localization with a local preference; view position, sorting, filters and chart range are retained when supported. Active confirmation dialogs and pending power operations block switching. A selected Memory Planner calculation requires a localized warning; declining preserves the selection and accepting clears the local calculation. Native Proxmox UI and server-provided names remain unmodified.
-- A separate, standalone and bilingual interactive **DEMO**. All node, guest, PCI and chart records are synthetic. It has no authenticated PVE wrapper, request client, remote control or console session. Its built document has a hash-tied inline script and a restrictive Content Security Policy.
-- Offline manager with package-family check, independently supplied HTML SHA256, local manifest/file validation, explicitly named verified 6.8 backup, staged 6.9 installation/update, rollback and uninstall. Fresh install and backup now use native atomic no-replace rename (no hard-link crash window); unsupported filesystems fail closed. Does not update Proxmox itself and does not change stock files or services.
-- Mobile navigation improvements; Theme Studio and Driver Center are localized. Hardware data still depends on the native PVE API and guest management still depends on native account permissions.
+- CPU, memory, disk and network use consistent chart identities. Theme Studio preserves saved v1 hex values: graph slots 1–6 correspond to CPU, memory, disk, network, GPU and other. Mobile controls have larger touch targets, and the closed resource planner takes less vertical space. The native wrapper and offline demo use the same Orbit mark.
+- A read-only GitHub Actions workflow checks reproducible artifacts, Python/Node tests and both synthetic Chromium suites on pushes and pull requests.
+- Simplified bilingual onboarding, with an offline demo, a verified prebuilt installation bundle, a clear fresh-install/upgrade decision, and rollback/removal instructions.
+- The manager recognizes the exact public 6.9 page as the supported predecessor. A uniquely named verified backup is required for update. Unknown or modified installations are refused. For 6.8, complete the verified 6.9 migration first.
 
-## Verification scope
+## Release contents and verification
 
-Build outputs, screenshots and browser interactions use synthetic data only. Browser tests block all traffic outside the local intercepted fixture; the standalone demo test opens the generated file. Installation tests use temporary mock host filesystems. No package installation, hardware changes, live guest actions, authenticated live requests or deployments were performed.
+The prepared installation archive is `Orbit-Web-6.9.1.zip`; it is not GitHub's automatic source ZIP. The release builder produces it alongside `orbit.html`, `orbit-demo.html` and the external `SHA256SUMS` in `release/`. Verify the ZIP against an independently trusted checksum before extracting or running included code. Verify standalone downloads against that same trusted list. The manager validates the HTML against a supplied digest and checks local manifest/file consistency; it does not authenticate its own Python script or independently sign the demo.
 
-The PVE 9.x gate is not proof of compatibility with every native UI build. Guest power operations additionally require adequate UID, registration time, configuration and observed state evidence, so some guests may have these controls unavailable. No live-cluster certification is implied. Native console and power operations require appropriately scoped accounts, normal PVE access and separate real-host evaluation.
+The installation ZIP contains only allowlisted files: built HTML, manifest and checksums, the offline manager, documentation and notices. No development sources or tests are required on the host. See the [English quick start](../README.md#quick-start-install-on-a-test-node) or [Russian guide](../README.ru.md).
 
-The installation package includes only allowlisted files; both built HTML downloads are also provided separately. The external SHA256SUMS covers the ZIP and both HTML assets. Verify a downloaded ZIP against its independently trusted hash before extracting and running the included code. Manager checksum validation authenticates the HTML against a supplied digest; it does not authenticate its own Python script or independently sign the demo. Avoid concurrent manual edits and package upgrades. MIT and third-party icon notices are included.
+## Scope
+
+Build outputs, screenshots and browser interactions use synthetic data only. Browser tests use an intercepted fixture; the standalone demo opens the generated file. Installation tests use temporary mock host filesystems. No package installation, hardware changes, live guest actions, authenticated live requests or deployments are part of these tests.
+
+The manager's PVE 9.x gate is not proof of compatibility with every native UI build. Guest power operations additionally require adequate UID, registration time, configuration and observed state evidence. Some guest controls may be unavailable. No live-cluster certification is implied. Native console and power operations require appropriately scoped accounts, normal PVE access and separate real-host evaluation.
+
+The standalone bilingual demo has no authenticated PVE wrapper, request client, remote control or console session. Orbit ships no private host collector or hardware tuning tools. MIT and third-party icon notices are included.

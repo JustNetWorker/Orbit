@@ -2,11 +2,11 @@
 <html lang="ru" data-mode="light" data-accent="blue">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-N6qBhPaFEGKELBkJvpdSuuyaPAKresKNC/nOjvMerck='; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-p6ct+xWfg+/oobEJuyBAgBh5OhePqp3uPrHF1tCCElE='; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="data:,">
-  <title>Orbit 6.9 · DEMO</title>
+  <title>Orbit 6.9.1 · DEMO</title>
   <style>
 /* A self-contained palette. No theme or asset is inherited from an installation. */
 :root {
@@ -22,10 +22,10 @@
   --iris: #7354ce;
   --lagoon: #007f79;
   --rose: #bc4066;
-  --cpu: #2077e9;
-  --ram: #895bdf;
-  --disk: #df801f;
-  --net: #029b8a;
+  --cpu: #1766cc;
+  --ram: #7548c8;
+  --disk: #a85b10;
+  --net: #08796e;
   --ok: #087c56;
   --demo-bg: #fff2d6;
   --demo: #914a0e;
@@ -431,15 +431,16 @@ fieldset .seg button { flex: 1; height: 39px; }
   footer { flex-direction: column; gap: 3px; text-align: center; }
 }
 @media (max-width: 520px) {
+  nav button, #languages button, #theme, .filters button, .filters select, #ranges button, #scope, .actions button { min-height: 44px; }
   .shell { width: calc(100% - 28px); }
   .identity { display: grid; grid-template-columns: auto auto; gap: 3px 9px; }
   .brand { grid-row: span 2; font-size: 21px; gap: 5px; }
   .logo { width: 29px; height: 29px; }
   .identity .badge { justify-self: start; font-size: 10px; padding: 2px 6px; }
   .synthetic { font-size: 11px; }
-  .icon-button { min-width: 38px; padding: 5px; }
+  .icon-button { min-width: 44px; padding: 5px; }
   .icon-button svg { width: 20px; height: 20px; }
-  #languages button { padding-inline: 8px; min-height: 33px; }
+  #languages button { padding-inline: 8px; min-height: 44px; }
   nav { gap: 3px; }
   nav button { font-size: 13px; padding: 8px 4px; gap: 5px; }
   nav button svg { width: 16px; height: 16px; }
@@ -506,7 +507,7 @@ fieldset .seg button { flex: 1; height: 39px; }
             <ellipse cx="18" cy="18" rx="18" ry="6" transform="rotate(-32 18 18)"/>
             <circle cx="30" cy="7" r="3.5" class="satellite"/>
           </svg>
-          Orbit <small>6.9</small>
+          Orbit <small>6.9.1</small>
         </strong>
         <span class="badge">DEMO</span>
         <span class="synthetic" data-word="synthetic"></span>
@@ -608,7 +609,7 @@ fieldset .seg button { flex: 1; height: 39px; }
       </div>
       <div id="devices"></div>
     </section>
-    <footer><span>Orbit Web 6.9</span><span data-word="boundaries"></span></footer>
+    <footer><span>Orbit Web 6.9.1</span><span data-word="boundaries"></span></footer>
   </main>
 
   <dialog id="guest-card" aria-labelledby="guest-name">
@@ -804,7 +805,7 @@ fieldset .seg button { flex: 1; height: 39px; }
   }
   function renderPage() {
     $('h1').textContent = page === 'drivers' ? tr('Центр драйверов', 'Driver Center') : word(page);
-    document.title = $('h1').textContent + ' · Orbit 6.9 DEMO';
+    document.title = $('h1').textContent + ' · Orbit 6.9.1 DEMO';
     for (const button of all('[data-page]')) {
       const current = page === button.dataset.page;
       if (current) button.setAttribute('aria-current', 'page');

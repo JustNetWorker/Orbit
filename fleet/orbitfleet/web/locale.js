@@ -35,3 +35,26 @@ Object.assign(window.fleetWords.ru,{previewReport:'Предпросмотр св
 
 Object.assign(window.fleetWords.en,{identityIncomplete:'Required guest identity evidence is incomplete or inconsistent. Use native Proxmox for direct management.',identityNotVerified:'Resource and configuration identity fields are present. Direct management has not been verified.'});
 Object.assign(window.fleetWords.ru,{identityIncomplete:'Недостаточно или не совпадают обязательные данные идентификации машины. Для управления используй штатный Proxmox.',identityNotVerified:'Поля идентификации видны в списке ресурсов и конфигурации. Возможность прямого управления не проверена.'});
+
+Object.assign(window.fleetWords.en,{
+ compareSites:'Compare sites',comparisonHint:'All sites, regardless of guest filters. Counts cover only resources visible to the token. Last-known figures are not current; a dash means no data, not zero.',
+ compareNodes:'Reported online / visible nodes',compareGuests:'Reported running / visible guests',compareTemplates:'Templates',compareUnclassified:'Template status unknown'
+});
+Object.assign(window.fleetWords.ru,{
+ compareSites:'Сравнить площадки',comparisonHint:'Здесь все площадки независимо от фильтров. Учтены только ресурсы, видимые токену. Устаревшие числа не описывают текущее состояние; прочерк означает отсутствие данных, а не ноль.',
+ compareNodes:'В сети / видимые узлы',compareGuests:'Работают / видимые машины',compareTemplates:'Шаблоны',compareUnclassified:'Статус шаблона неизвестен'
+});
+
+Object.assign(window.fleetWords.en,{
+ unlistedViewSite:'Selected site no longer listed',bookmarkTitle:'Saved guest view',bookmarkHint:'Keep one combination of filters and sorting in this tab. Reloading the page or signing out clears it.',
+ saveView:'Save current view',replaceView:'Replace saved view',restoreView:'Apply saved view',forgetView:'Forget view',noSavedView:'No view saved.',
+ viewSaved:'Current view saved in this tab.',viewRestored:'Saved filters and sorting applied.',viewForgotten:'Saved view forgotten.',viewSiteRemoved:'The saved site is no longer listed. Its bookmark was cleared.'
+});
+Object.assign(window.fleetWords.ru,{
+ unlistedViewSite:'Выбранной площадки больше нет',bookmarkTitle:'Сохранённый вид машин',bookmarkHint:'Один набор фильтров и сортировки хранится только в этой вкладке. При перезагрузке страницы или выходе из сеанса он сбрасывается.',
+ saveView:'Сохранить текущий вид',replaceView:'Заменить сохранённый вид',restoreView:'Применить сохранённый вид',forgetView:'Удалить из сохранённых',noSavedView:'Сохранённого вида нет.',
+ viewSaved:'Текущий вид сохранён в этой вкладке.',viewRestored:'Сохранённые фильтры и сортировка применены.',viewForgotten:'Сохранённый вид удалён.',viewSiteRemoved:'Сохранённой площадки больше нет в списке. Её вид удалён.'
+});
+
+Object.assign(window.fleetWords.en,{loggedOut:'Signed out. Sign in to view inventory.',logoutUnverified:'Logout could not be verified. Local inventory is hidden; sign in again to continue.'});
+Object.assign(window.fleetWords.ru,{loggedOut:'Вы вышли из сеанса. Войдите для просмотра ресурсов.',logoutUnverified:'Не удалось подтвердить выход. Локальные данные скрыты; войдите заново для продолжения.'});

@@ -199,6 +199,30 @@ class Tests(unittest.TestCase):
         a=self.engine.execute('session',p['planId'],p['confirmation'])
         self.api.complete=True;self.api.storage_size=1
         self.assertEqual(self.engine.status('session',a['actionId'])['state'],'unknown')
+    def test_inconclusive_exitstatus_keeps_claim_until_definitive_result(self):
+        plan=self.prepare()
+        result=self.engine.execute('session',plan['planId'],plan['confirmation'])
+        self.api.complete=True
+        def read(site,method,path,**kwargs):
+            self.assertEqual(method,'GET')
+            task=self.api(site,method,path,**kwargs)
+            return {**task,'exitstatus':exitstatus} if '/tasks/' in path else task
+        self.engine.request=read
+        follow_up={'siteId':'a','type':'qemu','vmid':100,'action':'shutdown'}
+        for exitstatus in ('', '  ', 'unknown', ' OK ', 'WARNINGS: 1'):
+            with self.subTest(exitstatus=exitstatus):
+                state=self.engine.status('session',result['actionId'])
+                self.assertEqual(state['state'],'unknown')
+                self.assertEqual(state['reconciliation'],'native_review_required')
+                with self.assertRaises(ActionError) as err:
+                    self.engine.prepare('session',follow_up)
+                self.assertEqual(err.exception.code,'busy')
+        exitstatus='fixture worker reported a private failure'
+        state=self.engine.status('session',result['actionId'])
+        self.assertEqual(state['state'],'failed')
+        self.assertNotIn(exitstatus,str(state))
+        self.assertEqual(self.engine.prepare('session',follow_up)['action'],'shutdown')
+        self.assertEqual(sum(m=='POST' for _,m,*_ in self.api.calls),1)
     def test_task_user_without_token_unknown(self):
         p=self.prepare(); a=self.engine.execute('session',p['planId'],p['confirmation'])
         self.api.complete=True;self.api.task_token=None

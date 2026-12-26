@@ -40,6 +40,17 @@ module.exports=async function inventoryBrowser(browser){
    assert.equal(await card('Beta').getByText('Template',{exact:true}).count(),2); // name and badge
    await page.locator('#sortGuests').selectOption('name');
    assert.deepEqual(await ids(),['QEMU 1000 • Alpha-n1','QEMU 100 • Alpha-n1','QEMU 999 • Alpha-n1']);
+   // Compare from the keyboard, without changing filters, fetching data or entering a managed workflow.
+   const comparison=page.locator('#siteComparison'),summary=page.locator('#comparisonTitle');
+   const comparisonRequests=calls.length;
+   await summary.focus();await page.keyboard.press('Enter');
+   const compareBeta=comparison.locator('article').filter({has:page.getByRole('heading',{name:'Beta',exact:true})});
+   await compareBeta.waitFor();
+   assert.deepEqual(await compareBeta.locator('dd').allTextContents(),['0 / 0','1 / 1','1','1']);
+   assert.deepEqual(await comparison.locator('article').filter({has:page.getByRole('heading',{name:'Unavailable',exact:true})}).locator('dd').allTextContents(),['—','—','—','—']);
+   assert.equal(await comparison.getByRole('button').count(),0);
+   assert.equal(calls.length,comparisonRequests);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'comparison must fit viewport '+width);
    // Filters compose, include paused/suspended, and do not rewrite totals or make requests.
    const before=calls.length;
    await page.locator('#siteFilter').selectOption('alpha');
@@ -53,6 +64,19 @@ module.exports=async function inventoryBrowser(browser){
    assert.deepEqual(await ids(),['QEMU 1000 • Alpha-n1']);
    assert.equal(await page.locator('#metrics').textContent(),initialTotals);
    assert.equal(calls.length,before,'filtering and sorting must only use the current snapshot');
+   // Remember and reapply a narrow view with the keyboard. No URL, storage or API persistence.
+   const bookmark=page.locator('#guestBookmark'),bookmarkTitle=page.locator('#bookmarkTitle');
+   await bookmarkTitle.focus();await page.keyboard.press('Enter');
+   await bookmark.getByRole('button',{name:'Save current view'}).focus();await page.keyboard.press('Enter');
+   await page.getByText('Current view saved in this tab.',{exact:true}).waitFor();
+   await page.locator('#clearFilters').click();
+   await bookmark.getByRole('button',{name:'Apply saved view'}).focus();await page.keyboard.press('Enter');
+   assert.deepEqual(await ids(),['QEMU 1000 • Alpha-n1']);
+   assert.equal(await page.locator('#siteFilter').inputValue(),'alpha');
+   assert.equal(await page.locator('#statusFilter').inputValue(),'suspended');
+   assert.equal(await page.locator('#sortGuests').inputValue(),'name');
+   assert.equal(calls.length,before);
+   assert.deepEqual(await page.evaluate(()=>[location.search,location.hash,localStorage.length,sessionStorage.length]),['','',0,0]);
    // The refresh must preserve filters and selected sorting.
    const refreshResponse=page.waitForResponse(r=>r.url().endsWith('/api/v1/recent'));
    await page.locator('#refresh').click();await refreshResponse;
@@ -84,6 +108,11 @@ module.exports=async function inventoryBrowser(browser){
    assert.match(await page.locator('#matchCount').textContent(),/Совпадений среди видимых: 7/);
    assert.match(await card('Cached').textContent(),/Последний известный снимок/);
    assert.equal(await page.locator('#statusFilter option[value="paused"]').textContent(),'На паузе');
+   assert.equal(await summary.textContent(),'Сравнить площадки');
+   assert.equal(await bookmarkTitle.textContent(),'Сохранённый вид машин');
+   assert.equal(await bookmark.getByRole('button',{name:'Применить сохранённый вид'}).isEnabled(),true);
+   assert.match(await compareBeta.textContent(),/Статус шаблона неизвестен/);
+   await summary.focus();await page.keyboard.press('Space');await compareBeta.waitFor({state:'hidden'});
    assert.equal(await page.locator('#sortGuests option[value="vmid"]').textContent(),'VMID (по возрастанию)');
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'fit viewport '+width);
    // Sorting and duplicate IDs must never grant the wrong control. Stale caps are not executable.
@@ -93,6 +122,10 @@ module.exports=async function inventoryBrowser(browser){
    await page.getByText('START alpha qemu/100',{exact:true}).waitFor();
    assert.deepEqual(calls.find(c=>c.path==='/api/v1/plan').body,{siteId:'alpha',type:'qemu',vmid:100,action:'start'});
    assert.equal(calls.filter(c=>c.method==='POST'&&c.path!=='/api/v1/plan').length,0);
+   await page.reload();await card('Alpha').waitFor();
+   await bookmarkTitle.focus();await page.keyboard.press('Enter');
+   await bookmark.getByText('No view saved.',{exact:true}).waitFor();
+   assert.equal(await bookmark.getByRole('button',{name:'Apply saved view'}).isDisabled(),true);
    assert.deepEqual(errors,[]);assert.deepEqual(bad,[]);
    console.log('Fleet filtered inventory synthetic browser '+width+'px PASS');
   }finally{await context.close();}

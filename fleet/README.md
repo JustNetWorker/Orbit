@@ -5,13 +5,16 @@ Fleet is a separate, local multi-site dashboard. Orbit Web 6.9.1 remains indepen
 ## What's new in 7.1.0-beta
 
 - Improved guest search, combined filters (site, type and status), numeric VMID or name sorting, a visible-match count and clear-filter control. The filters do not change totals or grant new actions; stale, empty and unavailable inventory are shown separately.
+- **Compare sites** shows a compact per-site view from the current snapshot, including online/visible nodes, running/visible non-template guests, templates and unclassified rows. Guest filters do not affect it. Stale counts are explicitly last known, and unavailable or loading counts are never shown as zero.
+- **Saved guest view** remembers one search, site, type, status and sort order in tab memory only. Replace, apply or forget it without another collector request. Reloading or logging out forgets it; removing a bookmarked site also discards its view rather than applying it to every site.
 - Fixed late inspection results/errors replacing a newer selection.
 - Fixed stale or removed selections retaining outdated inspection details.
-- Reject conflicting QEMU/LXC VMIDs within one site instead of treating invalid inventory as fresh.
+- Reject conflicting QEMU/LXC VMIDs within one site instead of treating invalid inventory as fresh. Read-only details and native handoff also reject ambiguous or non-integer guest IDs.
+- Inconclusive task results (including blank and warning-only exit status) retain their reconciliation lock rather than permitting an inferred failure to release it.
 - Fixed VM/CT creation name validation for the HTML Unicode Sets regular-expression syntax.
 - Distinguish read-only network/storage inspection labels from manual native change operations.
 - Stage complete release files before replacing the previous artifacts, so a failed staging write does not truncate an existing release.
-- Publish inventory and controls as one coherent view; on failed refresh, mark data unavailable, revoke unsubmitted confirmations and preserve submitted-task readback.
+- Publish inventory and controls as one coherent view; on failed refresh, mark data unavailable, revoke unsubmitted confirmations and preserve submitted-task readback. Logout immediately conceals private inventory and invalidates earlier asynchronous responses; an uncertain logout conceals the current tab until an intentional login. Reloading may reconnect using a still-valid server cookie if logout was not confirmed.
 - Local aggregate JSON report with explicit preview and copying; no host or guest identifiers, credentials or raw errors. Storage backup content flags are not treated as proof of archives or restores.
 - Ignore common local Fleet credentials and runtime database files as an extra safeguard; keep actual runtime files outside the checkout.
 

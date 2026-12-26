@@ -40,8 +40,8 @@ function browser({clipboard,inspectReply,initialAuth=true}={}){
   navigator:{clipboard:clipboard==='absent'?undefined:{writeText:async text=>{if(clipboard==='reject')throw Error('denied');copies.push(text);}}},
   document:{getElementById:id=>elements.get(id),documentElement:{},createElement:tag=>new Element(tag)},
   fetch:async (url,opts)=>{
-   calls.push({url,method:opts.method,body:opts.body});
-   if(url==='/api/v1/logout'){authenticated=false;return {ok:true,json:async()=>({authenticated:false})};}
+   calls.push({url,method:opts.method,body:opts.body,headers:opts.headers});
+   if(url==='/api/v1/logout'&&!Object.hasOwn(routes,url)){authenticated=false;return {ok:true,json:async()=>({authenticated:false})};}
    if(url==='/api/v1/inspect'&&inspectReply)return {ok:inspectReply.status===200,status:inspectReply.status,json:async()=>inspectReply.body};
    const data=Object.hasOwn(routes,url)?await routes[url]():{'/api/v1/session':{mode:'managed',authenticated,csrf:'test-csrf'},'/api/v1/snapshot':snapshot,'/api/v1/actions':actions,'/api/v1/recent':[],'/api/v1/plan':{planId:'test-plan',action:'start',type:'qemu',vmid:100,node:'Alpha-n1',confirmation:'START alpha qemu/100',before:'stopped',after:'running'}}[url];
    assert.ok(data!==undefined,'unexpected fetch: '+url);
@@ -461,4 +461,293 @@ test('missing identity refusal explains why a plan cannot be prepared',async()=>
  assert.equal(b.get('plan').hidden,true);
  assert.match(b.get('notice').textContent,/Required guest identity evidence is incomplete/);
  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,0);
+});
+
+test('site comparison uses unfiltered ACL-visible counts, distinguishing templates and unknown classification',async()=>{
+ const b=browser();await b.tick();
+ b.snapshot.sites[1].nodes=[{node:'one',status:'online'},{node:'two',status:'offline'}];
+ b.get('siteComparison').open=true;b.get('siteComparison').handlers.toggle();
+ const rows=b.get('comparisonRows').children;
+ function row(label){return rows.find(r=>b.walk(r,e=>e.tagName==='h3'&&e.textContent===label).length);}
+ function numbers(label){return b.walk(row(label),e=>e.tagName==='dd').map(e=>e.textContent);}
+ const requests=b.calls.length;
+ assert.deepEqual(numbers('Beta'),['1 / 2','1 / 1','1','1']);
+ assert.deepEqual(numbers('Alpha'),['0 / 0','0 / 3','0','0']);
+ assert.deepEqual(numbers('Cached'),['0 / 0','0 / 1','0','0']);
+ assert.match(row('Cached').textContent,/Last known \/ outdated/);
+ assert.match(row('Cached').textContent,/2000-01-01T12:00:00Z/);
+ assert.deepEqual(numbers('Unavailable'),['—','—','—','—']);
+ assert.deepEqual(numbers('Loading'),['—','—','—','—']);
+ assert.deepEqual(numbers('Empty'),['0 / 0','0 / 0','0','0']);
+ b.change('siteFilter','alpha');b.change('search','nothing','input');
+ assert.equal(b.get('comparisonRows').children.length,7);
+ assert.deepEqual(numbers('Beta'),['1 / 2','1 / 1','1','1']);
+ assert.equal(b.calls.length,requests);
+});
+
+test('open comparison tracks freshness loss, clears private rows on auth loss and never misreports missing arrays as zero',async()=>{
+ const b=browser();await b.tick();
+ b.get('siteComparison').open=true;b.get('siteComparison').handlers.toggle();
+ function firstNumbers(){return b.walk(b.get('comparisonRows').children[0],e=>e.tagName==='dd').map(e=>e.textContent);}
+ b.routes['/api/v1/snapshot']=()=>({sites:[{id:'a',label:'Partial',state:'fresh',nodes:null,guests:null}],totals:{}});
+ await b.get('refresh').handlers.click();
+ assert.deepEqual(firstNumbers(),['—','—','—','—']);
+ b.routes['/api/v1/snapshot']=()=>null;
+ await b.get('refresh').handlers.click();
+ assert.match(b.get('comparisonRows').textContent,/Unavailable/);
+ assert.deepEqual(firstNumbers(),['—','—','—','—']);
+ b.routes['/api/v1/snapshot']=()=>({mockHttpStatus:401});
+ await b.get('refresh').handlers.click();
+ assert.equal(b.get('comparisonRows').textContent,'');
+});
+
+test('tab-only bookmark recalls query, site, type, status and sort without fetching or changing totals',async()=>{
+ const b=browser();await b.tick();
+ assert.ok(b.get('saveGuestView'),'guest view can be saved');
+ const requests=b.calls.length,totals=b.get('metrics').textContent;
+ b.change('siteFilter','alpha');b.change('search','Zebra','input');b.change('statusFilter','paused');b.change('typeFilter','qemu');b.change('sortGuests','name');
+ b.get('saveGuestView').handlers.click();
+ assert.match(b.get('savedViewDescription').textContent,/Alpha/);
+ assert.match(b.get('savedViewDescription').textContent,/Zebra/);
+ b.get('clearFilters').handlers.click();b.change('sortGuests','vmid');
+ b.get('restoreGuestView').handlers.click();
+ assert.deepEqual(['siteFilter','search','typeFilter','statusFilter','sortGuests'].map(id=>b.get(id).value),['alpha','Zebra','qemu','paused','name']);
+ assert.deepEqual(b.guests('Alpha'),['QEMU 999 • Alpha-n1']);
+ assert.equal(b.get('metrics').textContent,totals);
+ assert.equal(b.calls.length,requests);
+ b.change('siteFilter','beta');b.get('saveGuestView').handlers.click();b.change('siteFilter','alpha');
+ b.get('restoreGuestView').handlers.click();assert.equal(b.get('siteFilter').value,'beta');
+ b.get('forgetGuestView').handlers.click();assert.equal(b.get('restoreGuestView').disabled,true);
+ assert.doesNotMatch(b.get('savedViewDescription').textContent,/Zebra|Beta/);
+ assert.equal(b.get('siteFilter').value,'beta','forgetting must not change active controls');
+});
+
+test('removed bookmarked site cannot be silently restored as all sites or another site',async()=>{
+ const b=browser();await b.tick();
+ assert.ok(b.get('saveGuestView'),'guest view can be saved');
+ b.change('siteFilter','alpha');b.change('search','private fixture needle','input');b.get('saveGuestView').handlers.click();
+ b.get('clearFilters').handlers.click();b.change('siteFilter','beta');
+ const revoked=structuredClone(b.snapshot);revoked.sites=revoked.sites.filter(s=>s.id!=='alpha');
+ b.routes['/api/v1/snapshot']=()=>revoked;
+ await b.get('refresh').handlers.click();
+ b.get('restoreGuestView').handlers.click();
+ assert.equal(b.get('siteFilter').value,'beta');assert.equal(b.get('search').value,'');
+ assert.equal(b.get('restoreGuestView').disabled,true);
+ assert.match(b.get('savedViewFeedback').textContent,/site is no longer listed/i);
+ assert.doesNotMatch(b.get('savedViewDescription').textContent,/private fixture needle|Alpha/);
+});
+
+for(const lost of ['logout','expired','anonymous','mode change']){
+ test('bookmark and private filter text are cleared on '+lost,async()=>{
+  const b=browser();await b.tick();
+  assert.ok(b.get('saveGuestView'),'guest view can be saved');
+  b.change('siteFilter','alpha');b.change('search','private fixture needle','input');b.get('saveGuestView').handlers.click();
+  if(lost==='logout')await b.get('logout').handlers.click();
+  else{
+   if(lost==='expired')b.routes['/api/v1/snapshot']=()=>({mockHttpStatus:401});
+   else b.routes['/api/v1/session']=()=>({mode:lost==='anonymous'?'managed':'demo',authenticated:lost!=='anonymous'});
+   await b.get('refresh').handlers.click();
+  }
+  assert.equal(b.get('restoreGuestView').disabled,true);
+  assert.equal(b.get('search').value,'');
+  assert.equal(b.get('siteFilter').value,'');
+  assert.doesNotMatch(b.get('savedViewDescription').textContent,/private fixture needle|Alpha/);
+ });
+}
+
+test('removing the site of an active saved view never widens the guest list during refresh',async()=>{
+ const b=browser();await b.tick();
+ b.change('siteFilter','alpha');b.get('saveGuestView').handlers.click();
+ const revoked=structuredClone(b.snapshot);revoked.sites=revoked.sites.filter(s=>s.id!=='alpha');
+ b.routes['/api/v1/snapshot']=()=>revoked;
+ await b.get('refresh').handlers.click();
+ assert.equal(b.get('sites').children.length,0,'removal is not consent to switch from one site to all sites');
+ assert.match(b.get('siteFilter').textContent,/Selected site no longer listed/);
+ assert.equal(b.get('saveGuestView').disabled,true);
+ assert.equal(b.get('restoreGuestView').disabled,true);
+ b.get('clearFilters').handlers.click();
+ assert.equal(b.get('sites').children.length,6);
+ assert.equal(b.get('saveGuestView').disabled,false);
+});
+
+function heldReply(){
+ let entered,release;const waiting=new Promise(resolve=>entered=resolve),reply=new Promise(resolve=>release=resolve);
+ return {waiting,release,route:()=>{entered();return reply;}};
+}
+function assertConcealed(b){
+ assert.equal(b.get('content').hidden,true,'private content must be concealed');
+ assert.equal(b.get('logout').hidden,true);
+ for(const id of ['sites','metrics','comparisonRows','inventoryRows','inventoryDetail','recentRows','handoffDetail','handoffGuest','handoffSite','siteFilter','createSite','createNode','createStorage','createId','createTemplate','planDetail','confirmationText','actionResult'])
+  assert.equal(b.get(id).textContent,'','old session content in '+id);
+ assert.equal(b.get('previewReport').disabled,true);
+ assert.equal(b.get('reportPanel').hidden,true);
+ assert.equal(b.get('reportText').value,'');
+ assert.equal(b.get('inventory').hidden,true);
+ assert.equal(b.get('plan').hidden,true);
+ assert.equal(b.get('confirmation').value,'');
+ assert.equal(b.get('search').value,'');
+ assert.equal(b.get('restoreGuestView').disabled,true);
+}
+
+test('logout immediately conceals private content and rejects delayed inventory and details even after new login',async()=>{
+ const b=browser();await b.tick();
+ b.routes['/api/v1/actions']=()=>({guests:[capability('Alpha',100,['start'])],
+  creatable:[{siteId:'alpha',nodes:['Alpha-n1'],storages:['private-store'],vmids:[10000]}]});
+ b.routes['/api/v1/recent']=()=>[{siteId:'alpha',type:'qemu',vmid:100,state:'running',action:'start',actionId:'private-old-id'}];
+ await b.get('refresh').handlers.click();
+ b.get('createName').value='private-create-name';
+ await openStartPlan(b);
+ b.get('previewReport').handlers.click();
+ b.get('siteComparison').open=true;b.get('siteComparison').handlers.toggle();
+ b.change('search','Original','input');b.change('siteFilter','alpha');b.get('saveGuestView').handlers.click();
+ const oldConfig=heldReply(),oldHandoff=heldReply(),oldRecent=heldReply(),logout=heldReply();
+ b.routes['/api/v1/configuration']=oldConfig.route;b.routes['/api/v1/handoff']=oldHandoff.route;
+ const config=b.rows('Alpha').flatMap(e=>b.walk(e,n=>n.tagName==='button')).find(e=>e.textContent==='Read guest configuration');
+ const configPromise=config.handlers.click();await oldConfig.waiting;
+ const handoff=b.walk(b.get('supportItems'),e=>e.tagName==='button')[0].handlers.click();await oldHandoff.waiting;
+ b.routes['/api/v1/recent']=oldRecent.route;
+ const stale=b.get('refresh').handlers.click();await oldRecent.waiting;
+ b.routes['/api/v1/logout']=logout.route;
+ const signingOut=b.get('logout').handlers.click();await logout.waiting;
+ assertConcealed(b);
+ assert.equal(b.get('createName').value,'');
+ assert.equal(b.get('loginButton').disabled,true,'cannot race a pending Set-Cookie with login');
+ assert.equal(b.calls.find(c=>c.url==='/api/v1/logout').headers['X-Orbit-CSRF'],'test-csrf');
+ await b.get('loginForm').handlers.submit({preventDefault(){}});
+ await b.get('refresh').handlers.click();
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/login').length,0);
+ logout.release({authenticated:false});await signingOut;
+ assertConcealed(b);
+ assert.equal(b.get('login').hidden,false);
+ // Reauthentication must be independent of the refresh still waiting for its old /recent.
+ const fresh=structuredClone(b.snapshot);
+ fresh.sites=[{id:'new',label:'New site',state:'fresh',guests:[],nodes:[]}];
+ fresh.totals.visibleGuests=42;
+ b.routes['/api/v1/session']=()=>({mode:'managed',authenticated:true,csrf:'replacement-csrf'});
+ b.routes['/api/v1/login']=()=>({authenticated:true});
+ b.routes['/api/v1/snapshot']=()=>fresh;
+ b.routes['/api/v1/actions']=()=>({guests:[]});
+ b.routes['/api/v1/recent']=()=>[];
+ b.get('password').value='replacement-fixture-secret';
+ await b.get('loginForm').handlers.submit({preventDefault(){}});
+ assert.equal(b.get('content').hidden,false);
+ assert.equal(b.get('sites').children.length,1);
+ assert.ok(b.card('New site'));
+ assert.equal(b.get('previewReport').disabled,false);
+ oldRecent.release([{siteId:'alpha',type:'qemu',vmid:100,state:'running',action:'start',actionId:'private-old-id'}]);
+ oldConfig.release({name:'OLD_PRIVATE_CONFIG'});
+ oldHandoff.release({checklist:{en:['OLD_PRIVATE_HANDOFF']}});
+ await Promise.all([stale,configPromise,handoff]);
+ assert.ok(b.card('New site'));
+ assert.doesNotMatch(b.get('sites').textContent,/Alpha|Original/);
+ assert.equal(b.get('recentRows').textContent,'');
+ assert.equal(b.get('inventoryRows').textContent,'');
+ assert.equal(b.get('handoffDetail').textContent,'');
+ assert.equal(b.get('search').value,'');
+ assert.equal(b.get('restoreGuestView').disabled,true);
+ assert.equal(b.get('plan').hidden,true);
+ assert.equal(b.get('createPanel').hidden,true);
+ b.get('previewReport').handlers.click();
+ assert.equal(JSON.parse(b.get('reportText').value).guests.visible,42);
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,0);
+});
+
+for (const stage of ['session','snapshot','actions','recent']){
+ test('an obsolete '+stage+' refresh cannot continue requests or publish after logout',async()=>{
+  const b=browser();await b.tick();
+  const hold=heldReply();b.routes['/api/v1/'+stage]=hold.route;
+  const refresh=b.get('refresh').handlers.click();await hold.waiting;
+  await b.get('logout').handlers.click();
+  const before=b.calls.length;
+  hold.release(({session:{mode:'managed',authenticated:true,csrf:'old'},snapshot:b.snapshot,actions:{guests:[]},recent:[]})[stage]);
+  await refresh;
+  assert.equal(b.calls.length,before,'obsolete refresh must not issue next stage');
+  assertConcealed(b);
+ });
+}
+
+test('failed logout stays locally concealed and cannot be undone by manual or periodic refresh',async()=>{
+ const b=browser();await b.tick();
+ b.routes['/api/v1/logout']=()=>null;
+ await b.get('logout').handlers.click();
+ assertConcealed(b);
+ assert.match(b.get('notice').textContent,/Logout could not be verified/);
+ const calls=b.calls.length;
+ await b.get('refresh').handlers.click();
+ assert.equal(b.calls.length,calls);
+ assertConcealed(b);
+ b.routes['/api/v1/login']=()=>({authenticated:true});
+ await b.get('loginForm').handlers.submit({preventDefault(){}});
+ assert.equal(b.get('content').hidden,false);
+ assert.equal(b.get('previewReport').disabled,false);
+});
+
+test('obsolete refresh error and in-flight action response cannot overwrite a new auth epoch',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const oldDispatch=heldReply(),oldRefresh=heldReply();
+ b.routes['/api/v1/execute']=oldDispatch.route;
+ const execution=b.get('execute').handlers.click();await oldDispatch.waiting;
+ b.routes['/api/v1/recent']=oldRefresh.route;
+ const refresh=b.get('refresh').handlers.click();await oldRefresh.waiting;
+ await b.get('logout').handlers.click();
+ b.routes['/api/v1/login']=()=>({authenticated:true});
+ b.routes['/api/v1/session']=()=>({mode:'managed',authenticated:true,csrf:'replacement'});
+ b.routes['/api/v1/recent']=()=>[{actionId:'fixture-job',siteId:'alpha',type:'qemu',vmid:100,state:'unknown',action:'start'}];
+ await b.get('loginForm').handlers.submit({preventDefault(){}});
+ assert.match(b.get('recentRows').textContent,/Unknown outcome/);
+ const calls=b.calls.length;
+ oldRefresh.release({mockHttpStatus:401});oldDispatch.release({actionId:'fixture-job',state:'accepted'});
+ await Promise.all([execution,refresh]);
+ assert.equal(b.calls.length,calls);
+ assert.equal(b.get('content').hidden,false);
+ assert.equal(b.get('previewReport').disabled,false);
+ assert.equal(b.get('plan').hidden,true);
+ assert.match(b.get('recentRows').textContent,/Unknown outcome/);
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+
+test('old action status failure or timer cannot mutate or poll a newly signed-in plan',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ b.routes['/api/v1/execute']=()=>({actionId:'fixture-job',state:'accepted'});
+ b.routes['/api/v1/action/status']=()=>({actionId:'fixture-job',state:'running'});
+ await b.get('execute').handlers.click();await b.tick();
+ assert.equal(b.timeouts.length,1);
+ const firstTimer=b.timeouts.shift(),oldStatus=heldReply();b.routes['/api/v1/action/status']=oldStatus.route;
+ const polling=firstTimer();await oldStatus.waiting;
+ await b.get('logout').handlers.click();
+ b.routes['/api/v1/login']=()=>({authenticated:true});
+ b.routes['/api/v1/session']=()=>({mode:'managed',authenticated:true,csrf:'replacement'});
+ await b.get('loginForm').handlers.submit({preventDefault(){}});
+ await openStartPlan(b);
+ b.routes['/api/v1/execute']=()=>({actionId:'new-job',state:'accepted'});
+ b.routes['/api/v1/action/status']=()=>({actionId:'new-job',state:'running'});
+ await b.get('execute').handlers.click();await b.tick();
+ const previous=b.get('actionResult').textContent;
+ const calls=b.calls.length;
+ oldStatus.release(null);await polling;
+ assert.equal(b.get('actionResult').textContent,previous);
+ // A callback already queued by the old epoch must not poll the new job.
+ await firstTimer();
+ assert.equal(b.calls.length,calls);
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,2);
+});
+
+test('identical site labels remain distinguishable in comparison, filter and saved view',async()=>{
+ const b=browser();await b.tick();
+ b.snapshot.sites[0].label=b.snapshot.sites[1].label='Office';
+ await b.get('refresh').handlers.click();
+ b.get('siteComparison').open=true;b.get('siteComparison').handlers.toggle();
+ const names=b.walk(b.get('comparisonRows'),e=>e.tagName==='h3').map(e=>e.textContent);
+ assert.ok(names.includes('Office · alpha'));
+ assert.ok(names.includes('Office · beta'));
+ assert.ok(names.includes('Empty'),'unique labels remain uncluttered');
+ assert.equal(b.get('siteFilter').options.find(o=>o.value==='alpha').textContent,'Office · alpha');
+ assert.equal(b.get('siteFilter').options.find(o=>o.value==='beta').textContent,'Office · beta');
+ b.change('siteFilter','beta');b.get('saveGuestView').handlers.click();
+ assert.match(b.get('savedViewDescription').textContent,/Office · beta/);
+ b.get('clearFilters').handlers.click();b.get('restoreGuestView').handlers.click();
+ assert.equal(b.get('siteFilter').value,'beta');
+ assert.equal(b.get('sites').children.length,1);
+ assert.ok(b.card('Office · beta'));
+ b.get('previewReport').handlers.click();assert.doesNotMatch(b.get('reportText').value,/Office|alpha|beta/);
 });

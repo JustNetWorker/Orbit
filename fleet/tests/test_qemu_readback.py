@@ -11,6 +11,7 @@ from unittest.mock import Mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import test_actions as fixtures
 from orbitfleet.actions import ActionError
+from orbitfleet.model import normalize
 
 
 class QemuReadbackTests(unittest.TestCase):
@@ -70,6 +71,68 @@ class QemuReadbackTests(unittest.TestCase):
                     self.assertNotIn(private, c)
         # Exact observed lack of UID/rtime remains fail-closed.
         self.assert_write_review_rejected()
+
+    def test_detail_and_handoff_require_one_guest_in_shared_vmid_namespace(self):
+        qemu = self.resources[0]
+        lxc = {**qemu, 'id': 'lxc/100', 'type': 'lxc', 'node': 'other'}
+        for rows, selected in (([qemu, lxc], 'qemu'), ([lxc, qemu], 'lxc'),
+                               ([qemu], 'lxc'), ([lxc], 'qemu')):
+            for operation in ('configuration', 'handoff'):
+                with self.subTest(rows=len(rows), selected=selected, operation=operation):
+                    self.resources = rows
+                    self.transport.reset_mock()
+                    target = {'siteId': 'a', 'type': selected, 'vmid': 100}
+                    with self.assertRaises(ActionError) as err:
+                        if operation == 'configuration':
+                            self.engine.configuration('session', target)
+                        else:
+                            self.engine.handoff('session', {**target, 'action': 'backup'})
+                    self.assertEqual(err.exception.code, 'identity')
+                    self.assertEqual([c.args[2] for c in self.transport.call_args_list],
+                                     ['/api2/json/cluster/resources'])
+
+    def test_readback_rejects_malformed_guest_vmids_before_selecting(self):
+        qemu = self.resources[0]
+        bad_ids = ('100', 100.0, False, None, 99, 1000000000, [], {})
+        malformed_rows = [[{**qemu, 'vmid': value}] for value in bad_ids]
+        malformed_rows += [[qemu, {**qemu, 'type': 'lxc', 'id': 'lxc/100',
+                                   'node': 'other', 'vmid': value}]
+                           for value in bad_ids]
+        for rows in malformed_rows:
+            self.resources = rows
+            for operation in ('configuration', 'handoff'):
+                with self.subTest(rows=rows, operation=operation):
+                    # The collector rejects the same resource-list payload.
+                    with self.assertRaises(ValueError):
+                        normalize('a', rows)
+                    target = {'siteId': 'a', 'type': 'qemu', 'vmid': 100}
+                    self.transport.reset_mock()
+                    with self.assertRaises(ActionError) as err:
+                        if operation == 'configuration':
+                            self.engine.configuration('session', target)
+                        else:
+                            self.engine.handoff('session', {**target, 'action': 'backup'})
+                    self.assertEqual(err.exception.code, 'identity')
+                    self.assertEqual([c.args[2] for c in self.transport.call_args_list],
+                                     ['/api2/json/cluster/resources'])
+
+    def test_readback_ignores_non_guest_resource_types(self):
+        self.resources += [
+            {'type': 'storage', 'vmid': '100'},
+            {'type': 'pool', 'vmid': 100},
+            {'type': 'node', 'node': 'demo', 'vmid': False},
+            {'type': 'lxc', 'node': 'demo', 'vmid': 101},
+        ]
+        self.assertEqual(len(normalize('a', self.resources)['guests']), 2)
+        config = self.configuration()
+        self.assertEqual((config['node'], config['vmid'], config['memory']),
+                         ('demo', 100, 1024))
+        handoff = self.engine.handoff('session', {'siteId': 'a', 'type': 'qemu',
+                                                  'vmid': 100, 'action': 'backup'})
+        self.assertEqual((handoff['node'], handoff['vmid'], handoff['mode']),
+                         ('demo', 100, 'native'))
+        self.assertTrue(all(c.args[1] == 'GET' and c.kwargs['token'] is None
+                            for c in self.transport.call_args_list))
 
     def test_partial_identity_does_not_claim_verified_management(self):
         self.resources[0].update(uid=fixtures.uid, rtime=fixtures.rt, template=0)

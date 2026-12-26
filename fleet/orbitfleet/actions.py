@@ -535,7 +535,23 @@ class ActionEngine:
         name=config.get('name' if kind=='qemu' else 'hostname')
         if isinstance(name,str):out['name']=''.join(c for c in name if c.isprintable())[:100]
         for k in ('cores','memory'):
-            if type(config.get(k)) is int and config[k]>0:out[k]=config[k]
+            value=config.get(k)
+            # PVE 9.2.2 returns a plain QEMU memory scalar as JSON text
+            # (e.g. "1024"). Normalize only for this read-only view. The
+            # independently enforced management preflight is unchanged.
+            if kind=='qemu' and k=='memory' and type(value) is str and re.fullmatch(r'[1-9][0-9]{0,15}',value):
+                mib=int(value)
+                value=mib if mib<=2**53-1 else None
+            if type(value) is int and value>0:out[k]=value
+        uid,rt=hits[0].get('uid'),hits[0].get('rtime')
+        meta=config.get('meta')
+        pairs=[tuple(p.split('=',1)) for p in meta.split(',') if '=' in p] if isinstance(meta,str) else []
+        present=(isinstance(uid,str) and bool(re.fullmatch(r'[A-Za-z0-9_-]{8,128}',uid))
+                 and type(rt) is int and rt>0 and [v for k,v in pairs if k=='uid']==[uid]
+                 and [v for k,v in pairs if k=='rtime']==[str(rt)])
+        # Never disclose UID/time or claim management eligibility. Configuration
+        # itself does not query /status/current or a write-scoped token.
+        out['identityEvidence']='not_verified' if present else 'incomplete'
         return out
     @staticmethod
     def _check_config_options(options,fresh):

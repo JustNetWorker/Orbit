@@ -50,6 +50,18 @@ class CollectorTests(unittest.TestCase):
         self.now=30
         self.c.poll_once()
         self.assertEqual(self.c.snapshot()['sites'][0]['guests'],[])
+    def test_cross_kind_vmid_conflict_retains_last_good_not_fresh(self):
+        self.c.poll_once()
+        self.now=30
+        self.rows=[dict(type='qemu',vmid=123,node='n1',template=0),
+                   dict(type='lxc',vmid=123,node='n2',template=0)]
+        self.c.poll_once()
+        view=self.c.snapshot()
+        self.assertEqual(view['sites'][0]['state'],'stale')
+        self.assertEqual(view['sites'][0]['reason'],'invalid')
+        self.assertEqual([g['vmid'] for g in view['sites'][0]['guests']],[100])
+        self.assertIsNone(view['totals']['visibleGuests'])
+
     def test_scheduling_bounded_and_nonblocking(self):
         ready,release=Event(),Event()
         active=0;peak=0;seen=[];lock=Lock()

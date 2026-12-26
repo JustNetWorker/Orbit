@@ -3,3 +3,8 @@
 @media(max-width:680px){body{padding:14px}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:12px}.metric strong{font-size:1.45rem}.top-actions{justify-content:flex-end}.toolbar{display:grid;grid-template-columns:auto minmax(0,1fr)}.site{padding:12px}.node-row,.guest-row{align-items:flex-start}.actions{width:100%}.actions button{min-height:44px}}
 .inventory-row{display:grid;grid-template-columns:minmax(90px,1fr) minmax(0,2fr);gap:5px;border-top:1px solid var(--line);padding:10px 0}.inventory-row dt{color:var(--muted)}.inventory-row dd{margin:0;overflow-wrap:anywhere}#handoffSelector{display:grid;gap:8px;margin-top:12px}
 #createForm{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:center;max-width:680px}#createForm button{grid-column:1/-1}
+
+.guest-summary{margin:0 0 12px}.guest-summary p{margin:4px 0}.guest-summary #matchCount{color:var(--text);font-weight:600}.guest-state{color:var(--amber)}.toolbar select,.toolbar input{max-width:100%}
+@media(max-width:680px){.toolbar #sortGuestsLabel{max-width:8rem}.toolbar #clearFilters{grid-column:2;justify-self:start;min-height:44px}}
+
+.report-tools{margin:12px 0}.report-tools button{min-height:44px}#reportText{display:block;width:100%;margin:8px 0 12px;max-width:100%;resize:vertical;min-height:9rem;padding:10px 12px;background:#121d2a;border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;font-family:ui-monospace,monospace;font-size:.88rem}#reportText:focus-visible{outline:2px solid var(--blue);outline-offset:2px}#reportPanel .top-actions{justify-content:flex-start}

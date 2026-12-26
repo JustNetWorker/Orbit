@@ -1,6 +1,9 @@
 """Offline release checks. No runtime configuration or credentials used."""
 import importlib.util
 import io
+import re
+import subprocess
+import sys
 from pathlib import Path
 import tempfile
 import unittest
@@ -12,6 +15,28 @@ spec.loader.exec_module(builder)
 
 
 class PackageTest(unittest.TestCase):
+    def test_release_version_matches_packaged_ui_and_guides(self):
+        source = Path(__file__).resolve().parents[1]
+        version = "7.1.0-beta"
+        filename = f"Orbit-Fleet-{version}.zip"
+        with tempfile.TemporaryDirectory() as temp:
+            archive = builder.build(source, source.parent / "LICENSE", Path(temp))
+            self.assertEqual(archive.name, filename)
+            sums = (Path(temp) / "SHA256SUMS").read_text()
+            with zipfile.ZipFile(archive) as outer:
+                for guide in ("README.md", "README.ru.md"):
+                    doc = outer.read(guide).decode("utf-8")
+                    self.assertIn(f"# Orbit Fleet · {version}", doc)
+                    self.assertIn(f"unzip {filename}", doc)
+                    checksum_pattern = doc.split("grep -E '", 1)[1].split("'", 1)[0]
+                    self.assertEqual(len(re.findall(checksum_pattern, sums, re.MULTILINE)), 1)
+                    self.assertIn(filename.replace(".", r"\."), checksum_pattern)
+                    self.assertIn(f"Orbit Fleet {version}", (source.parent / guide).read_text(encoding="utf-8"))
+                with zipfile.ZipFile(io.BytesIO(outer.read("orbit-fleet.pyz"))) as inner:
+                    html = inner.read("orbitfleet/web/index.html").decode("utf-8")
+                    self.assertIn(f"<title>Orbit Fleet {version}</title>", html)
+                    self.assertIn("ORBIT • 7.1.0 BETA", html)
+
     def test_release_contains_only_allowlisted_files_and_is_reproducible(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -45,6 +70,36 @@ class PackageTest(unittest.TestCase):
             self.assertEqual((root / "a" / "SHA256SUMS").read_text(),
                              (root / "b" / "SHA256SUMS").read_text())
             self.assertIn(a.name, (root / "a" / "SHA256SUMS").read_text())
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "uses Linux per-process file-size quota")
+    def test_failed_rebuild_keeps_previous_distribution(self):
+        source = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / "Выпуск Fleet"
+            archive = builder.build(source, source.parent / "LICENSE", output)
+            files = [archive, output / "orbit-fleet.pyz", output / "SHA256SUMS"]
+            before = {p: p.read_bytes() for p in files}
+            # A real per-file quota catches failures writing both an inner
+            # application and the (larger) distribution ZIP, with no full disk.
+            inner_size = len(before[files[1]])
+            self.assertGreater(len(before[archive]), inner_size)
+            script = (
+                "import resource,runpy,signal,sys;"
+                "cap=int(sys.argv.pop(1));sys.argv.pop(0);"
+                "signal.signal(signal.SIGXFSZ,signal.SIG_IGN);"
+                "resource.setrlimit(resource.RLIMIT_FSIZE,(cap,cap));"
+                "runpy.run_path(sys.argv[0],run_name='__main__')"
+            )
+            for cap in (inner_size // 2, inner_size):
+                with self.subTest(cap=cap):
+                    proc = subprocess.run([sys.executable, "-B", "-c", script, str(cap),
+                                           str(source / "build.py"), "--out", str(output)],
+                                          capture_output=True, timeout=15)
+                    self.assertNotEqual(proc.returncode, 0)
+                    self.assertIn(b"Errno 27", proc.stderr)
+                    self.assertEqual({p: p.read_bytes() == before[p] for p in files},
+                                     {p: True for p in files})
+                    self.assertEqual(set(output.iterdir()), set(files))
 
     def test_missing_source_fails_before_writing_archive(self):
         with tempfile.TemporaryDirectory() as temp:

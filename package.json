@@ -4,7 +4,7 @@
   "description": "Test-only dependencies for Orbit Web's synthetic browser fixtures.",
   "scripts": {
     "test": "node --test tests/*.test.cjs",
-    "test:browser": "node tests/browser-smoke.cjs && node tests/demo-browser.cjs && node tests/pages-browser.cjs && node tests/native-facets-browser.cjs && node tests/native-worksheet-browser.cjs",
+    "test:browser": "node tests/browser-smoke.cjs && node tests/demo-browser.cjs && node tests/pages-browser.cjs && node tests/native-facets-browser.cjs && node tests/native-worksheet-browser.cjs && node tests/mobile-stock-browser.cjs && node tests/mobile-accessibility-browser.cjs",
     "install:chromium": "playwright-core install chromium"
   },
   "devDependencies": {

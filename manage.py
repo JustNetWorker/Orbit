@@ -19,11 +19,11 @@ RELEASE = Path(__file__).resolve().parent
 PUBLIC = "orbit-public.html"
 WEB_DIR = "usr/share/pve-manager/js"
 BACKUPS = "var/lib/orbit-web"
-VERSION = "6.9.3"
-PREVIOUS_VERSION = "6.9.2"
-# Exact intended 6.9.2 candidate dist/orbit.html at 439ec4658dc79251172b3fd22f75adb12ca2244e.
+VERSION = "6.10.0"
+PREVIOUS_VERSION = "6.9.3"
+# Exact intended 6.9.3 candidate dist/orbit.html at 150e3c659fe9c4a4e637dfee78b090bd0d124756.
 # Publication must verify that the predecessor was published with these identical bytes.
-PREVIOUS = "c5e6181638932c7090cc10af76459cd29414f45973aaedb3710d90d023ca686e"
+PREVIOUS = "2b90379213cd2ff47cfc2878a7985ab05dd470e72f8e90711855c8fc39af4d2c"
 MARKER = f'<meta name="orbit-release" content="{VERSION}">'.encode("ascii")
 MAX_PAGE = 4_000_000
 

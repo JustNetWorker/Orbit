@@ -2,11 +2,11 @@
 <html lang="ru" data-mode="light" data-accent="blue">
 <head>
   <meta charset="utf-8">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-boIyJU0HuIanyvFom9IyHsw0AL7gjFM7iTJL/IQOjn4='; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-6vQ+mRCRITGFJXwykFttcUHgcwa1etL+T1bksTj7QSc='; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-src 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="referrer" content="no-referrer">
   <link rel="icon" href="data:,">
-  <title>Orbit 6.9.3 · DEMO</title>
+  <title>Orbit 6.10.0 · DEMO</title>
   <style>
 /* A self-contained palette. No theme or asset is inherited from an installation. */
 :root {
@@ -507,7 +507,7 @@ fieldset .seg button { flex: 1; height: 39px; }
             <ellipse cx="18" cy="18" rx="18" ry="6" transform="rotate(-32 18 18)"/>
             <circle cx="30" cy="7" r="3.5" class="satellite"/>
           </svg>
-          Orbit <small>6.9.3</small>
+          Orbit <small>6.10.0</small>
         </strong>
         <span class="badge">DEMO</span>
         <span class="synthetic" data-word="synthetic"></span>
@@ -609,7 +609,7 @@ fieldset .seg button { flex: 1; height: 39px; }
       </div>
       <div id="devices"></div>
     </section>
-    <footer><span>Orbit Web 6.9.3</span><span data-word="boundaries"></span></footer>
+    <footer><span>Orbit Web 6.10.0</span><span data-word="boundaries"></span></footer>
   </main>
 
   <dialog id="guest-card" aria-labelledby="guest-name">
@@ -805,7 +805,7 @@ fieldset .seg button { flex: 1; height: 39px; }
   }
   function renderPage() {
     $('h1').textContent = page === 'drivers' ? tr('Центр драйверов', 'Driver Center') : word(page);
-    document.title = $('h1').textContent + ' · Orbit 6.9.3 DEMO';
+    document.title = $('h1').textContent + ' · Orbit 6.10.0 DEMO';
     for (const button of all('[data-page]')) {
       const current = page === button.dataset.page;
       if (current) button.setAttribute('aria-current', 'page');

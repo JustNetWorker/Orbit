@@ -2,8 +2,8 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="orbit-release" content="6.9.3">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="orbit-release" content="6.10.0">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="same-origin">
 <title>Orbit · Proxmox VE</title>
 <link rel="icon" href="data:,">
@@ -30,6 +30,7 @@ body.ready iframe{min-width:1000px}
 @media(max-width:610px){body.ready.ops64-mobile #workspace{min-width:0}}
 [hidden]{display:none!important}
 @media(max-width:610px){header{flex-wrap:wrap;gap:6px}#message{order:3;flex:100%}}
+/* ORBIT_MOBILE_CSS */
 </style>
 </head>
 <body>
@@ -39,6 +40,7 @@ body.ready iframe{min-width:1000px}
  <select hidden id="cluster-node" aria-label="Узел Proxmox"></select>
  <button type="button" id="orbit-language">EN</button>
  <a href="/" target="_blank" rel="noopener noreferrer">Открыть Proxmox отдельно ↗</a>
+ <a href="?view=mobile" id="orbit-mobile-link">Мобильный Orbit ↗</a>
  <span id="language-notice" role="status" hidden></span>
 </header>
 <section><iframe title="Proxmox VE" id="workspace" allowfullscreen></iframe></section>
@@ -47,6 +49,7 @@ body.ready iframe{min-width:1000px}
 'use strict'
 /* ORBIT_LOCALE_SOURCE */
 /* ORBIT_SETTINGS_SOURCE */
+/* ORBIT_MOBILE_SOURCE */
 const source=/* ORBIT_PANEL_SOURCE */
 const frame=document.querySelector('#workspace')
 const status=document.querySelector('#message')
@@ -73,6 +76,7 @@ function localize(){
  switcher.title=tr('Переключить на английский','Switch to Russian')
  switcher.setAttribute('aria-label',switcher.title)
  bar.querySelector('a').textContent=tr('Открыть Proxmox отдельно ↗','Open Proxmox separately ↗')
+ document.querySelector('#orbit-mobile-link').textContent=tr('Мобильный Orbit ↗','Mobile Orbit ↗')
  nodeSelect.setAttribute('aria-label',tr('Узел Proxmox','Proxmox node'))
  if(nodeSelect.options.length)nodeSelect.options[0].text=tr('Выберите узел…','Select a node…')
  status.textContent=tr(...message)
@@ -101,6 +105,11 @@ if(!supported){
  show('Откройте страницу Orbit напрямую по HTTPS по адресу /pve2/js/orbit-public.html.',
       'Open Orbit directly over HTTPS at /pve2/js/orbit-public.html.')
  return
+}
+
+if(OrbitMobile.shouldOpen(window)){
+ bar.hidden=true;frame.parentElement.hidden=true
+ OrbitMobile.mount({language});return
 }
 
 function clearDiscovery(){

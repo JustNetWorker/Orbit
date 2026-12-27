@@ -77,61 +77,147 @@ const OrbitMobile=(()=>{
   const btn=(label,fn)=>{const x=el('button','om-button',label);x.type='button';x.addEventListener('click',fn);return x};
   const main=el('main','om-shell');main.id='orbit-mobile';d.body.classList.add('orbit-mobile-view');d.body.append(main);
   let tab='overview',node='',filter='',type='',epoch=0,controller=null,timer=null,expiry=null,view=null,taskRows=null,taskState='not-requested',state='idle',updated=0,acceptedMono=0,acceptedWall=0;
-  const top=el('header','om-top'),brand=el('div','om-brand','◉ Orbit'),actions=el('div','om-actions'),lang=btn('EN',()=>{language.toggle();d.documentElement.lang=language.value;refresh()});
+  const top=el('header','om-top'),brand=el('div','om-brand'),actions=el('div','om-actions'),lang=btn('EN',()=>{language.toggle();d.documentElement.lang=language.value;refresh()});
+  const mark=el('span','','◉ ');mark.setAttribute('aria-hidden','true');brand.append(mark,el('span','','Orbit'));
   const refreshButton=btn('↻',()=>refresh());refreshButton.dataset.mobileRefresh='';const link=el('a','om-link');link.href='/';link.target='_blank';link.rel='noopener noreferrer';
+  // Opening the native UI may change accounts without hiding this window.
+  // Invalidate the snapshot *and* pending reads before following the link.
+  link.addEventListener('click',()=>blank('idle'));
+  link.addEventListener('auxclick',e=>{if(e.button===1)blank('idle')});
   top.append(brand,actions);actions.append(lang,refreshButton,link);
   const heading=el('section','om-heading'),title=el('h1'),scope=el('p','om-sub'),notice=el('p','om-state');notice.setAttribute('role','status');heading.append(title,scope,notice);
+  title.tabIndex=-1;
   const content=el('section','om-content'),nav=el('nav','om-nav');nav.setAttribute('aria-label','Orbit');
-  for(const id of ['overview','guests','tasks']){const b=btn('',()=>{tab=id;refresh()});b.dataset.mobileTab=id;nav.append(b)}
+  for(const id of ['overview','guests','tasks']){
+   const b=btn('',()=>{tab=id;refresh();main.scrollIntoView?.({block:'start'});title.focus?.({preventScroll:true})});
+   b.dataset.mobileTab=id;nav.append(b);
+  }
+  // Keep the native select mounted so a keyboard change does not drop focus.
+  // Only the control survives a refresh. Its private options never do.
+  const picker=el('select','om-select om-picker');
+  picker.onchange=()=>{if(state==='fresh'){node=picker.value;refresh()}};
   // Keep the search shell mounted across data refresh/expiry; only private rows are purged.
   const guestPane=el('section','om-content'),tools=el('div','om-filter'),search=el('input','om-select'),select=el('select','om-select'),list=el('div','om-list');
-  search.type='search';tools.append(search,select);guestPane.append(tools,list);
+  const matches=el('p','om-sub');matches.setAttribute('role','status');
+  const searchLabel=el('label','om-sub'),typeLabel=el('label','om-sub');
+  const searchField=el('div','om-field'),typeField=el('div','om-field');
+  search.type='search';search.id=searchLabel.htmlFor='om-search';select.id=typeLabel.htmlFor='om-type';
+  searchField.append(searchLabel,search);typeField.append(typeLabel,select);
+  tools.append(searchField,typeField);guestPane.append(tools,matches,list);
   for(const [v,label] of [['',''],['qemu','VM'],['lxc','CT']]){const opt=el('option','',label);opt.value=v;select.append(opt)}
   search.oninput=()=>{filter=search.value;drawGuests()};select.onchange=()=>{type=select.value;drawGuests()};
-  main.append(top,heading,content,guestPane,nav);
+  main.append(top,heading,picker,content,guestPane,nav);
+  // Browser focus scrolling does not always account for the fixed bottom bar.
+  function revealFocus(){
+   const target=d.activeElement;
+   if(!target||!main.contains(target)||nav.contains(target))return;
+   const r=target.getBoundingClientRect(),viewport=globalThis.visualViewport;
+   const bottom=Math.min(nav.getBoundingClientRect().top,viewport?viewport.offsetTop+viewport.height:innerHeight);
+   if(r.bottom+5>bottom)globalThis.scrollBy(0,Math.ceil(r.bottom+5-bottom));
+  }
+  main.addEventListener('focusin',revealFocus);
+  addEventListener('resize',revealFocus);
+  globalThis.visualViewport?.addEventListener('resize',revealFocus);
+  // With enlarged text the navigation can wrap to multiple lines.
+  if(typeof ResizeObserver!=='undefined')new ResizeObserver(()=>{
+   main.style.setProperty('--om-nav-height',Math.ceil(nav.getBoundingClientRect().height)+'px');
+   revealFocus();
+  }).observe(nav);
   function blank(next){
    epoch++;controller?.abort();controller=null;clearTimeout(timer);clearTimeout(expiry);timer=expiry=null;
-   view=null;taskRows=null;taskState='not-requested';updated=acceptedMono=acceptedWall=0;state=next;filter=type='';if(next!=='loading')node='';content.replaceChildren();list.replaceChildren();search.value=select.value='';paint();return epoch;
+   view=null;taskRows=null;taskState='not-requested';updated=acceptedMono=acceptedWall=0;state=next;filter=type='';if(next!=='loading')node='';content.replaceChildren();list.replaceChildren();matches.textContent='';search.value=select.value='';paint();return epoch;
   }
   function statusLabel(v){return ({online:tr('В сети','Online'),offline:tr('Недоступен','Offline'),running:tr('Работает','Running'),stopped:tr('Выключена','Stopped'),paused:tr('Пауза','Paused'),suspended:tr('Приостановлена','Suspended')})[v]||tr('Неизвестно','Unknown')}
   const pct=x=>x===null?'—':Math.round(x*100)+'%';
   const ram=r=>r.mem===null||r.maxmem===null?'—':pct(r.mem/r.maxmem);
-  function card(label,value,attr){const x=el('article','om-card'),n=el('strong','om-value',value);if(attr)n.dataset[attr]='';x.append(el('span','om-sub',label),n);return x}
+  function metric(value){
+   if(value!=='—')return el('span','',value);
+   const missing=el('span'),dash=el('span','','—');dash.setAttribute('aria-hidden','true');
+   missing.append(dash,el('span','om-sr',tr('нет данных','unavailable')));return missing;
+  }
+  function card(label,value,attr){const x=el('article','om-card'),n=el('strong','om-value');n.append(metric(value));if(attr)n.dataset[attr]='';x.append(el('span','om-sub',label),n);return x}
   function stillFresh(){return state==='fresh'&&performance.now()>=acceptedMono&&performance.now()-acceptedMono<16000&&Date.now()>=acceptedWall&&Date.now()-acceptedWall<16000}
   function drawGuests(){
    list.replaceChildren();if(!view||tab!=='guests')return;
    if(!stillFresh()){blank('expired');return}
    for(const g of view.guests.filter(g=>(!type||g.type===type)&&(!filter||(g.name+' '+g.vmid).toLowerCase().includes(filter.toLowerCase())))){
-    const x=el('article','om-card om-guest');x.dataset.mobileGuest=g.id;const top=el('div','om-row');top.append(el('strong','',g.name),el('span','om-pill',g.isTemplate?tr('Шаблон','Template'):g.runningUnconfirmed?tr('Работает по данным PVE, не подтверждено','Running reported by PVE, unconfirmed'):statusLabel(g.status)));x.append(top,el('p','om-sub',(g.type==='qemu'?'VM':'CT')+' '+g.vmid+' · '+g.node+(g.nodeVisible?'':tr(' (узел не виден)',' (node not visible)'))),el('p','om-sub','CPU '+pct(g.cpu)+' · RAM '+ram(g)));list.append(x);
+    const x=el('article','om-card om-guest');x.dataset.mobileGuest=g.id;
+    const top=el('div','om-row'),usage=el('p','om-sub');
+    top.append(el('h2','',g.name),el('span','om-pill',g.isTemplate?tr('Шаблон','Template'):g.runningUnconfirmed?tr('Работает по данным PVE, не подтверждено','Running reported by PVE, unconfirmed'):statusLabel(g.status)));
+    usage.append(el('span','','CPU '),metric(pct(g.cpu)),el('span','',' · RAM '),metric(ram(g)));
+    x.append(top,el('p','om-sub',(g.type==='qemu'?'VM':'CT')+' '+g.vmid+' · '+g.node+(g.nodeVisible?'':tr(' (узел не виден)',' (node not visible)'))),usage);list.append(x);
    }
-   if(!list.children.length)list.append(el('p','om-sub',tr('Нет видимых совпадений','No visible matches')));
+   const count=list.children.length;
+   const result=!view.guests.length?tr('Нет видимых гостей','No visible guests'):!count?tr('Нет видимых совпадений','No visible matches'):tr('Видимых совпадений: ','Visible matches: ')+count;
+   if(matches.textContent!==result)matches.textContent=result;
+  }
+  function paintPicker(){
+   const focused=d.activeElement===picker;
+   picker.replaceChildren();
+   if(tab==='guests'||(!view?.nodes.length&&!(focused&&state==='loading'))){
+    if(focused&&!d.hidden)refreshButton.focus();
+    picker.hidden=true;picker.removeAttribute('aria-label');picker.removeAttribute('aria-busy');return;
+   }
+   picker.hidden=false;
+   picker.setAttribute('aria-label',tab==='tasks'?tr('Узел задач','Task node'):tr('Узел','Node'));
+   if(!view){
+    picker.setAttribute('aria-busy','true');picker.append(el('option','',tr('Загрузка…','Loading…')));return;
+   }
+   picker.removeAttribute('aria-busy');
+   for(const n of view.nodes){
+    const o=el('option','',tab==='tasks'?n.node:n.node+' · '+statusLabel(n.status));o.value=n.node;picker.append(o);
+   }
+   picker.value=node;
+  }
+  function snapshotDetail(){
+   if(tab==='overview'&&!view.nodes.length)return view.guests.length?tr('Нет видимых узлов.','No visible nodes.'):tr('Нет видимых узлов и гостей.','No visible nodes or guests.');
+   if(tab!=='tasks')return '';
+   if(taskState==='not-requested')return tr('Нет видимого узла. Архив не запрашивался.','No visible node. Archive not requested.');
+   if(taskState==='unavailable')return tr('Архив задач недоступен.','Task archive unavailable.')+(view.nodes.length>1?tr(' Выберите другой видимый узел.',' Select another visible node.'):'');
+   if(taskRows?.ignored)return tr('Неполных записей без результата: ','Unsupported incomplete entries: ')+taskRows.ignored;
+   return taskRows?.length?tr('Видимых записей архива: ','Visible archive entries: ')+taskRows.length:tr('Нет видимых записей архива','No visible archive entries');
   }
   function paint(){
-   lang.textContent=tr('EN','RU');lang.setAttribute('aria-label',tr('Переключить язык','Switch language'));
+   lang.textContent=tr('EN','RU');lang.setAttribute('aria-label',tr('EN · Переключить на английский','RU · Switch to Russian'));
    refreshButton.setAttribute('aria-label',tr('Обновить','Refresh'));link.textContent=tr('Proxmox ↗','Proxmox ↗');link.setAttribute('aria-label',tr('Открыть Proxmox отдельно для входа и управления','Open Proxmox separately to sign in and manage'));
-   guestPane.hidden=tab!=='guests';content.hidden=tab==='guests';search.placeholder=tr('Поиск имени или VMID','Search name or VMID');search.setAttribute('aria-label',tr('Поиск гостей','Search guests'));select.setAttribute('aria-label',tr('Тип гостя','Guest type'));select.children[0].textContent=tr('Все','All');
-   const names={overview:tr('Обзор','Overview'),guests:tr('Гости','Guests'),tasks:tr('Задачи','Tasks')};title.textContent=names[tab];scope.textContent=tr('Только чтение · доступные через Proxmox данные','Read only · data visible through Proxmox');
+   guestPane.hidden=tab!=='guests';content.hidden=tab==='guests';
+   search.placeholder=tr('Имя или VMID','Name or VMID');
+   searchLabel.textContent=tr('Поиск гостей','Search guests');typeLabel.textContent=tr('Тип гостя','Guest type');
+   search.setAttribute('aria-label',searchLabel.textContent);select.setAttribute('aria-label',typeLabel.textContent);
+   select.children[0].textContent=tr('Все','All');
+   const names={overview:tr('Обзор','Overview'),guests:tr('Гости','Guests'),tasks:tr('Задачи','Tasks')};
+   if(title.textContent!==names[tab])title.textContent=names[tab];
+   scope.textContent=tr('Только чтение · доступные через Proxmox данные','Read only · data visible through Proxmox');
    for(const b of nav.children){b.textContent=names[b.dataset.mobileTab];if(b.dataset.mobileTab===tab)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}
    notice.dataset.mobileState=state;
-   notice.textContent=({idle:tr('Обновите данные.','Refresh data.'),loading:tr('Читаю Proxmox…','Reading Proxmox…'),fresh:tr('Снимок: ','Snapshot: ')+new Date(updated).toLocaleTimeString(),denied:tr('Нет доступного сеанса или прав. Войдите штатно в Proxmox и обновите.','No available session or permission. Sign in through Proxmox, then refresh.'),invalid:tr('Некорректный ответ API. Данные не показаны.','Invalid API response. Data not displayed.'),error:tr('Данные недоступны. Обновите позже.','Data unavailable. Refresh later.'),expired:tr('Снимок истёк. Обновите данные.','Snapshot expired. Refresh data.')})[state]||'';
-   if(state!=='fresh'||!view)return;
+   const detail=state==='fresh'&&view?snapshotDetail():'';
+   notice.textContent=({
+    idle:tr('Обновите данные.','Refresh data.'),
+    loading:tr('Читаю Proxmox…','Reading Proxmox…'),
+    fresh:tr('Снимок: ','Snapshot: ')+new Date(updated).toLocaleTimeString(language.value)+(detail?' · '+detail:''),
+    denied:tr('Нет доступного сеанса или прав. Войдите штатно в Proxmox и обновите.','No available session or permission. Sign in through Proxmox, then refresh.'),
+    invalid:tr('Некорректный ответ API. Данные не показаны.','Invalid API response. Data not displayed.'),
+    error:tr('Данные недоступны. Обновите позже.','Data unavailable. Refresh later.'),
+    expired:tr('Снимок истёк. Обновите данные.','Snapshot expired. Refresh data.')
+   })[state]||'';
+   paintPicker();
+   if(state!=='fresh'||!view){revealFocus();return}
    content.replaceChildren();
    if(tab==='overview'){
     const grid=el('div','om-grid'),selected=view.nodes.find(n=>n.node===node);
     grid.append(card('CPU',selected?pct(selected.cpu):'—','mobileCpu'),card('RAM',selected?ram(selected):'—'),card(tr('Работают по данным PVE (видимые)','Running reported by PVE (visible)'),String(view.runningGuests)),card(tr('Шаблоны (видимые)','Templates (visible)'),String(view.templates)),card(tr('Видимые гости и шаблоны','Visible guests and templates'),String(view.guests.length)),card(tr('Видимые узлы','Visible nodes'),String(view.nodes.length)));
     content.append(grid);
-    if(view.nodes.length){const picker=el('select','om-select');picker.setAttribute('aria-label',tr('Узел','Node'));for(const n of view.nodes){const o=el('option','',n.node+' · '+statusLabel(n.status));o.value=n.node;picker.append(o)}picker.value=node;picker.onchange=()=>{node=picker.value;refresh()};content.append(picker)}
    }else if(tab==='guests'){
     drawGuests();
    }else{
-    if(view.nodes.length){const picker=el('select','om-select');picker.setAttribute('aria-label',tr('Узел задач','Task node'));for(const n of view.nodes){const o=el('option','',n.node);o.value=n.node;picker.append(o)}picker.value=node;picker.onchange=()=>{node=picker.value;refresh()};content.append(picker)}
     content.append(el('p','om-sub',tr('Архив за 24 часа, не более 50 записей выбранного узла.','Archive for 24 hours, up to 50 entries for the selected node.')));
-    for(const t of taskRows||[]){const c=el('article','om-card');const row=el('div','om-row');row.append(el('strong','',t.type),el('span','om-pill',t.outcome==='ok'?tr('Успешно','Succeeded'):t.outcome==='warning'?tr('Предупреждения','Warnings'):tr('Исход неизвестен','Unknown outcome')));c.append(row,el('p','om-sub',new Date(t.end*1000).toLocaleString()));content.append(c)}
-    if(taskState==='not-requested')content.append(el('p','om-sub',tr('Нет видимого узла. Архив не запрашивался.','No visible node. Archive not requested.')));
-    else if(taskState==='unavailable')content.append(el('p','om-sub',tr('Архив задач недоступен. Выберите другой видимый узел.','Task archive unavailable. Select another visible node.')));
-    else if(taskRows?.ignored)content.append(el('p','om-sub',tr('Неполных записей без результата: ','Unsupported incomplete entries: ')+taskRows.ignored));
-    else if(taskRows?.length===0)content.append(el('p','om-sub',tr('Нет видимых записей архива','No visible archive entries')));
+    for(const t of taskRows||[]){
+     const c=el('article','om-card'),row=el('div','om-row');
+     row.append(el('h2','',t.type),el('span','om-pill',t.outcome==='ok'?tr('Успешно','Succeeded'):t.outcome==='warning'?tr('Предупреждения','Warnings'):tr('Исход неизвестен','Unknown outcome')));
+     c.append(row,el('p','om-sub',new Date(t.end*1000).toLocaleString(language.value)));content.append(c);
+    }
    }
+   revealFocus();
   }
   async function get(path,c){
    // The only dynamic endpoint is constructed by taskPath() from visible validated nodes.

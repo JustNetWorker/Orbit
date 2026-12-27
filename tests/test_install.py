@@ -24,7 +24,7 @@ DPKG = ("Package: unrelated\nVersion: 8.0\nDescription: mentions pve-manager\n"
         " Package: pve-manager\n\nPackage: pve-manager\n"
         "Status: install ok installed\nVersion: 9.0.4\n")
 OLD = b"synthetic old page" * 100
-NEW = b'<meta name="orbit-release" content="6.9.1">' + b"synthetic new page" * 100
+NEW = b'<meta name="orbit-release" content="6.9.2">' + b"synthetic new page" * 100
 DEMO = b"synthetic standalone demo"
 
 
@@ -51,12 +51,12 @@ class InstallTests(unittest.TestCase):
             if path.is_dir():
                 path.chmod(0o755)
         self.root.chmod(0o755)
-        self.backup = self.root / "var/lib/orbit-web/before-6-9.html"
+        self.backup = self.root / "var/lib/orbit-web/before-6-9-2.html"
         self.dist = self.base / "release/dist"
         self.dist.mkdir(parents=True)
         self.package()
-        # A tiny deterministic stand-in avoids bundling the previous distribution.
-        # Only the migration tests substitute the accepted 6.9 digest.
+        # Fast failure-path checks use synthetic files. The packaged end-to-end
+        # regression in test_exact_migration.py uses the real predecessor and pin.
         change = patch.object(manager, "RELEASE", self.dist.parent)
         change.start()
         self.addCleanup(change.stop)
@@ -66,7 +66,7 @@ class InstallTests(unittest.TestCase):
         self.assertFalse(list(self.root.rglob(".orbit-stage-*")))
 
     def package(self, *, page=NEW, raw=None, **changes):
-        manifest = {"version": "6.9.1", "pve_major": 9, "asset": "orbit.html", "sha256": sha(page)}
+        manifest = {"version": "6.9.2", "pve_major": 9, "asset": "orbit.html", "sha256": sha(page)}
         manifest.update(changes)
         files = {"orbit.html": page, "orbit-demo.html": DEMO,
                  "manifest.json": raw if raw is not None else json.dumps(manifest).encode()}
@@ -75,7 +75,7 @@ class InstallTests(unittest.TestCase):
         sums = "".join(f"{sha(data)}  {name}\n" for name, data in files.items())
         (self.dist / "SHA256SUMS").write_text(sums)
 
-    def invoke(self, action, *, root=None, backup="before-6-9", expected=sha(NEW)):
+    def invoke(self, action, *, root=None, backup="before-6-9-2", expected=sha(NEW)):
         args = [action]
         if action != "check" or root is not None:
             args += ["--root", str(root if root is not None else self.root)]
@@ -113,10 +113,10 @@ class InstallTests(unittest.TestCase):
 
         self.assertIn("verified", run("check"))
         self.assertIn("absent", run("status"))
-        self.assertIn("Installed Orbit 6.9.1.", run("install"))
+        self.assertIn("Installed Orbit 6.9.2.", run("install"))
         self.assertEqual(self.public.read_bytes(), NEW)
         self.assertEqual(stat.S_IMODE(self.public.stat().st_mode), 0o644)
-        self.assertIn("Verified Orbit 6.9.1", run("status"))
+        self.assertIn("Verified Orbit 6.9.2", run("status"))
         self.assertIn("unverified", self.invoke("status", expected=None))
         run("install", False)
         run("uninstall")
@@ -125,8 +125,8 @@ class InstallTests(unittest.TestCase):
 
     def test_explicit_migration_and_rollback_without_distribution(self):
         self.legacy(save=False)
-        self.assertIn("6.9", self.invoke("status", expected=None))
-        with self.assertRaisesRegex(ValueError, r"verified Orbit 6\.9\.1\."):
+        self.assertIn("Verified Orbit 6.9.1.", self.invoke("status", expected=None))
+        with self.assertRaisesRegex(ValueError, r"verified Orbit 6\.9\.2\."):
             self.invoke("uninstall")
         self.refuse("rollback")
         self.refuse("update")
@@ -153,7 +153,7 @@ class InstallTests(unittest.TestCase):
         self.assertIn("Orbit public page absent", self.invoke("check", root=self.root))
         self.assertEqual(list(self.web.iterdir()), [self.stock])
         self.legacy(save=False)
-        self.assertIn("Verified Orbit 6.9", self.invoke("check", root=self.root))
+        self.assertIn("Verified Orbit 6.9.1.", self.invoke("check", root=self.root))
         self.assertFalse(self.backup.parent.exists())
         self.pve.write_text(DPKG.replace("9.0.4", "8.0.4"))
         self.refuse("check", root=self.root)
@@ -169,14 +169,14 @@ class InstallTests(unittest.TestCase):
             with self.subTest(data=data[:16]):
                 self.public.write_bytes(data)
                 for action in ("status", "install", "backup", "update", "rollback", "uninstall"):
-                    self.refuse(action, backup="other" if action == "backup" else "before-6-9")
+                    self.refuse(action, backup="other" if action == "backup" else "before-6-9-2")
                     self.assertEqual(self.public.read_bytes(), data)
         self.assertEqual(list(self.backup.parent.iterdir()), [self.backup])
         self.assertEqual(self.backup.read_bytes(), OLD)
 
-    def test_expected_6_9_digest_is_pinned_before_migration(self):
+    def test_expected_6_9_1_digest_is_pinned_before_migration(self):
         self.assertEqual(manager.PREVIOUS,
-                         "1d853d72d7f6d6942a10355c78cb708802e9682766a6db4dcf90e20ba9d920ad")
+                         "c94a23f95da7c93405587f21a3931184b2102e27c8c73f627ec4c93f5481b8a8")
         self.public.write_bytes(OLD)
         self.public.chmod(0o644)
         self.refuse("backup")
@@ -192,7 +192,7 @@ class InstallTests(unittest.TestCase):
         self.refuse("install", expected=sha(OLD))  # trusted digest alone lacks the marker
         for changes in ({"pve_major": 8}, {"pve_major": 9.0}, {"version": "7.0"},
                         {"asset": "../orbit.html"}, {"sha256": sha(DEMO)}, {"extra": True},
-                        {"raw": b'{"version":"6.9.1","version":"6.9.1"}'}, {"raw": b"{"}):
+                        {"raw": b'{"version":"6.9.2","version":"6.9.2"}'}, {"raw": b"{"}):
             with self.subTest(changes=changes):
                 self.package(**changes)
                 self.refuse("install")

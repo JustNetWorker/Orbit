@@ -721,7 +721,11 @@ function updateInfo(){
  setLabel($('#sh-inspect'),split?tr('Сначала отключите разделение экрана','Turn off split view first'):tr('Показатели узла','Node metrics'))
  if(!show)return
  const m=metrics,fmt=(n,u,precision=1)=>Number.isFinite(n)?Number(n.toFixed(precision)).toLocaleString(language.value)+' '+u:'—'
- const data=[['CPU',fmt(100*m.load,'%'),m.load,'#579aff'],[tr('ОЗУ','RAM'),fmt(m.used/1073741824,tr('ГиБ','GiB'),2),m.used/m.ram,'#ae83fa'],[tr('CPU · макс.','CPU · max.'),fmt(m.temp,'°C')],['GPU',fmt(m.gpu,'°C')],[tr('Частота','Frequency'),fmt(m.mhz/1000,tr('ГГц','GHz'),2)],['CPU Package',fmt(m.watts,tr('Вт','W'))]]
+ const scale=(value,factor)=>Number.isFinite(value)?value*factor:null
+ const load=Number.isFinite(m.load)&&m.load>=0&&m.load<=1?m.load:null
+ const used=Number.isFinite(m.used)&&m.used>=0?m.used:null
+ const ramRatio=used!==null&&Number.isFinite(m.ram)&&m.ram>0&&used<=m.ram?used/m.ram:null
+ const data=[['CPU',fmt(scale(load,100),'%'),load,'#579aff'],[tr('ОЗУ','RAM'),fmt(scale(used,1/1073741824),tr('ГиБ','GiB'),2),ramRatio,'#ae83fa'],[tr('CPU · макс.','CPU · max.'),fmt(m.temp,'°C')],['GPU',fmt(m.gpu,'°C')],[tr('Частота','Frequency'),fmt(scale(m.mhz,1/1000),tr('ГГц','GHz'),2)],['CPU Package',fmt(m.watts,tr('Вт','W'))]]
  $('#sh-readings').innerHTML=data.map(([label,val,frac,c])=>`<div class="sh-read"><span>${label}</span><b>${val}</b></div>${Number.isFinite(frac)?`<div class="sh-gauge"><div style="background:${c};width:${Math.max(0,Math.min(100,frac*100))}%"></div></div>`:''}`).join('')
  text($('.sh-note'),m.stale?tr('Нет связи с API. Обновляю данные…','API unavailable. Refreshing…'):
       m.stream||tr('Доступны только штатные показатели Proxmox.','Only native Proxmox metrics are available.'))

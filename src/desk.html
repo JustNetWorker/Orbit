@@ -297,15 +297,24 @@ body.dark{--metric-cpu:#63adff;--metric-ram:#ae8bff;--metric-disk:#fbb56b;--metr
  .overview button,.grid footer button,.grid .controls button{min-height:44px}
  .is-monitor .headingLine select,.is-monitor.dark .headingLine select{min-height:44px}
 }
+#guest-facets{display:flex;align-items:flex-end;flex-wrap:wrap;gap:8px 12px;margin:6px 0 12px}
+#guest-facets label{display:grid;gap:4px;min-width:0;max-width:100%;font-size:12px}
+#guest-facets select{min-width:0;width:clamp(10rem,18vw,17rem);max-width:100%;padding:7px;border-radius:8px}
+#guest-results{margin:8px 0 12px;color:var(--m);font-size:13px}
+@media(max-width:610px){
+ #guest-facets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ #guest-facets select{width:100%;min-height:44px}
+ #facet-reset{min-height:44px;grid-column:span 2;justify-self:start}
+}
 /* ORBIT_RELEASE_CSS */
 </style>
 <aside></aside><main></main><dialog></dialog><div hidden id="toast"></div>
 <script>
 /* ORBIT_DESK_LOCALE */
 const icons={"activity": "<svg\n  class=\"lucide lucide-activity\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\" />\n</svg>", "arrow-up-right": "<svg\n  class=\"lucide lucide-arrow-up-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M7 7h10v10\" />\n  <path d=\"M7 17 17 7\" />\n</svg>", "binary": "<svg\n  class=\"lucide lucide-binary\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect x=\"14\" y=\"14\" width=\"4\" height=\"6\" rx=\"2\" />\n  <rect x=\"6\" y=\"4\" width=\"4\" height=\"6\" rx=\"2\" />\n  <path d=\"M6 20h4\" />\n  <path d=\"M14 10h4\" />\n  <path d=\"M6 14h2v6\" />\n  <path d=\"M14 4h2v6\" />\n</svg>", "box": "<svg\n  class=\"lucide lucide-box\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\" />\n  <path d=\"m3.3 7 8.7 5 8.7-5\" />\n  <path d=\"M12 22V12\" />\n</svg>", "bridge": "<svg\n  class=\"lucide lucide-bridge\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 9.728V16\" />\n  <path d=\"M14 9.728V16\" />\n  <path d=\"M18 20V4\" />\n  <path d=\"m22 11-4-4A7.5 7.5 0 0 1 6 7l-4 4\" />\n  <path d=\"M22 16H2\" />\n  <path d=\"M6 20V4\" />\n</svg>", "bus": "<svg\n  class=\"lucide lucide-bus\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 6v6\" />\n  <path d=\"M15 6v6\" />\n  <path d=\"M2 12h19.6\" />\n  <path d=\"M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3\" />\n  <circle cx=\"7\" cy=\"18\" r=\"2\" />\n  <path d=\"M9 18h5\" />\n  <circle cx=\"16\" cy=\"18\" r=\"2\" />\n</svg>", "check": "<svg\n  class=\"lucide lucide-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20 6 9 17l-5-5\" />\n</svg>", "circle-stop": "<svg\n  class=\"lucide lucide-circle-stop\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <rect x=\"9\" y=\"9\" width=\"6\" height=\"6\" rx=\"1\" />\n</svg>", "clock-3": "<svg\n  class=\"lucide lucide-clock-3\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6h4\" />\n</svg>", "clock": "<svg\n  class=\"lucide lucide-clock\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6l4 2\" />\n</svg>", "cpu": "<svg\n  class=\"lucide lucide-cpu\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 20v2\" />\n  <path d=\"M12 2v2\" />\n  <path d=\"M17 20v2\" />\n  <path d=\"M17 2v2\" />\n  <path d=\"M2 12h2\" />\n  <path d=\"M2 17h2\" />\n  <path d=\"M2 7h2\" />\n  <path d=\"M20 12h2\" />\n  <path d=\"M20 17h2\" />\n  <path d=\"M20 7h2\" />\n  <path d=\"M7 20v2\" />\n  <path d=\"M7 2v2\" />\n  <rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\" />\n  <rect x=\"8\" y=\"8\" width=\"8\" height=\"8\" rx=\"1\" />\n</svg>", "delete": "<svg\n  class=\"lucide lucide-delete\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z\" />\n  <path d=\"m12 9 6 6\" />\n  <path d=\"m18 9-6 6\" />\n</svg>", "ellipsis": "<svg\n  class=\"lucide lucide-ellipsis\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"1\" />\n  <circle cx=\"19\" cy=\"12\" r=\"1\" />\n  <circle cx=\"5\" cy=\"12\" r=\"1\" />\n</svg>", "expand": "<svg\n  class=\"lucide lucide-expand\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m15 15 6 6\" />\n  <path d=\"m15 9 6-6\" />\n  <path d=\"M21 16v5h-5\" />\n  <path d=\"M21 8V3h-5\" />\n  <path d=\"M3 16v5h5\" />\n  <path d=\"m3 21 6-6\" />\n  <path d=\"M3 8V3h5\" />\n  <path d=\"M9 9 3 3\" />\n</svg>", "gpu": "<svg\n  class=\"lucide lucide-gpu\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M2 17h18a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H2\" />\n  <path d=\"M2 21V3\" />\n  <path d=\"M7 17v3a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-3\" />\n  <circle cx=\"16\" cy=\"11\" r=\"2\" />\n  <circle cx=\"8\" cy=\"11\" r=\"2\" />\n</svg>", "grid": "<svg\n  class=\"lucide lucide-grid\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M3 15h18\" />\n  <path d=\"M9 3v18\" />\n  <path d=\"M15 3v18\" />\n</svg>", "home": "<svg\n  class=\"lucide lucide-home\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" />\n  <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />\n</svg>", "image": "<svg\n  class=\"lucide lucide-image\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\" />\n  <circle cx=\"9\" cy=\"9\" r=\"2\" />\n  <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\" />\n</svg>", "images": "<svg\n  class=\"lucide lucide-images\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16\" />\n  <path d=\"M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2\" />\n  <circle cx=\"13\" cy=\"7\" r=\"1\" fill=\"currentColor\" />\n  <rect x=\"8\" y=\"2\" width=\"14\" height=\"14\" rx=\"2\" />\n</svg>", "layers": "<svg\n  class=\"lucide lucide-layers\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" />\n  <path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" />\n  <path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />\n</svg>", "layout-grid": "<svg\n  class=\"lucide lucide-layout-grid\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />\n</svg>", "list": "<svg\n  class=\"lucide lucide-list\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 5h.01\" />\n  <path d=\"M3 12h.01\" />\n  <path d=\"M3 19h.01\" />\n  <path d=\"M8 5h13\" />\n  <path d=\"M8 12h13\" />\n  <path d=\"M8 19h13\" />\n</svg>", "menu": "<svg\n  class=\"lucide lucide-menu\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M4 5h16\" />\n  <path d=\"M4 12h16\" />\n  <path d=\"M4 19h16\" />\n</svg>", "monitor": "<svg\n  class=\"lucide lucide-monitor\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\" />\n  <line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\" />\n  <line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\" />\n</svg>", "network": "<svg\n  class=\"lucide lucide-network\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\" />\n  <rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\" />\n  <rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\" />\n  <path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3\" />\n  <path d=\"M12 12V8\" />\n</svg>", "play": "<svg\n  class=\"lucide lucide-play\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />\n</svg>", "plus": "<svg\n  class=\"lucide lucide-plus\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"M12 5v14\" />\n</svg>", "power": "<svg\n  class=\"lucide lucide-power\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 2v10\" />\n  <path d=\"M18.4 6.6a9 9 0 1 1-12.77.04\" />\n</svg>", "refresh-cw": "<svg\n  class=\"lucide lucide-refresh-cw\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" />\n  <path d=\"M21 3v5h-5\" />\n  <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" />\n  <path d=\"M8 16H3v5\" />\n</svg>", "scale": "<svg\n  class=\"lucide lucide-scale\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 3v18\" />\n  <path d=\"m19 8 3 8a5 5 0 0 1-6 0zV7\" />\n  <path d=\"M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1\" />\n  <path d=\"m5 8 3 8a5 5 0 0 1-6 0zV7\" />\n  <path d=\"M7 21h10\" />\n</svg>", "search": "<svg\n  class=\"lucide lucide-search\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m21 21-4.34-4.34\" />\n  <circle cx=\"11\" cy=\"11\" r=\"8\" />\n</svg>", "server": "<svg\n  class=\"lucide lucide-server\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\" />\n  <rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\" />\n  <line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\" />\n  <line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\" />\n</svg>", "shrink": "<svg\n  class=\"lucide lucide-shrink\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m15 15 6 6m-6-6v4.8m0-4.8h4.8\" />\n  <path d=\"M9 19.8V15m0 0H4.2M9 15l-6 6\" />\n  <path d=\"M15 4.2V9m0 0h4.8M15 9l6-6\" />\n  <path d=\"M9 4.2V9m0 0H4.2M9 9 3 3\" />\n</svg>", "summary": "<svg\n  class=\"lucide lucide-summary\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 4H7\" />\n  <path d=\"m18 16 3 3-3 3\" />\n  <path d=\"M3 4v13a2 2 0 0 0 2 2h16\" />\n  <path d=\"M7 14h7\" />\n  <path d=\"M7 9h12\" />\n</svg>", "table": "<svg\n  class=\"lucide lucide-table\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 3v18\" />\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M3 15h18\" />\n</svg>", "terminal": "<svg\n  class=\"lucide lucide-terminal\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 19h8\" />\n  <path d=\"m4 17 6-6-6-6\" />\n</svg>", "text": "<svg\n  class=\"lucide lucide-text\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M21 5H3\" />\n  <path d=\"M15 12H3\" />\n  <path d=\"M17 19H3\" />\n</svg>", "thermometer": "<svg\n  class=\"lucide lucide-thermometer\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0\" />\n</svg>", "type": "<svg\n  class=\"lucide lucide-type\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 4v16\" />\n  <path d=\"M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2\" />\n  <path d=\"M9 20h6\" />\n</svg>", "x": "<svg\n  class=\"lucide lucide-x\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M18 6 6 18\" />\n  <path d=\"m6 6 12 12\" />\n</svg>"}, i=n=>icons[n]||'', $=s=>document.querySelector(s),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-let rows=[],prev=new Map(),mode=0,filter=0,q='',last=0,error='',busy=false,night=matchMedia('(prefers-color-scheme: dark)').matches
+let rows=[],prev=new Map(),mode=0,filter=0,q='',facetNode='',facetTag='',last=0,error='',busy=false,night=matchMedia('(prefers-color-scheme: dark)').matches
 const parts=[tr('Все','All'),'VM','LXC',tr('Шаблоны','Templates')],tabs=[tr('Обзор','Overview'),tr('Мониторинг','Monitoring'),tr('Хранилища','Storage')],colors=['#248aff','#9c71ff','#f89935','#10bca7'],root=parent.location.origin+'/'
-function change(j){chartHover=lockedTime=null;scrollTo(0,0);mode=j;status61='all';filter=0;q='';$('aside').classList.remove('open');draw()}
+function change(j){chartHover=lockedTime=null;scrollTo(0,0);mode=j;status61='all';filter=0;q='';facetNode=facetTag='';$('aside').classList.remove('open');draw()}
 function toggle(){night=!night;draw()}
 function native(){parent.orbitShow(false)}
 function openConsole(id,serial=false){
@@ -316,9 +325,19 @@ url.search=new URLSearchParams({node:m.node,vmid:id,vmname:m.name||'',console:m.
 showConsole(m,url.href)}
 const decimal=digits=>new Intl.NumberFormat(locale,{minimumFractionDigits:digits,maximumFractionDigits:digits})
 const percentFormat=decimal(1),rateFormat=decimal(2),memoryFormat=new Intl.NumberFormat(locale,{maximumFractionDigits:2})
-const gb=x=>!Number.isFinite(x)?'—':memoryFormat.format(x/1073741824)+tr(' ГиБ',' GiB')
-const pct=x=>!Number.isFinite(x)?'—':percentFormat.format(x*100)+' %'
-const rate=(x,n=false)=>!Number.isFinite(x)?'—':rateFormat.format(x*(n?8:1)/1e6)+(n?tr(' Мбит/с',' Mbit/s'):tr(' МБ/с',' MB/s'))
+// CPU counts are reported allocation/capacity values, not CPU utilization.
+// Allow safe nonnegative integers (including canonical decimal strings and
+// reported zero), but never turn a boolean or arbitrary string into a count.
+function observedCpuCount(v){
+ const n=typeof v==='string'&&v===String(Number(v))?Number(v):v;
+ return Number.isSafeInteger(n)&&n>=0?n:null;
+}
+const cpuCount=v=>String(observedCpuCount(v)??'—');
+const gb=x=>!Number.isFinite(x)||x<0?'—':memoryFormat.format(x/1073741824)+tr(' ГиБ',' GiB')
+const knownFraction=x=>Number.isFinite(x)&&x>=0&&x<=1
+const usageRatio=(used,total)=>Number.isFinite(used)&&Number.isFinite(total)&&used>=0&&total>0&&used<=total?used/total:null
+const pct=x=>!knownFraction(x)?'—':percentFormat.format(x*100)+' %'
+const rate=(x,n=false)=>!Number.isFinite(x)||x<0?'—':rateFormat.format(x*(n?8:1)/1e6)+(n?tr(' Мбит/с',' Mbit/s'):tr(' МБ/с',' MB/s'))
 // Translate only known status labels. Names, unknown values and API parameters stay intact.
 const statusLabels=new Map(Object.entries({
  running:tr('Работает','Running'),stopped:tr('Выключена','Stopped'),
@@ -329,7 +348,7 @@ const statusLabels=new Map(Object.entries({
  unknown:tr('Статус неизвестен','Unknown status')
 }))
 const statusHTML=value=>esc(statusLabels.get(value)||(typeof value==='string'&&value?value:statusLabels.get('unknown')))
-function bar(val,metric='cpu'){return '<div class="meter" data-metric="'+metric+'" data-high="'+(val>.85)+'"><div style="background:var(--metric-'+metric+');width:'+Math.min(100,(val||0)*100)+'%"></div></div>'}
+function bar(val,metric='cpu'){if(!knownFraction(val))return '';return '<div class="meter" data-metric="'+metric+'" data-high="'+(val>.85)+'"><div style="background:var(--metric-'+metric+');width:'+Math.min(100,(val||0)*100)+'%"></div></div>'}
 function guests(){return rows.filter(m=>['qemu','lxc'].includes(m.type)).sort((a,b)=>a.vmid-b.vmid)}
 /* Orbit 6.1: strictly presentation-only. Never fetch, persist or use these hints to authorize a command. */
 let status61='all', view61=new Map;
@@ -629,7 +648,8 @@ const opsHealth64=(()=>{
  types=r=>new Set((typeof r?.content==='string'?r.content.split(','):arr(r?.content)).filter(s=>typeof s==='string').map(s=>s.trim()));
  function project(g){
   const copy={id:g.id,vmid:g.vmid,title:(label(g.name)||tr('Без имени','Unnamed'))+' · '+(g.type==='qemu'?'VM':'LXC')+' '+g.vmid,type:g.type,status:vmStatus(g.status)};
-  for(const key of ['maxcpu','maxmem','mem','disk','maxdisk','uptime'])copy[key]=bytes(g[key])?g[key]:null;
+  copy.maxcpu=observedCpuCount(g.maxcpu);
+  for(const key of ['maxmem','mem','disk','maxdisk','uptime'])copy[key]=bytes(g[key])?g[key]:null;
   for(const key of ['cpu','netinRate','netoutRate','diskreadRate','diskwriteRate'])copy[key]=finite(g[key])&&g[key]>=0?g[key]:null;
   // cluster/resources normally has no guest IP. Explicit IPv4 field only; never infer or query QGA.
   copy.ip=v4(g.ip)?g.ip:null;
@@ -642,7 +662,7 @@ const opsHealth64=(()=>{
  }
  function passport(g){
   if(!g||!Number.isSafeInteger(g.vmid)||!vmType(g)||g.id!==g.type+'/'+g.vmid)return [tr('Паспорт недоступен.','Guest details unavailable.')];
-  const live=g.status==='running', n=typeof g.maxcpu==='number'&&g.maxcpu>0?g.maxcpu+' vCPU':tr('нет данных','no data');
+  const live=g.status==='running', n=cpuCount(g.maxcpu)+' vCPU';
   return [
    tr('Состояние: ','Status: ')+state(g.status)+tr(' · узел __ORBIT_NODE__',' · node __ORBIT_NODE__'),
    'CPU: '+n+(live?tr(' · загрузка ',' · usage ')+pct(g.cpu):''),
@@ -1131,8 +1151,11 @@ function requestDeskLanguageChange(){
  if(!window.orbitCanSwitchLanguage())return;
  // A selected calculation is in-memory only. Explain its loss before
  // replacing the desk; do not transfer guest identities to the new frame.
- if(!$('#wbPlanner input[type=checkbox]:checked'))return parent.OrbitVE.language();
- modal(tr('Сброс расчёта при смене языка','Reset planner on language change'),`<p>${tr('Текущий расчёт и выбранные машины будут сброшены. ВМ продолжат работать без изменений.','Your current memory estimate and selected guests will be cleared. Guest state remains unchanged.')}</p><footer><button type="button" onclick="dlg.close()">${tr('Отмена','Cancel')}</button><button type="button" id="orb-language-confirm">${tr('Сменить язык','Switch language')}</button></footer>`);
+ const calculation=$('#wbPlanner input[type=checkbox]:checked'),faceted=!!(facetNode||facetTag);
+ if(!calculation&&!faceted)return parent.OrbitVE.language();
+ const warning=faceted?tr('Фильтры по узлу и тегу будут сброшены.','Your node and tag filters will be cleared.'):'';
+ const planner=calculation?tr('Текущий расчёт и выбранные машины будут сброшены. ВМ продолжат работать без изменений.','Your current memory estimate and selected guests will be cleared. Guest state remains unchanged.'):'';
+ modal(faceted?tr('Смена языка','Change language'):tr('Сброс расчёта при смене языка','Reset planner on language change'),`<p>${[warning,planner].filter(Boolean).join(' ')}</p><footer><button type="button" onclick="dlg.close()">${tr('Отмена','Cancel')}</button><button type="button" id="orb-language-confirm">${tr('Сменить язык','Switch language')}</button></footer>`);
  $('#orb-language-confirm').onclick=()=>{dlg.close();if(window.orbitCanSwitchLanguage())parent.OrbitVE.language()};
 }
 function publicSettings(){
@@ -1168,6 +1191,57 @@ function serverCenter(){
   <section class="work62" aria-label="${tr('Планировщик ресурсов','Resource planner')}">
   <div id="wbPlanner"></div></section>`;
 }
+// Overview facets use case-sensitive resource labels. Keys are local only:
+// empty = all, "-" = tags not reported, "!" = selected label disappeared.
+const guestFacets=(()=>{
+ const tags=g=>typeof g.tags==='string'?g.tags.split(';').map(v=>v.trim()).filter(Boolean):[];
+ function options(guests){
+  const node=new Set(),tag=new Set();
+  for(const g of guests){
+   if(g.node)node.add(g.node);
+   for(const t of tags(g))tag.add(t);
+  }
+  const sorted=set=>[...set].sort((a,b)=>a.localeCompare(b,locale,{numeric:true})||(a<b?-1:a>b?1:0));
+  return {node:sorted(node),tag:sorted(tag)};
+ }
+ const reconcile=(key,choices)=>key===''||key==='-'?key:key.startsWith('=')&&choices.includes(key.slice(1))?key:'!';
+ function match(g,node,tag){
+  if(node&&(!g.node||node!=='='+g.node))return false;
+  if(!tag)return true;
+  const list=tags(g);
+  return tag==='-'?!list.length:tag.startsWith('=')&&list.includes(tag.slice(1));
+ }
+ return {options,reconcile,match};
+})();
+function paintFacetSelect(el,kind,choices,selected){
+ const first=kind==='node'?tr('Все узлы','All nodes'):tr('Все теги','All tags');
+ const entries=[['',first]];
+ if(selected==='!')entries.push(['!',tr('Выбор больше не виден','Selection no longer visible')]);
+ if(kind==='tag')entries.push(['-',tr('Теги не указаны','No tags reported')]);
+ for(const value of choices)entries.push(['='+value,value]);
+ if(el.options.length!==entries.length||entries.some(([v],i)=>el.options[i].value!==v)){
+  // API strings are always text, never markup, selectors or inline handlers.
+  const options=entries.map(([value,label])=>{
+   const o=document.createElement('option');o.value=value;o.textContent=label;o.disabled=value==='!';return o;
+  });
+  el.replaceChildren(...options);
+ }
+ if(el.value!==selected)el.value=selected;
+}
+function describeGuestResults(shown,total,old,hasSample){
+ if(!hasSample)return tr('Список гостей недоступен.','Guest list unavailable.');
+ const prefix=old?tr('Последний снимок: ','Last snapshot: '):'';
+ if(!total)return prefix+tr('Нет видимых гостей.','No visible guests.');
+ const count=tr('Показано: ','Showing ')+shown+tr(' из ',' of ')+total+tr(' видимых.',' visible.');
+ return prefix+(shown?count:tr('Нет совпадений. ','No matching guests. ')+count);
+}
+function clearGuestFilters(){
+ q='';filter=0;status61='all';facetNode=facetTag='';
+ $('.search input').value='';
+ for(const b of document.querySelectorAll('[data-state61]'))b.setAttribute('aria-pressed',String(b.dataset.state61==='all'));
+ paint();
+ $('#facet-node').focus();
+}
 function guestFilters(){
  return `
   <div class="row toolbar">
@@ -1176,11 +1250,17 @@ function guestFilters(){
   <button title="${tr('Карточки или список','Cards or list')}" onclick="density=density=='table'?'grid':'table';draw()">${i(density=='table'?'layout-grid':'list')}</button></div>
   <div class="search line">${i('search')}
   <input placeholder="${tr('Поиск   Alt+Shift+K','Search   Alt+Shift+K')}" aria-label="${tr('Поиск гостей','Search guests')}" maxlength="256" type="search" oninput="q=this.value;paint()"></div></div>
+  <div id="guest-facets" role="group" aria-label="${tr('Точные фильтры гостей','Exact guest filters')}">
+   <label><span id="facet-node-label">${tr('Фильтр по узлу','Filter by node')}</span><select id="facet-node" aria-labelledby="facet-node-label" onchange="facetNode=this.value;paint()"></select></label>
+   <label><span id="facet-tag-label">${tr('Фильтр по тегу','Filter by tag')}</span><select id="facet-tag" aria-labelledby="facet-tag-label" onchange="facetTag=this.value;paint()"></select></label>
+   <button type="button" id="facet-reset" onclick="clearGuestFilters()">${tr('Сбросить фильтры','Reset filters')}</button>
+  </div>
   <section class="quality61" aria-label="${tr('Состояние машин','Guest status')}">
   <div class="chips61" role="group" aria-label="${tr('Фильтр по состоянию','Filter by status')}">${orbit61.chipHTML()}</div>
   <div>
   <b id="identity61"></b>
-  <small>${tr('Проверяются только UID и время регистрации, видимые в списке. Отсутствие этих полей в списке не доказывает, что ID не зарегистрирован. Права и состояние проверяет «Проверить» перед действием; для штатного управления откройте «Настройки» гостя.','Only the UID and registration time visible in the list are checked. Missing fields cannot rule out a registered ID. “Check” verifies permissions and state before an action. Open the guest’s “Settings” for native controls.')}</small></div></section>`;
+  <small>${tr('Проверяются только UID и время регистрации, видимые в списке. Отсутствие этих полей в списке не доказывает, что ID не зарегистрирован. Права и состояние проверяет «Проверить» перед действием; для штатного управления откройте «Настройки» гостя.','Only the UID and registration time visible in the list are checked. Missing fields cannot rule out a registered ID. “Check” verifies permissions and state before an action. Open the guest’s “Settings” for native controls.')}</small></div></section>
+  <p id="guest-results" role="status" aria-atomic="true"></p>`;
 }
 function backupHistory(){
  return `
@@ -1202,7 +1282,7 @@ function draw(){
   <div class="line">
   <button title="${tr('Обновить','Refresh')}" onclick="orbitResume(true)">${i('refresh-cw')}</button>
   <button title="${tr('Развернуть или восстановить','Expand or restore')}" onclick="zoomDesk(this)">${i('expand')}</button>
-  <small>${tr('6.9.1 · Публичная бета','6.9.1 Public Beta')}</small>
+  <small>${tr('6.9.2 · Публичная бета','6.9.2 Public Beta')}</small>
   <button class="primary" title="${tr('Создание и другие операции в штатной панели','Create guests and perform other actions in the native UI')}" onclick="native()">${i('arrow-up-right')}${tr('Штатный Proxmox','Native Proxmox')}</button></div></header>
   ${releaseToolbar()}
   <div id="warning"></div>
@@ -1223,12 +1303,20 @@ workbench62.paint()
 ops64UI.paint()
 if(mode!==2)storage64UI.leave()
 if(mode===1){$('#notice').textContent=notice;charts();return}
-$('#nodes').innerHTML=mode==0?nodes.map(n=>overview(n,real.filter(m=>m.node==n.node))).join(''):nodes.map(n=>`<h3 style="margin:18px 0 12px">${esc(n.node)} · ${statusHTML(n.status)} </h3><div class="grid stats">${[['CPU',pct(n.cpu),esc(n.maxcpu||'—')+tr(' потоков',' threads')],[tr('Память','Memory'),gb(n.mem),tr('из ','of ')+gb(n.maxmem)],[tr('Корень','Root'),gb(n.disk),tr('из ','of ')+gb(n.maxdisk)],[tr('Запущено','Running'),real.filter(m=>m.node==n.node&&m.status=='running').length,tr('из ','of ')+real.filter(m=>m.node==n.node).length+tr(' машин',' guests')]].map(([title,value,sub],j)=>`<div class="card"><small style="color:${colors[j]}">${title}</small><h2 style="margin:7px 0">${value}</h2><small>${sub}</small></div>`).join('')}</div>`).join('')
+$('#nodes').innerHTML=mode==0?nodes.map(n=>overview(n,real.filter(m=>m.node==n.node))).join(''):nodes.map(n=>`<h3 style="margin:18px 0 12px">${esc(n.node)} · ${statusHTML(n.status)} </h3><div class="grid stats">${[['CPU',pct(n.cpu),cpuCount(n.maxcpu)+tr(' потоков',' threads')],[tr('Память','Memory'),gb(n.mem),tr('из ','of ')+gb(n.maxmem)],[tr('Корень','Root'),gb(n.disk),tr('из ','of ')+gb(n.maxdisk)],[tr('Запущено','Running'),real.filter(m=>m.node==n.node&&m.status=='running').length,tr('из ','of ')+real.filter(m=>m.node==n.node).length+tr(' видимых гостей',' visible guests')]].map(([title,value,sub],j)=>`<div class="card"><small style="color:${colors[j]}">${title}</small><h2 style="margin:7px 0">${value}</h2><small>${sub}</small></div>`).join('')}</div>`).join('')
 $('#notice').textContent=notice;charts()
 if(mode==2){if(!storage64UI.paint())$('#items').innerHTML=orbit61.storage(rows.filter(m=>m.type==='storage'),orbit61.aged());return}
 const old61=orbit61.aged();view61=orbit61.index(ms,old61);const summary61=$('#identity61');if(summary61)summary61.textContent=orbit61.hint(ms,old61,view61)
 $('#filters').innerHTML='<div class="seg">'+parts.map((v,j)=>`<button class="${filter===j?'on':''}" onclick="filter=${j};paint()">${v} ${[ms.length,real.filter(m=>m.type=='qemu').length,real.filter(m=>m.type=='lxc').length,ms.length-real.length][j]}</button>`).join('')+'</div>'
-let shown=ordered(ms.filter(m=>(!filter||(m.template?3:m.type=='lxc'?2:1)==filter)&&[m.name,m.vmid,m.tags,m.node].join(' ').toLowerCase().includes(q.toLowerCase())))
+const options=guestFacets.options(ms);
+facetNode=guestFacets.reconcile(facetNode,options.node);facetTag=guestFacets.reconcile(facetTag,options.tag);
+const nodeSelect=$('#facet-node'),tagSelect=$('#facet-tag');
+paintFacetSelect(nodeSelect,'node',options.node,facetNode);paintFacetSelect(tagSelect,'tag',options.tag,facetTag);
+nodeSelect.disabled=tagSelect.disabled=!last;
+$('#facet-reset').disabled=!(filter||q||status61!=='all'||facetNode||facetTag);
+let shown=ordered(ms.filter(m=>guestFacets.match(m,facetNode,facetTag)&&(!filter||(m.template?3:m.type=='lxc'?2:1)==filter)&&[m.name,m.vmid,m.tags,m.node].join(' ').toLowerCase().includes(q.toLowerCase())))
+const summary=$('#guest-results'),description=describeGuestResults(shown.length,ms.length,old61,!!last);
+if(summary.textContent!==description)summary.textContent=description;
 if(!mode&&density=='table'&&shown.length){
 let key=JSON.stringify([orderKey,direction,error,shown.map(m=>[m.vmid,m.name,m.status,m.template,m.type,m.maxdisk,view61.get(m)])])
 let box=$('#items')
@@ -1241,10 +1329,10 @@ return}
 $('#items').removeAttribute('data-signature')
 $('#items').innerHTML=(mode?`<p class="sub" style="margin-bottom:16px">${tr('Скорости рассчитаны по разнице счётчиков между опросами. Прочерк означает, что измерения пока нет.','Rates reflect counter changes between polls. A dash means no reading is available yet.')} </p>`:'')+'<div class="grid">'+shown.map(m=>{
 let run=m.status=='running'&&!m.template,t=m.type=='qemu'?'VM':'LXC'
-return `<article class="card"><div class="line"><div class="app" style="background:${colors[m.template?2:t=='VM'?0:1]}">${i(m.template?'layers':t=='VM'?'monitor':'box').replace('<svg','<svg style="fill:none"')}</div><div><h3>${esc(m.name||m.id)}</h3><small>${t} · ${Number(m.vmid)} · ${esc(m.node)}</small><small class="tag61">${esc(orbit61.identityLabels[view61.get(m)])}</small></div></div><div style="margin-top:19px">${mode?[[tr('Приём','Receive'),rate(m.netinRate,true)],[tr('Передача','Transmit'),rate(m.netoutRate,true)],[tr('Чтение','Read'),rate(m.diskreadRate)],[tr('Запись','Write'),rate(m.diskwriteRate)]].map(([a,b])=>`<div class="row metric" style="margin:9px 0">${a}<b>${b}</b></div>`).join(''):`<div class="row metric">CPU <b>${pct(m.cpu)} · ${Number(m.maxcpu)||'—'} vCPU</b></div>${bar(m.cpu)}<div class="row metric">${tr('ОЗУ','RAM')} <b>${gb(m.mem)} / ${gb(m.maxmem)}</b></div>${bar(m.mem/m.maxmem,'ram')}<small>${tr('Диск ·','Disk ·')} ${gb(m.maxdisk)}</small>`}</div><footer><div><span class="dot ${run&&!error?'':'off'}"></span>${m.template?tr('Шаблон','Template'):statusHTML(m.status)}</div>${run&&!error?`<div>${t=='VM'?`<button title="${tr('Последовательная консоль, если настроена','Serial console, if configured')}" onclick="openConsole(${Number(m.vmid)},true)">Serial</button>`:''} <button onclick="openConsole(${Number(m.vmid)})">${t=='VM'?'noVNC':'xterm.js'}</button></div>`:''}</footer>${!m.template&&!error&&['running','stopped'].includes(m.status)?`<div class="row controls"><button onclick="manage(${Number(m.vmid)},'${run?'shutdown':'start'}')">${run?tr('Завершить работу','Shut down'):tr('Запустить','Start')}</button></div>`:''}</article>`}).join('')+'</div>'+(!shown.length&&last?`<p>${tr('Нет доступных машин по выбранному фильтру.','No guests match the selected filters.')}</p>`:'')
+return `<article class="card"><div class="line"><div class="app" style="background:${colors[m.template?2:t=='VM'?0:1]}">${i(m.template?'layers':t=='VM'?'monitor':'box').replace('<svg','<svg style="fill:none"')}</div><div><h3>${esc(m.name||m.id)}</h3><small>${t} · ${Number(m.vmid)} · ${esc(m.node)}</small><small class="tag61">${esc(orbit61.identityLabels[view61.get(m)])}</small></div></div><div style="margin-top:19px">${mode?[[tr('Приём','Receive'),rate(m.netinRate,true)],[tr('Передача','Transmit'),rate(m.netoutRate,true)],[tr('Чтение','Read'),rate(m.diskreadRate)],[tr('Запись','Write'),rate(m.diskwriteRate)]].map(([a,b])=>`<div class="row metric" style="margin:9px 0">${a}<b>${b}</b></div>`).join(''):`<div class="row metric">CPU <b>${pct(m.cpu)} · ${cpuCount(m.maxcpu)} vCPU</b></div>${bar(m.cpu)}<div class="row metric">${tr('ОЗУ','RAM')} <b>${gb(m.mem)} / ${gb(m.maxmem)}</b></div>${bar(usageRatio(m.mem,m.maxmem),'ram')}<small>${tr('Диск ·','Disk ·')} ${gb(m.maxdisk)}</small>`}</div><footer><div><span class="dot ${run&&!error?'':'off'}"></span>${m.template?tr('Шаблон','Template'):statusHTML(m.status)}</div>${run&&!error?`<div>${t=='VM'?`<button title="${tr('Последовательная консоль, если настроена','Serial console, if configured')}" onclick="openConsole(${Number(m.vmid)},true)">Serial</button>`:''} <button onclick="openConsole(${Number(m.vmid)})">${t=='VM'?'noVNC':'xterm.js'}</button></div>`:''}</footer>${!m.template&&!error&&['running','stopped'].includes(m.status)?`<div class="row controls"><button onclick="manage(${Number(m.vmid)},'${run?'shutdown':'start'}')">${run?tr('Завершить работу','Shut down'):tr('Запустить','Start')}</button></div>`:''}</article>`}).join('')+'</div>'
 }
 // A re-created desk must never continue polling or dispatch actions under another account.
-let resourceRequest=null,disposed=false,denied=0,sessionRevoked=false
+let resourceRequest=null,disposed=false,denied=0,sessionRevoked=false,inventoryDenied=false
 const reads=new Set()
 const initialUser=parent.Proxmox?.UserName
 function currentSession(){
@@ -1256,11 +1344,11 @@ function currentSession(){
      !new URLSearchParams(loc.search).has('console')&&frame?.isConnected&&frame.matches('iframe.ob-desk')&&
      frame.hasAttribute('srcdoc')&&frame.contentWindow===window&&frame.ownerDocument===parent.document)return true
  }catch{}
- sessionRevoked=true
+ sessionRevoked=true;facetNode=facetTag=''
  return false
 }
 const tooOld=()=>!last||Date.now()-last>16000
-const stale=()=>!!error||tooOld()||!currentSession()
+const stale=()=>inventoryDenied||!!error||tooOld()||!currentSession()
 const recentSample=()=>null
 const stamp=t=>new Date(t).toLocaleString(locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'})
 function paintWarning(){
@@ -1270,17 +1358,52 @@ function paintWarning(){
  if(msg)$('#status').textContent=tr('Нет актуальных данных','No current data')
  document.body.classList.toggle('is-stale',!!msg)
 }
+// A transport outage may retain a labelled stale snapshot, but an explicit
+// access denial must revoke the resource list and cached detail views immediately.
+function forgetDeniedInventory(){
+ // Remove denied labels, not the scope itself. In a still-authenticated
+ // desk, recovery must never turn selected labels into an unrestricted list.
+ inventoryDenied=true;
+ facetNode=guestFacets.reconcile(facetNode,[]);facetTag=guestFacets.reconcile(facetTag,[]);
+ rows=[];last=0;prev.clear();hostHistory=[]
+ requestID++;rrdBusy=false;rrdError='';records={};statsAt=0;info={};mediaInfo=[];gfxLabel='';gpuChecked=false
+ guestCache.clear();reconcileGuests();guestToken++;guestBusy=false
+ plotRefs=[];lockedTime=chartHover=null
+ for(const c of reads)c.abort()
+ globalThis.OrbitDriverCenter?.close()
+ ops64UI.leave();storage64UI.leave();workbench62.leave()
+ clearInterval(consoleTimer)
+ if(dlg.open)dlg.close()
+ dlg.innerHTML=''
+ sensorStatus()
+}
+const accessDenied=e=>/^Proxmox HTTP (401|403)$/.test(e?.message)
+// The resource list contains optional fields (including ACL-filtered values).
+// Null/missing observations are valid, but nested objects in scalar fields
+// must not reach string/number coercion in rendering or guest selectors.
+function validResourceRows(records){
+ if(!Array.isArray(records))return false;
+ return records.every(m=>{
+  if(!m||typeof m!=='object'||Array.isArray(m)||typeof m.id!=='string'||!m.id||typeof m.type!=='string'||!m.type)return false;
+  if(['node','name','status','tags','storage','lock','uid','plugintype'].some(k=>m[k]!=null&&typeof m[k]!=='string'))return false;
+  if(['vmid','maxcpu','cpu','mem','maxmem','disk','maxdisk','uptime','netin','netout','diskread','diskwrite','netinRate','netoutRate','diskreadRate','diskwriteRate','template','rtime'].some(k=>m[k]!=null&&!['number','string','boolean'].includes(typeof m[k])))return false;
+  if(['qemu','lxc'].includes(m.type))return Number.isSafeInteger(m.vmid)&&m.vmid>=100&&m.vmid<=999999999&&m.id===m.type+'/'+m.vmid;
+  return true;
+ });
+}
 async function sync(force=false){
  if(!currentSession()||busy&&!force)return
  if(force)resourceRequest?.abort()
  const controller=resourceRequest=new AbortController()
  const cancel=setTimeout(()=>controller.abort(),9000)
- const wasStale=stale(),previousTime=last
+ const wasStale=stale(),previousTime=last,wasDenied=inventoryDenied
  busy=true
  try{
   const res=await fetch(root+'api2/json/cluster/resources',{mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',signal:controller.signal})
   if(controller!==resourceRequest||!currentSession())return
+  if(controller.signal.aborted)throw Error()
   if(res.status===401){
+   forgetDeniedInventory()
    if(++denied>=2){
     parent.orbitLogin()
     return
@@ -1288,27 +1411,28 @@ async function sync(force=false){
    throw Error('login')
   }
   denied=0
-  if(res.status===403)throw Error('rights')
+  if(res.status===403){forgetDeniedInventory();throw Error('rights')}
   if(!res.ok)throw Error()
   const next=(await res.json()).data
-  if(!Array.isArray(next))throw Error()
+  if(!validResourceRows(next))throw Error('resource-shape')
   if(controller!==resourceRequest||!currentSession())return
+  if(controller.signal.aborted)throw Error()
   const now=Date.now(),h=next.find(m=>m.type==='node'&&m.node==='__ORBIT_NODE__')
   if(wasStale){prev.clear();hostHistory=[]}
-  if(h){hostHistory.push({cpu:h.cpu,mem:h.mem/h.maxmem});if(hostHistory.length>48)hostHistory.shift()}
+  if(h){hostHistory.push({cpu:h.cpu,mem:usageRatio(h.mem,h.maxmem)});if(hostHistory.length>48)hostHistory.shift()}
   for(const m of next){
    const old=prev.get(m.id)
-   if(!old||m.status!=='running'||old.status!=='running'||m.uptime<old.uptime||m.node!==old.node||now-last<1000||now-last>16000)continue
+   if(!old||m.status!=='running'||old.status!=='running'||!Number.isFinite(m.uptime)||!Number.isFinite(old.uptime)||old.uptime<0||m.uptime<old.uptime||m.node!==old.node||now-last<1000||now-last>16000)continue
    for(const k of ['netin','netout','diskread','diskwrite']){
-    if(Number.isFinite(m[k])&&Number.isFinite(old[k])&&m[k]>=old[k])m[k+'Rate']=(m[k]-old[k])*1000/(now-last)
+    if(Number.isFinite(m[k])&&Number.isFinite(old[k])&&old[k]>=0&&m[k]>=old[k])m[k+'Rate']=(m[k]-old[k])*1000/(now-last)
    }
   }
-  prev=new Map(next.map(m=>[m.id,m]));rows=next;last=now;error='';parent.orbitReady()
+  prev=new Map(next.map(m=>[m.id,m]));rows=next;last=now;error='';inventoryDenied=false;parent.orbitReady()
   reconcileGuests()
-  if(mode===1&&(force||wasStale&&previousTime||category===7))updateHistory(force||wasStale&&!!previousTime)
+  if(mode===1&&(force||wasDenied||wasStale&&previousTime||category===7))updateHistory(force||wasDenied||wasStale&&!!previousTime)
  }catch(e){
   if(controller!==resourceRequest||!currentSession())return
-  error=e.message==='login'?tr('Проверяю сеанс Proxmox','Checking the Proxmox session'):e.message==='rights'?tr('Недостаточно прав','Insufficient permissions'):tr('Нет связи с API','Cannot reach the API')
+  error=e.message==='login'?tr('Проверяю сеанс Proxmox','Checking the Proxmox session'):e.message==='rights'?tr('Недостаточно прав','Insufficient permissions'):e.message==='resource-shape'?tr('Некорректные данные ресурсов','Invalid resource data'):tr('Нет связи с API','Cannot reach the API')
   prev.clear()
  }finally{
   clearTimeout(cancel)
@@ -1343,15 +1467,15 @@ function fail(e){if($('#err'))$('#err').textContent=e.message}
 async function api(path,method='GET',params){
  if(method!=='GET'||params!==undefined||typeof path!=='string'||!(/^(?:nodes\/[a-zA-Z0-9._-]+\/|access\/permissions\?path=|cluster\/resources(?:$|\?))/.test(path))||path.includes('..'))throw Error(tr('Этот маршрут недоступен.','This route is unavailable.'));
  const changed=tr('Сеанс или данные изменились.','The session or data changed.');
- if(!currentSession())throw Error(changed);
+ if(!currentSession()||inventoryDenied)throw Error(changed);
  const c=new AbortController(),timeout=setTimeout(()=>c.abort(),20000);
  reads.add(c);
  try{
   const res=await fetch(root+'api2/json/'+path,{method:'GET',mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',signal:c.signal});
-  if(!currentSession())throw Error(changed);
+  if(!currentSession()||inventoryDenied||c.signal.aborted)throw Error(changed);
   if(!res.ok)throw Error('Proxmox HTTP '+res.status);
   const obj=await res.json();
-  if(!currentSession()||c.signal.aborted)throw Error(changed);
+  if(!currentSession()||inventoryDenied||c.signal.aborted)throw Error(changed);
   return obj.data;
  }catch(e){
   if(e?.message===changed||/^Proxmox HTTP [0-9]{3}$/.test(e?.message))throw e;
@@ -1643,7 +1767,7 @@ function series(data){
  return data.filter(p=>Number.isFinite(p.time)).map(p=>({t:p.time*1000,r:p})).sort((a,b)=>a.t-b.t)
 }
 async function updateHistory(force=false){
- if(mode!==1||!currentSession())return
+ if(mode!==1||!currentSession()||inventoryDenied)return
  if(category===7)return updateGuest(force)
  const key=takeRange()[2],now=Date.now(),fresh=now-(records[key]?.time||0)<55000
  if(rrdBusy&&rrdBusy!==key){requestID++;rrdBusy=false}
@@ -1655,7 +1779,7 @@ async function updateHistory(force=false){
   if(id!==requestID)return
   if(!Array.isArray(a))throw Error()
   records[key]={points:series(a),time:now};rrdError=''
- }).catch(()=>{if(id===requestID)rrdError=tr('История Proxmox недоступна','Proxmox history unavailable')}))
+ }).catch(e=>{if(id===requestID){if(accessDenied(e))records={};rrdError=tr('История Proxmox недоступна','Proxmox history unavailable')}}))
  if(force||now-statsAt>=18000){
   tasks.push(api('nodes/__ORBIT_NODE__/status').then(s=>{if(id===requestID){info=s||{};statsAt=now}}).catch(()=>{if(id===requestID)info={}}))
   if(!gpuChecked||force)tasks.push(api('nodes/__ORBIT_NODE__/hardware/pci').then(a=>{
@@ -1664,10 +1788,10 @@ async function updateHistory(force=false){
    const name=cards.length===1?cards[0].device_name||'':''
    gfxLabel=(name.match(/\[([^\]]+)\]/)?.[1]||name).replace(/ (\d+)GB$/,tr(' · $1 ГБ',' · $1 GB'))
    gpuChecked=true
-  }).catch(()=>{gpuChecked=true}))
+  }).catch(e=>{if(id===requestID){if(accessDenied(e))gfxLabel='';gpuChecked=true}}))
   if(!mediaInfo.length||force)tasks.push(api('nodes/__ORBIT_NODE__/disks/list').then(a=>{
    if(id===requestID)mediaInfo=a.map(({devpath,type,model,health,wearout,size})=>({devpath,type,model,health,wearout,size}))
-  }).catch(()=>{}))
+  }).catch(e=>{if(id===requestID&&accessDenied(e))mediaInfo=[]}))
  }
  await Promise.allSettled(tasks)
  if(id!==requestID||!currentSession())return
@@ -1777,7 +1901,7 @@ function chartData(){
  let hw=samples.filter(p=>p.t>=minT)
  let hist=(records[key]?.points||[]).filter(p=>p.t>=minT)
  let lastR=hist.filter(p=>Number.isFinite(p.r.cpu)).at(-1)?.r||{}
- let ncpu=info.cpuinfo?.cores||'—',logical=node.maxcpu||info.cpuinfo?.cpus||'—'
+ let ncpu=cpuCount(info.cpuinfo?.cores),logical=cpuCount(observedCpuCount(node.maxcpu)??observedCpuCount(info.cpuinfo?.cpus))
  const pick=(prefix,v,prefer)=>Number.isFinite(v[prefer])?prefer:Object.keys(v).filter(k=>k.startsWith(prefix)&&Number.isFinite(v[k])).sort((a,b)=>v[b]-v[a])[0]
  const metric=(getKey,scale=1)=>Object.assign(v=>{const x=v[getKey(v)];return Number.isFinite(x)?x*scale:null},{fieldKey:getKey,scale})
  let cpu=metric(v=>pick('coretemp temp ',v,'coretemp temp Package id 0')),gpu=metric(v=>pick('nouveau temp ',v,'gpuTemp')),nvme=metric(v=>pick('nvme temp ',v,''))
@@ -1938,7 +2062,7 @@ async function updateGuest(force){
   const records=guestCache.get(id)||{}
   records[key]={points:series(result),time:Date.now()}
   guestCache.set(id,records)
- }catch(e){if(token===guestToken)guestError=tr('Не удалось загрузить историю машины. Проверьте соединение и права на просмотр.','Could not load guest history. Check the connection and permissions.')}
+ }catch(e){if(token===guestToken){if(accessDenied(e))guestCache.delete(id);guestError=tr('Не удалось загрузить историю машины. Проверьте соединение и права на просмотр.','Could not load guest history. Check the connection and permissions.')}}
  finally{
   if(token===guestToken){
    guestBusy=false
@@ -1963,7 +2087,7 @@ function guestCards(){
  if(!machines.length)return `<p class="sub">${tr('Доступных VM и LXC пока нет.','No VMs or containers available yet.')}</p>`
  return machines.map(m=>{
   const id=Number(m.vmid),run=m.status==='running',live=run&&!stale()
-  const stats=live?[['CPU',pct(m.cpu)],[tr('ОЗУ','RAM'),gb(m.mem)+' / '+gb(m.maxmem)],[tr('Приём / передача','Receive / transmit'),rate(m.netinRate,true)+' · '+rate(m.netoutRate,true)],[tr('Чтение / запись','Read / write'),rate(m.diskreadRate)+' · '+rate(m.diskwriteRate)]]:[[tr('Ресурсы','Resources'),(m.maxcpu||'—')+' vCPU · '+gb(m.maxmem)],[tr('Диск','Disk'),gb(m.maxdisk)]]
+  const stats=live?[['CPU',pct(m.cpu)],[tr('ОЗУ','RAM'),gb(m.mem)+' / '+gb(m.maxmem)],[tr('Приём / передача','Receive / transmit'),rate(m.netinRate,true)+' · '+rate(m.netoutRate,true)],[tr('Чтение / запись','Read / write'),rate(m.diskreadRate)+' · '+rate(m.diskwriteRate)]]:[[tr('Ресурсы','Resources'),cpuCount(m.maxcpu)+' vCPU · '+gb(m.maxmem)],[tr('Диск','Disk'),gb(m.maxdisk)]]
   return '<article class="card guest-card"><div class="row"><div><h3>'+esc(m.name||m.id)+'</h3><small><span class="dot '+(live?'':'off')+'"></span>'+(stale()?tr('Нет связи','Disconnected'):statusHTML(m.status))+' · '+(m.type==='lxc'?'LXC':'VM')+' '+id+'</small></div><button onclick="orbitHistory('+id+')">'+i('activity')+`${tr('Графики','Charts')}</button></div>`+stats.map(([k,v])=>'<div class="row metric">'+k+'<b>'+esc(v)+'</b></div>').join('')+'</article>'
  }).join('')
 }
@@ -1977,7 +2101,7 @@ function guestPlots(m,add,raw,by){
  const pair=(k,x)=>live?[k,x]:null
  const actual=tr('Сейчас','Now')
  const card=(key,title,color,sets,detail)=>add(7,'guest-'+key,title,color,sets,detail,hist,true)
- card('cpu',tr('Процессор','Processor'),'cpu',[cpu,raw(tr('Ожидание CPU','CPU pressure'),'pressurecpusome','%')],[pair(actual,pct(m.cpu)),[tr('Выделено','Allocated'),(m.maxcpu||'—')+' vCPU'],pair(tr('Аптайм','Uptime'),uptime(m.uptime))])
+ card('cpu',tr('Процессор','Processor'),'cpu',[cpu,raw(tr('Ожидание CPU','CPU pressure'),'pressurecpusome','%')],[pair(actual,pct(m.cpu)),[tr('Выделено','Allocated'),cpuCount(m.maxcpu)+' vCPU'],pair(tr('Аптайм','Uptime'),uptime(m.uptime))])
  card('ram',tr('Оперативная память','RAM'),'ram',[mem,by(tr('На хосте','On host'),'memhost',tr('ГиБ','GiB'),1/1073741824),raw(tr('Ожидание памяти','Memory pressure'),'pressurememorysome','%')],[pair(actual,gb(m.mem)),[tr('Выделено','Allocated'),gb(m.maxmem)]])
  card('disk',tr('Дисковый ввод-вывод','Disk I/O'),'disk',[read,write,raw(tr('Ожидание I/O','I/O wait'),'pressureiosome','%')],[pair(tr('Чтение','Read'),rate(m.diskreadRate)),pair(tr('Запись','Write'),rate(m.diskwriteRate)),[tr('Диск','Disk'),gb(m.maxdisk)]])
  card('net',tr('Сеть','Network'),'net',[netin,netout],[pair(tr('Приём','Receive'),rate(m.netinRate,true)),pair(tr('Передача','Transmit'),rate(m.netoutRate,true)),[tr('Узел','Node'),m.node]])
@@ -1989,7 +2113,7 @@ function streamStatus(){return stream}
 function sensorStatus(){
  let r=recentSample()?.r||{},cpu=peak(r,'coretemp temp '),gpu=Number.isFinite(r.gpuTemp)?r.gpuTemp:peak(r,'nouveau temp ')
  let node=stale()?null:rows.find(n=>n.type==='node'&&n.node==='__ORBIT_NODE__')
- parent.OrbitVE?.meters(!node&&cpu==null?null:[cpu,gpu,node?.cpu,node?.maxmem?node.mem/node.maxmem:null])
+ parent.OrbitVE?.meters(!node&&cpu==null?null:[cpu,gpu,knownFraction(node?.cpu)?node.cpu:null,usageRatio(node?.mem,node?.maxmem)])
  parent.OrbitVE?.summary?.({load:node?.cpu,used:node?.mem,ram:node?.maxmem,temp:cpu,gpu,mhz:r.MHz,watts:r.watts,stamp:recentSample()?.t,stale:stale(),started,stream:streamStatus(),uptime:node?.uptime})
  let el=$('#quick')
  if(el)el.innerHTML=`<div class="row"><b><span class="dot ${recentSample()?'':'off'}"></span>${tr('Датчики','Sensors')}</b>${i('activity')}</div><div class="row"><small>CPU</small><b>${cpu??'—'} °C</b></div><div class="row"><small>GPU</small><b>${gpu??'—'} °C</b></div><small>${esc(streamStatus())}</small>`
@@ -2010,26 +2134,26 @@ api(guestPath(m)+'/config').then(cfg=>{if(!frame.isConnected)return;if(/^(none|s
 }
 let density='table',orderKey='status',direction=1,category=0,hostHistory=[]
 const fmt=(x,u='')=>x==null?'—':Number(x).toLocaleString(locale,{maximumFractionDigits:2})+u
-function uptime(s){return !s?'—':(s>=86400?Math.floor(s/86400)+tr(' д ',' d '):'')+Math.floor(s%86400/3600)+tr(' ч ',' h ')+Math.floor(s%3600/60)+tr(' мин',' min')}
+function uptime(s){return !Number.isFinite(s)||s<0?'—':(s>=86400?Math.floor(s/86400)+tr(' д ',' d '):'')+Math.floor(s%86400/3600)+tr(' ч ',' h ')+Math.floor(s%3600/60)+tr(' мин',' min')}
 function spark(data,c){let a=data.filter(Number.isFinite),mx=Math.max(...a),mn=Math.min(...a)
 return a.length<2?`<small>${tr('Сбор данных…','Collecting data…')}</small>`:`<svg viewBox="0 0 210 42" class="spark" preserveAspectRatio="none"><path fill="none" stroke="${c}" stroke-width="2.2" stroke-linejoin="round" vector-effect="non-scaling-stroke" d="${a.map((v,j)=>(j?'L':'M')+210*j/(a.length-1)+' '+(mx==mn?22:35-28*(v-mn)/(mx-mn))).join(' ')}"/></svg>`}
 function overview(n,real){
-let run=real.filter(v=>v.status=='running'),r=recentSample()?.r||{},g=[['CPU',n.cpu,pct(n.cpu)],[tr('ОЗУ','RAM'),n.mem/n.maxmem,gb(n.mem)],[tr('Система','System'),n.disk/n.maxdisk,gb(n.disk)]],palette=['var(--metric-cpu)','var(--metric-ram)','var(--metric-disk)']
+let run=real.filter(v=>v.status=='running'),r=recentSample()?.r||{},g=[['CPU',n.cpu,pct(n.cpu)],[tr('ОЗУ','RAM'),usageRatio(n.mem,n.maxmem),gb(n.mem)],[tr('Система','System'),usageRatio(n.disk,n.maxdisk),gb(n.disk)]],palette=['var(--metric-cpu)','var(--metric-ram)','var(--metric-disk)']
 let network=hostHistory.slice(-48),cpu=peak(r,'coretemp temp '),gpu=peak(r,'nouveau temp ')
-return `<div class="overview"><section class="card"><div class="row"><h3 class="line">${i('server')}${esc(n.node)}</h3><span class="pill">${error?tr('Нет связи','Disconnected'):statusHTML(n.status)} · ${uptime(n.uptime)}</span></div><div class="vital"><svg class="rings" viewBox="0 0 140 140">${g.map(([a,x],j)=>`<circle cx="70" cy="70" r="${62-j*12}" stroke="${palette[j]}" opacity=".14" fill="none" stroke-width="9"/><circle cx="70" cy="70" r="${62-j*12}" transform="rotate(-90 70 70)" pathLength="100" stroke="${palette[j]}" stroke-dasharray="${Math.min(100,(x||0)*100)} 100" stroke-width="9" stroke-linecap="round" fill="none"/>`).join('')}<text x="70" y="73" font-size="25" font-weight="650" fill="currentColor" text-anchor="middle">${run.length}</text><text x="70" y="89" font-size="10" text-anchor="middle" fill="currentColor">${tr('из','of')} ${real.length}</text></svg><div>${g.map(([a,x,v],j)=>`<div class="row"><span><span class="dot" style="background:${palette[j]}"></span>${a}</span><b title="${pct(x)}">${v}</b></div>`).join('')}<small>${esc(n.maxcpu||'—')} ${tr('потоков ·','threads ·')} ${gb(n.maxmem)}</small></div></div></section>
+return `<div class="overview"><section class="card"><div class="row"><h3 class="line">${i('server')}${esc(n.node)}</h3><span class="pill">${error?tr('Нет связи','Disconnected'):statusHTML(n.status)} · ${uptime(n.uptime)}</span></div><div class="vital"><svg class="rings" viewBox="0 0 140 140">${g.map(([a,x],j)=>`<circle cx="70" cy="70" r="${62-j*12}" stroke="${palette[j]}" opacity=".14" fill="none" stroke-width="9"/>${knownFraction(x)?`<circle cx="70" cy="70" r="${62-j*12}" transform="rotate(-90 70 70)" pathLength="100" stroke="${palette[j]}" stroke-dasharray="${Math.min(100,(x||0)*100)} 100" stroke-width="9" stroke-linecap="round" fill="none"/>`:''}`).join('')}<text x="70" y="73" font-size="25" font-weight="650" fill="currentColor" text-anchor="middle">${run.length}</text><text x="70" y="89" font-size="10" text-anchor="middle" fill="currentColor">${tr('из','of')} ${real.length}</text></svg><div>${g.map(([a,x,v],j)=>`<div class="row"><span><span class="dot" style="background:${palette[j]}"></span>${a}</span><b title="${pct(x)}">${v}</b></div>`).join('')}<small>${cpuCount(n.maxcpu)} ${tr('потоков ·','threads ·')} ${gb(n.maxmem)}</small></div></div><p class="sub">${tr('Число гостей, видимых текущей учётной записи.','Counts include only guests visible to the current account.')}</p></section>
 <section class="card"><div class="row"><h3>${tr('Состояние узла','Node status')}</h3><button class="plain" onclick="parent.OrbitVE.page(1)" style="font-size:12px;color:#4596fc">${tr('Мониторинг','Monitoring')} ${i('arrow-up-right')}</button></div>
-${recentSample()?[[cpu,'CPU · '+fmt(r.MHz/1000,tr(' ГГц',' GHz')),'coretemp temp ','var(--metric-cpu)'],[gpu,'GPU','nouveau temp ','var(--metric-gpu)']].map(([value,label,p,c])=>`<div class="micro"><div class="sensorBox">${label}<br><b>${fmt(value,' °C')}</b></div>${spark(samples.slice(-48).map(x=>peak(x.r,p)),c)}</div>`).join('')+`<small>CPU · ${fmt(r.watts,tr(' Вт',' W'))}　 NVMe · ${fmt(peak(r,'nvme temp '),' °C')}</small>`:`<div class="micro"><div class="sensorBox">${tr('Загрузка CPU','CPU usage')}<br><b>${pct(n.cpu)}</b></div>${spark(network.map(v=>v.cpu),'var(--metric-cpu)')}</div><div class="micro"><div class="sensorBox">${tr('ОЗУ','RAM')}<br><b>${pct(n.mem/n.maxmem)}</b></div>${spark(network.map(v=>v.mem),'var(--metric-ram)')}</div><button style="font-size:12px" onclick="parent.OrbitVE.page(1)">${i('thermometer')}${tr('История нагрузки','Load history')}</button>`}</section></div>`}
+${recentSample()?[[cpu,'CPU · '+fmt(r.MHz/1000,tr(' ГГц',' GHz')),'coretemp temp ','var(--metric-cpu)'],[gpu,'GPU','nouveau temp ','var(--metric-gpu)']].map(([value,label,p,c])=>`<div class="micro"><div class="sensorBox">${label}<br><b>${fmt(value,' °C')}</b></div>${spark(samples.slice(-48).map(x=>peak(x.r,p)),c)}</div>`).join('')+`<small>CPU · ${fmt(r.watts,tr(' Вт',' W'))}　 NVMe · ${fmt(peak(r,'nvme temp '),' °C')}</small>`:`<div class="micro"><div class="sensorBox">${tr('Загрузка CPU','CPU usage')}<br><b>${pct(n.cpu)}</b></div>${spark(network.map(v=>v.cpu),'var(--metric-cpu)')}</div><div class="micro"><div class="sensorBox">${tr('ОЗУ','RAM')}<br><b>${pct(usageRatio(n.mem,n.maxmem))}</b></div>${spark(network.map(v=>v.mem),'var(--metric-ram)')}</div><button style="font-size:12px" onclick="parent.OrbitVE.page(1)">${i('thermometer')}${tr('История нагрузки','Load history')}</button>`}</section></div>`}
 function sortBy(k){direction=k==orderKey?-direction:['cpu','mem','uptime'].includes(k)?-1:1;orderKey=k;paint()}
 function ordered(a){let value=m=>orderKey=='status'?(m.template?2:m.status=='running'?0:1):m[orderKey]??0
 return a.filter(m=>orbit61.match(m,status61)).sort((a,b)=>direction*(typeof value(a)=='number'&&typeof value(b)=='number'?value(a)-value(b):String(value(a)).localeCompare(String(value(b)),locale,{numeric:true}))||a.vmid-b.vmid)}
 function more(id){
 let m=guests().find(v=>v.vmid==id);if(!m)return
 let run=m.status=='running'
-modal((m.name||m.id)+' · '+id,`<p class="row"><span>${esc(m.node)} · ${m.type=='qemu'?'KVM':'LXC'} · ${statusHTML(m.status)}</span><span class="line">${m.template?'':'<button onclick="guestHistory('+Number(id)+')">'+i('activity')+`${tr('Графики','Charts')}</button>`}<button onclick="goGuest(${id})">${tr('Настройки','Settings')} ${i('arrow-up-right')}</button></span></p>${[[tr('Работает','Uptime'),uptime(m.uptime)],['CPU',pct(m.cpu)+' · '+(m.maxcpu||'—')+' vCPU'],[tr('Память','Memory'),gb(m.mem)+' / '+gb(m.maxmem)],[tr('Диск','Disk'),gb(m.maxdisk)],[tr('Чтение / запись','Read / write'),rate(m.diskreadRate)+' / '+rate(m.diskwriteRate)],[tr('Приём / передача','Receive / transmit'),rate(m.netinRate,true)+' / '+rate(m.netoutRate,true)],[tr('Теги','Tags'),m.tags||'—']].map(([k,v])=>`<p class="row"><small>${k}</small><b>${esc(v)}</b></p>`).join('')}${!m.template&&!error?`<footer>${run?`<button onclick="openConsole(${id})">${tr('Консоль','Console')}</button>${m.type=='qemu'?`<button onclick="openConsole(${id},true)">Serial</button>`:''}`:''}<button onclick="manage(${id},'${run?'shutdown':'start'}')">${run?tr('Завершить работу','Shut down'):tr('Запустить','Start')}</button></footer>`:''}`)}
+modal((m.name||m.id)+' · '+id,`<p class="row"><span>${esc(m.node)} · ${m.type=='qemu'?'KVM':'LXC'} · ${statusHTML(m.status)}</span><span class="line">${m.template?'':'<button onclick="guestHistory('+Number(id)+')">'+i('activity')+`${tr('Графики','Charts')}</button>`}<button onclick="goGuest(${id})">${tr('Настройки','Settings')} ${i('arrow-up-right')}</button></span></p>${[[tr('Работает','Uptime'),uptime(m.uptime)],['CPU',pct(m.cpu)+' · '+cpuCount(m.maxcpu)+' vCPU'],[tr('Память','Memory'),gb(m.mem)+' / '+gb(m.maxmem)],[tr('Диск','Disk'),gb(m.maxdisk)],[tr('Чтение / запись','Read / write'),rate(m.diskreadRate)+' / '+rate(m.diskwriteRate)],[tr('Приём / передача','Receive / transmit'),rate(m.netinRate,true)+' / '+rate(m.netoutRate,true)],[tr('Теги','Tags'),m.tags||'—']].map(([k,v])=>`<p class="row"><small>${k}</small><b>${esc(v)}</b></p>`).join('')}${!m.template&&!error?`<footer>${run?`<button onclick="openConsole(${id})">${tr('Консоль','Console')}</button>${m.type=='qemu'?`<button onclick="openConsole(${id},true)">Serial</button>`:''}`:''}<button onclick="manage(${id},'${run?'shutdown':'start'}')">${run?tr('Завершить работу','Shut down'):tr('Запустить','Start')}</button></footer>`:''}`)}
 function table(ms){
 return `<div class="card compact"><table><thead><tr>${[['name',tr('Машина','Guest')],['status',tr('Статус','Status')],['cpu','CPU'],['mem',tr('Память','Memory')],['uptime',tr('Аптайм','Uptime')],['vmid','ID']].map(([k,t])=>`<th onclick="sortBy('${k}')">${t}${orderKey==k?direction>0?' ↑':' ↓':''}</th>`).join('')}<th></th></tr></thead><tbody>${ms.map(m=>{
 let run=m.status=='running'&&!m.template,id=Number(m.vmid),ic=m.template?'layers':m.type=='lxc'?'box':/rtr|isp|fw/.test(m.name)?'network':'monitor',col=m.template?'#ed9f3c':m.type=='lxc'?'#906dfa':ic=='network'?'#15af99':'#348aff'
-return `<tr><td><button style="background:transparent;padding:0;text-align:left" title="${tr('Открыть в дереве Proxmox','Open in the Proxmox tree')}" onclick="goGuest(${id})"><div class="smallIcon" style="color:${col};background:${col}1a">${i(ic)}</div><div><b style="font-size:14px">${esc(m.name||m.id)}</b><br><small>${m.type=='qemu'?'VM':'LXC'} · ${gb(m.maxdisk)}</small><small class="tag61">${esc(orbit61.identityLabels[view61.get(m)])}</small></div></button></td><td><span class="dot ${run&&!error?'':'off'}"></span>${m.template?tr('Шаблон','Template'):statusHTML(m.status)}</td><td>${run?pct(m.cpu):esc(m.maxcpu||'—')+' vCPU'}${run?bar(m.cpu):''}</td><td>${gb(run?m.mem:m.maxmem)}${run?bar(m.mem/m.maxmem,'ram'):''}</td><td>${uptime(m.uptime)}</td><td class="muted">${id}</td><td><div class="line" style="justify-content:flex-end">${run&&!error?`<button title="${tr('Консоль','Console')} ${id}" onclick="openConsole(${id})">${i('terminal')}${m.type=='qemu'?'noVNC':'LXC'}</button>`:!m.template&&!error&&m.status=='stopped'?`<button title="${tr('Запустить','Start')} ${id}" onclick="manage(${id},'start')">${i('play')}</button>`:''}${m.template?'':'<button class="show-graphs" onclick="guestHistory('+id+`)" title="${tr('Графики','Charts')} `+id+'">'+i('activity')+'</button>'}<button onclick="more(${id})" title="${tr('Параметры','Details')} ${id}">${i('ellipsis')}</button></div></td></tr>`}).join('')}</tbody></table></div>`}
+return `<tr><td><button style="background:transparent;padding:0;text-align:left" title="${tr('Открыть в дереве Proxmox','Open in the Proxmox tree')}" onclick="goGuest(${id})"><div class="smallIcon" style="color:${col};background:${col}1a">${i(ic)}</div><div><b style="font-size:14px">${esc(m.name||m.id)}</b><br><small>${m.type=='qemu'?'VM':'LXC'} · ${gb(m.maxdisk)}</small><small class="tag61">${esc(orbit61.identityLabels[view61.get(m)])}</small></div></button></td><td><span class="dot ${run&&!error?'':'off'}"></span>${m.template?tr('Шаблон','Template'):statusHTML(m.status)}</td><td>${run?pct(m.cpu):cpuCount(m.maxcpu)+' vCPU'}${run?bar(m.cpu):''}</td><td>${gb(run?m.mem:m.maxmem)}${run?bar(usageRatio(m.mem,m.maxmem),'ram'):''}</td><td>${uptime(m.uptime)}</td><td class="muted">${id}</td><td><div class="line" style="justify-content:flex-end">${run&&!error?`<button title="${tr('Консоль','Console')} ${id}" onclick="openConsole(${id})">${i('terminal')}${m.type=='qemu'?'noVNC':'LXC'}</button>`:!m.template&&!error&&m.status=='stopped'?`<button title="${tr('Запустить','Start')} ${id}" onclick="manage(${id},'start')">${i('play')}</button>`:''}${m.template?'':'<button class="show-graphs" onclick="guestHistory('+id+`)" title="${tr('Графики','Charts')} `+id+'">'+i('activity')+'</button>'}<button onclick="more(${id})" title="${tr('Параметры','Details')} ${id}">${i('ellipsis')}</button></div></td></tr>`}).join('')}</tbody></table></div>`}
 document.addEventListener('keydown',e=>{if(dlg.open)return;if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()=='k'){e.preventDefault();if(mode!==0)parent.OrbitVE.page(0);$('.search input')?.focus();$('.search input')?.select()}})
 function goGuest(id){
  let m=guests().find(v=>v.vmid===id)
@@ -2043,7 +2167,7 @@ function zoomDesk(button){
  button.title=full?tr('Восстановить','Restore'):tr('Развернуть','Expand')
 }
 window.orbitExit=()=>{
- disposed=true
+ disposed=true;facetNode=facetTag=''
  requestID++;guestToken++
  globalThis.OrbitDriverCenter?.close()
  ops64UI.close();storage64UI.leave();workbench62.leave()

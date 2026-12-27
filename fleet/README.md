@@ -1,6 +1,26 @@
-# Orbit Fleet · 7.0 beta
+# Orbit Fleet · 7.1.0-beta
 
 Fleet is a separate, local multi-site dashboard. Orbit Web 6.9.1 remains independent; installing Fleet does not modify Proxmox or the native panel. The endpoint for each entry is one distinct Proxmox cluster or standalone host, not a second node in the same cluster.
+
+## What's new in 7.1.0-beta
+
+- Improved guest search, combined filters (site, type and status), numeric VMID or name sorting, a visible-match count and clear-filter control. The filters do not change totals or grant new actions; stale, empty and unavailable inventory are shown separately.
+- **Compare sites** shows a compact per-site view from the current snapshot, including online/visible nodes, running/visible non-template guests, templates and unclassified rows. Guest filters do not affect it. Stale counts are explicitly last known, and unavailable or loading counts are never shown as zero.
+- **Saved guest view** remembers one search, site, type, status and sort order in tab memory only. Replace, apply or forget it without another collector request. Reloading or logging out forgets it; removing a bookmarked site also discards its view rather than applying it to every site.
+- Fixed late inspection results/errors replacing a newer selection.
+- Fixed stale or removed selections retaining outdated inspection details.
+- Reject conflicting QEMU/LXC VMIDs within one site instead of treating invalid inventory as fresh. Read-only details and native handoff also reject ambiguous or non-integer guest IDs.
+- Inconclusive task results (including blank and warning-only exit status) retain their reconciliation lock rather than permitting an inferred failure to release it.
+- Fixed VM/CT creation name validation for the HTML Unicode Sets regular-expression syntax.
+- Distinguish read-only network/storage inspection labels from manual native change operations.
+- Stage complete release files before replacing the previous artifacts, so a failed staging write does not truncate an existing release.
+- Publish inventory and controls as one coherent view; on failed refresh, mark data unavailable, revoke unsubmitted confirmations and preserve submitted-task readback. Logout immediately conceals private inventory and invalidates earlier asynchronous responses; an uncertain logout conceals the current tab until an intentional login. Reloading may reconnect using a still-valid server cookie if logout was not confirmed.
+- Local aggregate JSON report with explicit preview and copying; no host or guest identifiers, credentials or raw errors. Storage backup content flags are not treated as proof of archives or restores.
+- Ignore common local Fleet credentials and runtime database files as an extra safeguard; keep actual runtime files outside the checkout.
+
+The repository also prepares an opt-in GitHub Pages preview of the fictional **Orbit Web** demo, not a hosted Fleet service. Publication is a separate manual workflow. The installed Orbit Web 6.9.1 page and its offline download are unchanged.
+
+This is still a beta: fixes are covered by isolated automated fixtures, not a live PVE installation. Existing permissions and management limits remain in place.
 
 ## Start with the fictional demo
 
@@ -9,9 +29,9 @@ Requirements: Linux, Python 3.11+; for real polling, a maintained system curl 8+
 Obtain the release archive and the independently trusted published checksum. A checksum from the same untrusted download source is not proof of authenticity. In a private download directory:
 
 ```sh
-grep -E '^[0-9a-f]{64}  Orbit-Fleet-7\.0\.0-beta\.zip$' SHA256SUMS | sha256sum -c
+grep -E '^[0-9a-f]{64}  Orbit-Fleet-7\.1\.0-beta\.zip$' SHA256SUMS | sha256sum -c
 # Only proceed if the correct archive is verified.
-unzip Orbit-Fleet-7.0.0-beta.zip
+unzip Orbit-Fleet-7.1.0-beta.zip
 python3 -I orbit-fleet.pyz --demo
 ```
 
@@ -23,6 +43,8 @@ Use a dedicated local OS account or a trusted single-user workstation. **Local l
 
 1. In native PVE, create a dedicated service identity on each site and enable privilege separation for its API token, with expiry. On both user and token, grant only the needed audit privileges (`Sys.Audit` for selected nodes, `VM.Audit` for selected guests). For storage inventory use `Datastore.Audit` on selected storage only where required. PVE filters objects/fields by permission; success is not proof of full visibility. Never give Fleet a root or Administrator token.
 2. Copy the example and edit it locally:
+
+Do not edit the checked-in example in place. Keep runtime configuration, token files, private TLS keys, password verifier and audit state outside all source checkouts in the private directories below. The repository ignore list is only a safety net for common filenames; it does not protect tracked files or arbitrary custom filenames.
 
 ```sh
 umask 077

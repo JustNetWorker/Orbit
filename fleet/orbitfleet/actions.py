@@ -517,25 +517,53 @@ class ActionEngine:
                 targets=[v for v in stores if v not in {x.split(':',1)[0] for x in templates}]
                 if templates and targets:ct_creatable.append({'siteId':site.id,'nodes':nodes,'storages':targets,'vmids':vmids,'templates':templates})
         return {'power':list(POWER),'guests':guests,'creatable':creatable,'ctCreatable':ct_creatable,'native':[{'action':a,'reason':'native_required'} for a in NATIVE]}
+    def _read_guest_target(self,site,kind,vmid):
+        rows=self._call(site,None,'GET',RES)
+        validate(isinstance(rows,list),'invalid')
+        # Both guest types share a site-wide ID namespace. Check the same
+        # strict integer domain as the collector before selecting: malformed
+        # IDs cannot be silently ignored (strings) or coerced (floats).
+        hits=[]
+        for r in rows:
+            if not isinstance(r,dict) or r.get('type') not in ('qemu','lxc'):continue
+            candidate=r.get('vmid')
+            validate(type(candidate) is int and 100<=candidate<=999999999,'identity')
+            if candidate==vmid:hits.append(r)
+        validate(len(hits)==1 and hits[0]['type']==kind,'identity')
+        node=hits[0].get('node')
+        validate(isinstance(node,str) and NODE.fullmatch(node),'identity')
+        return hits[0]
     def configuration(self,session,spec):
         owner(session)
         validate(isinstance(spec,dict) and set(spec)=={'siteId','type','vmid'},'invalid')
         siteid,kind,vmid=(spec[k] for k in ('siteId','type','vmid'))
         validate(isinstance(siteid,str) and kind in ('qemu','lxc') and type(vmid) is int and 100<=vmid<=999999999,'invalid')
         site=self.sites.get(siteid); validate(site is not None,'site')
-        rows=self._call(site,None,'GET',RES)
-        validate(isinstance(rows,list),'invalid')
-        hits=[r for r in rows if isinstance(r,dict) and r.get('type')==kind and r.get('vmid')==vmid]
-        validate(len(hits)==1,'identity')
-        node=hits[0].get('node')
-        validate(isinstance(node,str) and NODE.fullmatch(node),'identity')
+        guest=self._read_guest_target(site,kind,vmid)
+        node=guest['node']
         config=self._call(site,None,'GET',f'/api2/json/nodes/{node}/{kind}/{vmid}/config?current=1')
         validate(isinstance(config,dict),'invalid')
         out={'siteId':siteid,'type':kind,'vmid':vmid,'node':node}
         name=config.get('name' if kind=='qemu' else 'hostname')
         if isinstance(name,str):out['name']=''.join(c for c in name if c.isprintable())[:100]
         for k in ('cores','memory'):
-            if type(config.get(k)) is int and config[k]>0:out[k]=config[k]
+            value=config.get(k)
+            # PVE 9.2.2 returns a plain QEMU memory scalar as JSON text
+            # (e.g. "1024"). Normalize only for this read-only view. The
+            # independently enforced management preflight is unchanged.
+            if kind=='qemu' and k=='memory' and type(value) is str and re.fullmatch(r'[1-9][0-9]{0,15}',value):
+                mib=int(value)
+                value=mib if mib<=2**53-1 else None
+            if type(value) is int and value>0:out[k]=value
+        uid,rt=guest.get('uid'),guest.get('rtime')
+        meta=config.get('meta')
+        pairs=[tuple(p.split('=',1)) for p in meta.split(',') if '=' in p] if isinstance(meta,str) else []
+        present=(isinstance(uid,str) and bool(re.fullmatch(r'[A-Za-z0-9_-]{8,128}',uid))
+                 and type(rt) is int and rt>0 and [v for k,v in pairs if k=='uid']==[uid]
+                 and [v for k,v in pairs if k=='rtime']==[str(rt)])
+        # Never disclose UID/time or claim management eligibility. Configuration
+        # itself does not query /status/current or a write-scoped token.
+        out['identityEvidence']='not_verified' if present else 'incomplete'
         return out
     @staticmethod
     def _check_config_options(options,fresh):
@@ -554,12 +582,7 @@ class ActionEngine:
         if action in guest_actions:
             kind=request_spec.get('type'); vmid=request_spec.get('vmid')
             validate(kind in ('qemu','lxc') and type(vmid) is int and 100<=vmid<=999999999,'invalid')
-            rows=self._call(site,None,'GET',RES)
-            validate(isinstance(rows,list),'invalid')
-            hits=[r for r in rows if isinstance(r,dict) and r.get('type')==kind and r.get('vmid')==vmid]
-            validate(len(hits)==1,'identity')
-            node=hits[0].get('node')
-            validate(isinstance(node,str) and NODE.fullmatch(node),'identity')
+            node=self._read_guest_target(site,kind,vmid)['node']
             target={'type':kind,'vmid':vmid,'node':node}
         else:
             validate(set(request_spec)=={'siteId','action'},'invalid')
@@ -759,7 +782,12 @@ class ActionEngine:
                     # Native reboot needs task completion AND uptime reset evidence.
                     validate(r['action']!='reboot' or fresh['uptime']<f['uptime'],'uncertain')
                     state='succeeded'
-                elif task.get('status')=='stopped' and isinstance(task.get('exitstatus'),str):state='failed'
+                elif task.get('status')=='stopped' and isinstance(task.get('exitstatus'),str):
+                    # Only exact OK takes the success/readback path. Blank,
+                    # indeterminate, or warning-only results cannot release
+                    # the claim as a confirmed failure either.
+                    result=task['exitstatus'].strip().casefold()
+                    state='unknown' if result in ('','unknown','ok') or result.startswith('warnings:') else 'failed'
                 else:state='unknown'
             except ActionError:state='unknown'
             self.journal.update(actionId,state,r)

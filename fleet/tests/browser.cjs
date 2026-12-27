@@ -37,7 +37,20 @@ async function port(){
    assert.equal(await page.locator('#sites').getByText('Demo container',{exact:true}).count(),1);
    assert.equal(await page.locator('#sites').getByText('Demo web VM',{exact:true}).count(),0);
    await page.locator('#typeFilter').selectOption('');
+   assert.equal(await page.locator('#reportPanel').isVisible(),false);
+   await page.locator('#previewReport').click();
+   const preview=await page.locator('#reportText').inputValue(),summary=JSON.parse(preview);
+   assert.equal(summary.mode,'demo');
+   assert.equal(summary.sites.stale,1);
+   assert.equal(summary.sites.unavailable,1);
+   assert.equal(summary.completeVisibilityConfirmed,false);
+   assert.equal(summary.guests.visible,3);
+   assert.doesNotMatch(preview,/Demo Alpha|Demo web VM|alpha-n1|demo-alpha/);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'report fits viewport '+width);
    await page.locator('#lang').click();
+   assert.equal(await page.locator('#copyReport').textContent(),'Копировать JSON');
+   assert.equal(await page.locator('#reportText').inputValue(),preview);
+   await page.locator('#closeReport').click();assert.equal(await page.locator('#reportPanel').isVisible(),false);
    await page.getByText('ДЕМО • вымышленные серверы • управление отключено.',{exact:true}).waitFor();
    assert.equal(await page.locator('#login').isVisible(),false);
    assert.equal(await page.locator('#handoffSelector').isVisible(),false);
@@ -48,6 +61,7 @@ async function port(){
    await context.close();console.log('Fleet synthetic browser '+width+'px PASS');
   }
   await managed(browser);
+  await require('./inventory-browser.cjs')(browser);
  }finally{if(browser)await browser.close();child.kill('SIGINT');await Promise.race([new Promise(r=>child.once('exit',r)),sleep(3000)]);if(child.exitCode===null)child.kill('SIGTERM');}
 })().catch(err=>{console.error(err);process.exitCode=1;});
 
@@ -94,7 +108,12 @@ async function managed(browser){
  await page.getByText('Fixture checklist, no changes',{exact:true}).waitFor();
  await page.locator('#createType').selectOption('lxc');
  await page.locator('#createTemplate').waitFor();
+ assert.equal(await page.locator('#createStorageLabel').textContent(),'Storage');
+ assert.equal(await page.locator('#sites select option[value="network"]').textContent(),'Network');
+ await page.locator('#createName').fill('two words');
+ assert.equal(await page.locator('#createName').evaluate(e=>e.validity.patternMismatch),true);
  await page.locator('#createName').fill('ct-fixture');
+ assert.equal(await page.locator('#createName').evaluate(e=>e.checkValidity()),true);
  await page.locator('#createSubmit').click();
  await page.getByText('CT-CREATE alpha lxc/201',{exact:true}).waitFor();
  const ctPlan=calls.find(x=>x.path==='/api/v1/plan'&&x.body.action==='ct-create');

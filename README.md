@@ -1,6 +1,6 @@
 # Orbit Web · 6.9.1 Public Beta
 
-> **New: Orbit Fleet 7.0 beta** is a separate local multi-site dashboard and optional authenticated management companion. It does not replace or modify Orbit Web 6.9.1. [Fleet user guide and capability matrix](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.md) · [Releases](https://github.com/JustNetWorker/Orbit/releases). This beta is tested on isolated fixtures, not a live PVE installation.
+> **New: Orbit Fleet 7.1.0-beta** is a separate local multi-site dashboard and optional authenticated management companion. It does not replace or modify Orbit Web 6.9.1. [Fleet user guide and capability matrix](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.md) · [Releases](https://github.com/JustNetWorker/Orbit/releases). This beta is tested on isolated fixtures, not a live PVE installation.
 
 Orbit is a compact operations desk for Proxmox VE: guests, resource history, storage, hardware inventory and native consoles in one self-hosted HTML page. No separate account, hosted service, telemetry or API key. [Руководство на русском](README.ru.md).
 
@@ -8,9 +8,11 @@ Orbit is a compact operations desk for Proxmox VE: guests, resource history, sto
 
 ## Try it without Proxmox
 
-Open [dist/orbit-demo.html](dist/orbit-demo.html) in a modern browser. The demo is also available as the standalone `orbit-demo.html` release asset and inside the installation ZIP. If downloading a standalone release asset, verify its checksum against the trusted external `SHA256SUMS` before opening it.
+**[Open the interactive Orbit Web demo](https://justnetworker.github.io/Orbit/#en)** · **[Download the offline HTML](https://github.com/JustNetWorker/Orbit/releases/download/v6.9.1-beta/orbit-demo.html)**
 
-No Proxmox host, login, token, web server or Internet connection is required. Explore fictional VM/LXC guests, CPU/memory/storage/network charts, PCI inventory, themes and **EN / RU**. The demo cannot contact or control a real host.
+The hosted preview runs entirely in your tab using fictional data. No sign-in, PVE connection, or saved preferences. If Pages is unavailable, download the standalone file, verify it against the release’s trusted external `SHA256SUMS`, and open it locally. This previews **Orbit Web**, not Fleet’s authenticated management console.
+
+The downloaded file works without an Internet connection or a web server. Explore fictional VM/LXC guests, CPU/memory/storage/network charts, PCI inventory, themes and **EN / RU**. The demo cannot contact or control a real host.
 
 ![Standalone Orbit demo with synthetic data](docs/demo-en.png)
 

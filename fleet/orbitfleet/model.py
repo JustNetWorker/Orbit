@@ -53,7 +53,8 @@ def normalize(site_id,raw_rows):
             vmid=_number(row.get('vmid'),100,999999999,True)
             if vmid is None:
                 raise ValueError('invalid')
-            key=(kind,vmid)
+            # QEMU and LXC share a VMID namespace within one PVE installation.
+            key=('guest',vmid)
             template=row.get('template')
             template=bool(template) if type(template) in (int,bool) and template in (0,1) else None
             guests.append(dict(siteId=site_id,type=kind,vmid=vmid,node=node,

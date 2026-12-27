@@ -1,25 +1,11 @@
-  // Only these two, deliberately separate demo preferences can survive a reload.
+/* ORBIT_DEMO_PREFACE */
   const languageKey = 'orbit.web.demo.language.v1';
   const themeKey = 'orbit.web.demo.appearance.v1';
   const choices = {
     blue: ['Синий', 'Blue'], iris: ['Ирис', 'Iris'],
     lagoon: ['Лагуна', 'Lagoon'], rose: ['Роза', 'Rose']
   };
-  function preference(key, allowed, fallback) {
-    try {
-      const value = localStorage.getItem(key);
-      if (allowed.includes(value)) return value;
-    } catch {}
-    return fallback;
-  }
-  function persist(key, value) {
-    try {
-      localStorage.setItem(key, value);
-      if (localStorage.getItem(key) === value) return;
-    } catch {}
-    $('#storage-note').hidden = false;
-  }
-
+/* ORBIT_DEMO_PREFS */
   const $ = selector => document.querySelector(selector);
   const all = selector => document.querySelectorAll(selector);
   const svgNS = $('.symbols').namespaceURI;
@@ -71,7 +57,7 @@
     cancel: ['Отмена', 'Cancel'],
     apply: ['Сохранить', 'Save']
   };
-  const word = key => tr(...words[key]);
+/* ORBIT_DEMO_SCOPE_LABELS */  const word = key => tr(...words[key]);
   const gib = () => tr('ГиБ', 'GiB');
   const metrics = {
     cpu:  {label: () => tr('Загрузка CPU', 'CPU usage'), unit: () => '%'},

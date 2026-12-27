@@ -5,9 +5,10 @@ import hashlib
 import io
 from pathlib import Path
 import stat
+import tempfile
 import zipfile
 
-ARCHIVE = "Orbit-Fleet-7.0.0-beta.zip"
+ARCHIVE = "Orbit-Fleet-7.1.0-beta.zip"
 APP_FILES = (
     "__init__.py", "__main__.py", "actions.py", "auth.py", "collector.py",
     "config.py", "demo.py", "http_ui.py", "journal.py", "model.py", "transport.py", "inventory.py", "clone_policy.py", "migration_policy.py", "network_policy.py",
@@ -51,13 +52,19 @@ def build(source, license_path, output):
     packed = zip_data(docs)
     filename = output / ARCHIVE
     output.mkdir(parents=True, exist_ok=True)
-    (output / "orbit-fleet.pyz").write_bytes(pyz)
-    filename.write_bytes(packed)
-    (output / "SHA256SUMS").write_text(
-        "".join(f"{hashlib.sha256(data).hexdigest()}  {name}\n"
-                for name, data in sorted({ARCHIVE: packed, "orbit-fleet.pyz": pyz}.items())),
-        encoding="ascii",
-    )
+    files = {"orbit-fleet.pyz": pyz, ARCHIVE: packed}
+    files["SHA256SUMS"] = "".join(
+        f"{hashlib.sha256(data).hexdigest()}  {name}\n"
+        for name, data in sorted(files.items())
+    ).encode("ascii")
+    # Keep the previous release intact on a write failure. Publish complete
+    # files by same-filesystem rename, with the checksums always last.
+    with tempfile.TemporaryDirectory(prefix=".fleet-stage-", dir=output) as tmp:
+        stage = Path(tmp)
+        for name, data in files.items():
+            (stage / name).write_bytes(data)
+        for name in files:
+            (stage / name).replace(output / name)
     return filename
 
 

@@ -58,12 +58,21 @@ document.documentElement.lang = locale;""")
     return with_license(once(out, "/* ORBIT_PANEL_SOURCE */", as_script_string(panel)))
 
 
-def demo_page():
+def demo_page(*, hosted=False):
     # Keep the demo dependency graph disjoint from the authenticated PVE wrapper.
     demo = once(read("demo/index.html"), "/* ORBIT_DEMO_CSS */", read("demo/style.css"))
     data = json.loads(read("demo/fixture.json"))
     demo = once(demo, "/* ORBIT_DEMO_FIXTURE */", script_json(data))
-    demo = once(demo, "/* ORBIT_DEMO_JS */", read("demo/demo.js"))
+    # Select a storage adapter at build time instead of shipping two code paths.
+    # Preserve the existing standalone release bytes when hosted=False.
+    prefs = "demo/preference-pages.js" if hosted else "demo/preference-offline.js"
+    logic = once(read("demo/demo.js"), "/* ORBIT_DEMO_PREFS */", read(prefs))
+    logic = once(logic, "/* ORBIT_DEMO_PREFACE */",
+                 "  // Hosted preview: all changes are tab-only." if hosted else
+                 "  // Only these two, deliberately separate demo preferences can survive a reload.")
+    hosted_labels = read("demo/labels-pages.js") if hosted else ""
+    logic = once(logic, "/* ORBIT_DEMO_SCOPE_LABELS */", hosted_labels)
+    demo = once(demo, "/* ORBIT_DEMO_JS */", logic)
     if demo.count("<script>") != 1 or demo.count("</script>") != 1:
         raise ValueError("Demo must contain just one self-contained script")
     script = demo.split("<script>", 1)[1].split("</script>", 1)[0].encode("utf-8")

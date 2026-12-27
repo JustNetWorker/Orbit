@@ -5,6 +5,15 @@ node_modules/
 .env*
 *.key
 *.pem
+# Fleet runtime data belongs in private directories outside this checkout.
+# Keep the synthetic example reviewable; runtime config files may reveal host data.
+*.token
+config.json
+!/fleet/examples/config.json
+owner.json
+audit.sqlite3
+audit.sqlite3-*
+audit.sqlite3.lock
 
 # Local prebuilt release artifacts
 /release/

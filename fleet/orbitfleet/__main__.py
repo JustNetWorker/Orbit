@@ -5,6 +5,7 @@ import os
 import pathlib
 import ssl
 import stat
+import sys
 import tempfile
 import warnings
 
@@ -29,19 +30,39 @@ def tls_context(cert,key):
         context.load_cert_chain(certpath,keypath,password=lambda:'')
     return context
 
+class _FleetParser(argparse.ArgumentParser):
+    redact_parse_errors=False
+
+    def error(self,message):
+        if self.redact_parse_errors:message='invalid configuration check arguments'
+        super().error(message)
+
 def main():
-    parser=argparse.ArgumentParser(description='Orbit Fleet local companion')
+    argv=sys.argv[1:]
+    parser=_FleetParser(description='Orbit Fleet local companion')
+    # argparse can fail (and echo the raw offending value) before it has
+    # parsed --check-config. Cover exact, abbreviated and attached option
+    # spellings up-front, including the ambiguous --c prefix. No successful
+    # non-check command uses that prefix; --co for --config still works.
+    option_args=argv[:argv.index('--')] if '--' in argv else argv
+    options=(arg.split('=',1)[0] for arg in option_args)
+    parser.redact_parse_errors=any(opt.startswith('--c') and '--check-config'.startswith(opt) for opt in options)
     m=parser.add_mutually_exclusive_group(required=True)
     m.add_argument('--demo',action='store_true')
     m.add_argument('--config',type=pathlib.Path)
     m.add_argument('--init-password',action='store_true')
+    parser.add_argument('--check-config',action='store_true',help='check existing local configuration files and exit without starting Fleet')
     parser.add_argument('--managed',action='store_true')
     parser.add_argument('--state-dir',type=pathlib.Path)
     parser.add_argument('--tls-cert',type=pathlib.Path)
     parser.add_argument('--tls-key',type=pathlib.Path)
     parser.add_argument('--port',type=int)
-    args=parser.parse_args()
+    args=parser.parse_args(argv)
+    # Subsequent validation messages are fixed literals, never argument values.
+    parser.redact_parse_errors=False
     managed_fields=(args.state_dir,args.tls_cert,args.tls_key)
+    if args.check_config and not args.config:parser.error('--check-config requires --config')
+    if args.check_config and args.port is not None:parser.error('--check-config does not accept --port')
     if args.init_password:
         if not args.state_dir or args.managed or args.tls_cert or args.tls_key or args.port is not None:parser.error('password setup requires only --state-dir')
         try:
@@ -59,6 +80,21 @@ def main():
     if not args.managed and any(managed_fields):parser.error('read-only mode accepts no management materials')
     port=args.port if args.port is not None else (8767 if args.managed else 8766)
     if not 1024<=port<=65535:parser.error('choose an unprivileged port')
+    if args.check_config:
+        # Use the same startup readers but stop before constructing any
+        # collector, HTTP server, session manager, transport or audit journal.
+        try:
+            from .config import load_config
+            load_config(args.config,managed=args.managed)
+            if args.managed:
+                from .auth import load_verifier
+                load_verifier(args.state_dir)
+                tls_context(args.tls_cert,args.tls_key)
+        except Exception:
+            print('Orbit Fleet configuration check failed. Check local configuration, file permissions and managed verifier/TLS.')
+            return 2
+        print('Orbit Fleet configuration check passed (local files only).')
+        return 0
     server=collector=engine=None
     try:
         from .http_ui import make_server

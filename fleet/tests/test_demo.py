@@ -13,3 +13,7 @@ class DemoTests(unittest.TestCase):
         self.assertGreater(len(keys),len(set(keys)))
         result['sites'].clear()
         self.assertTrue(snapshot()['sites'])
+
+    def test_demo_age_field_is_fictional_bounded_or_null(self):
+        sites=snapshot()['sites']
+        self.assertEqual([s['observationAgeMs'] for s in sites],[0,0,30000,None])

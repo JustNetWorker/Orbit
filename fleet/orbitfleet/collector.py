@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from datetime import datetime, timezone
 from threading import Event, Lock, Thread
+import math
 import time
 
 from .model import normalize, summarize
@@ -104,7 +105,11 @@ class Collector:
                     state['reason']='timeout'
             sites=deepcopy(list(self._states.values()))
         for s in sites:
-            s.pop('_accepted')
+            accepted=s.pop('_accepted')
+            age=now-accepted if accepted is not None else None
+            # Export only a bounded age, never the collector's monotonic clock reading.
+            # Round upward so the browser cannot accidentally extend the freshness budget.
+            s['observationAgeMs']=math.ceil(age*1000) if age is not None and math.isfinite(age) and 0<=age<RETENTION else None
         return dict(schema=1,mode='live',generatedAt=timestamp(self.wall_clock()),
                     sites=sites,totals=summarize(sites))
 

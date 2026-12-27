@@ -7,6 +7,7 @@ rt=12345678
 class Fake:
     def __init__(self):
         self.calls=[]
+        self.visible=True
         self.st='stopped'
         self.uid=uid
         self.ha=False
@@ -21,6 +22,7 @@ class Fake:
     def __call__(self,site,method,path,*,token=None,fields=None):
         self.calls.append((site.id,method,path,token,fields))
         if path.endswith('/cluster/resources'):
+            if not self.visible:return [{'type':'node','node':'demo','status':'online'}]
             return [{'type':'qemu','node':'demo','vmid':100,'uid':self.uid,'rtime':rt,'status':self.st,'template':0},{'type':'node','node':'demo','status':'online','maxcpu':16,'mem':0,'maxmem':16*1024**3}]+([{'type':'qemu','node':'demo','vmid':200,'uid':'c'*32,'rtime':self.archive_rtime,'status':'stopped','template':0}] if self.created else [])
         if path.endswith('/cluster/nextid?vmid=200'):
             if self.create_collision or self.created:raise RuntimeError('occupied')
@@ -83,6 +85,20 @@ class Tests(unittest.TestCase):
         self.api.uid='c'*32
         with self.assertRaises(ActionError):self.engine.execute('session',p['planId'],p['confirmation'])
         self.assertFalse(any(m=='POST' for _,m,*_ in self.api.calls))
+    def test_guest_disappearing_from_action_token_scope_prevents_dispatch(self):
+        plan=self.prepare()
+        self.api.visible=False
+        with self.assertRaises(ActionError) as err:
+            self.engine.execute('session',plan['planId'],plan['confirmation'])
+        self.assertEqual(err.exception.code,'identity')
+        self.assertFalse(any(m in ('POST','PUT') for _,m,*_ in self.api.calls))
+    def test_revoked_enrollment_prevents_dispatch(self):
+        plan=self.prepare()
+        self.site.management['guests']=()
+        with self.assertRaises(ActionError) as err:
+            self.engine.execute('session',plan['planId'],plan['confirmation'])
+        self.assertEqual(err.exception.code,'not_enrolled')
+        self.assertFalse(any(m in ('POST','PUT') for _,m,*_ in self.api.calls))
     def test_unknown_not_replayed(self):
         p=self.prepare()
         self.api.uncertain=True

@@ -1,0 +1,14 @@
+# Native guest maintenance worksheet
+
+**Goal:** Compare a small, deliberately selected set of current visible guests before discussing maintenance, without opening multiple guest dialogs or touching the host.
+
+**Approaches:** A persistent favorites list is unsafe across registration reuse and already exists in session form. A new endpoint could return more fields but increases access and collection. Reuse the overview's existing visible inventory, select at most three in a collapsed local worksheet. Use the existing presentation-only verified registration identity when present. Since actual lab inventory can omit UID/rtime, also allow a short-lived comparison of an explicitly selected snapshot with unverified registration, unique type/VMID/node and unchanged reported fields. It is not a live identity. A one-click choice compares all eligible filtered rows when there are at most three.
+
+**Design:** Guest name/ID/node, reported allocated vCPU and RAM, reported total disk capacity (not free or restorable space), state and tags appear as labeled responsive cards. Unknown measurements are dashes; zero is distinct from absent. A static list of questions about dependencies, planned outage, independently verified backups/restoration and fallback access is explicitly not a claim or automation. No API additions, clipboard, export, storage or host mutations.
+
+**Lifecycle:** Do not write selected identities outside frame memory/visible controls. Compare only guests in the current filtered visible list, but check identity uniqueness against the full authorized inventory. If a verified selected identity becomes unverified, changes, or disappears, remove it before presentation. A weak selection retains its explicit capture timestamp, and expires within the ordinary 16-second freshness bound of that captured sample. If identity or any compared values change on a later refresh, remove it rather than rebinding to the refreshed guest. Any stale sample, explicit denial, session/account change, hidden frame/document or closed worksheet clears selection and displayed details. Data never silently reselect after recovery. Language changes and page navigation discard this local worksheet.
+
+**Test-first:**
+1. Real model tests for uniqueness, identity equality and missing/duplicate/replaced/hidden rows; include maximum three and no implicit additions.
+2. Actual browser-independent desk polling/paint fixture verifies rendered cards, escaping, numbers, clearing on filtering, stale/denied/reauth, anonymous recovery. Test clock boundary, lifecycle and read-only action scope.
+3. Intercepted browser fixture (desktop/mobile, bilingual) to exercise visible selection, compare/remove, unknown values, filtering, 403 recovery, and account change. Run locally only with existing Chromium. Build and verify suites in a separate scratch checkout so no tracked release artifacts are changed.

@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from threading import Event,Lock
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from orbitfleet.collector import Collector
+from orbitfleet.collector import Collector,timestamp
 
 class Failure(Exception):
     def __init__(self,code): self.code=code
@@ -61,6 +61,45 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(view['sites'][0]['reason'],'invalid')
         self.assertEqual([g['vmid'] for g in view['sites'][0]['guests']],[100])
         self.assertIsNone(view['totals']['visibleGuests'])
+
+    def test_monotonic_observation_age_not_reduced_by_wall_rollback(self):
+        wall=100000
+        c=Collector([self.site],fetch=lambda _:self.rows,clock=lambda:self.now,wall_clock=lambda:wall)
+        self.addCleanup(c.stop)
+        self.assertIsNone(c.snapshot()['sites'][0]['observationAgeMs'])
+        c.poll_once()
+        first=c.snapshot()['sites'][0]
+        self.assertEqual(first['observationAgeMs'],0)
+        self.assertNotIn('_accepted',first)
+        self.now=63.00001
+        wall+=3  # wall clock moved backwards by about a minute while monotonic elapsed >63s
+        view=c.snapshot()
+        self.assertEqual(view['sites'][0]['state'],'fresh')
+        self.assertEqual(view['sites'][0]['observationAgeMs'],63001)
+        self.assertEqual(view['generatedAt'],timestamp(wall))
+        self.assertEqual(view['sites'][0]['observedAt'],timestamp(wall-3))
+        self.assertNotIn('observationAgeMs',view['totals'])
+        self.now=65.001
+        self.assertEqual(c.snapshot()['sites'][0]['state'],'stale')
+        self.now=299.9999
+        self.assertEqual(c.snapshot()['sites'][0]['observationAgeMs'],300000)
+        self.now=300
+        self.assertEqual(c.snapshot()['sites'][0]['state'],'unavailable')
+        self.assertIsNone(c.snapshot()['sites'][0]['observationAgeMs'])
+
+    def test_invalid_or_purged_monotonic_observation_age_is_not_reported_as_zero(self):
+        c=Collector([self.site],fetch=lambda _:self.rows,clock=lambda:self.now,wall_clock=lambda:100000)
+        self.addCleanup(c.stop)
+        c.poll_once()
+        for bad in (-1,float('nan')):
+            self.now=bad
+            self.assertIsNone(c.snapshot()['sites'][0]['observationAgeMs'])
+        self.now=30
+        def denied(_): raise Failure('forbidden')
+        c.fetch=denied
+        c.poll_once()
+        self.assertEqual(c.snapshot()['sites'][0]['state'],'unavailable')
+        self.assertIsNone(c.snapshot()['sites'][0]['observationAgeMs'])
 
     def test_scheduling_bounded_and_nonblocking(self):
         ready,release=Event(),Event()

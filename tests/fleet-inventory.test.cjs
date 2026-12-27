@@ -26,7 +26,9 @@ class Element {
  scrollIntoView(){}
 }
 function browser({clipboard,inspectReply,initialAuth=true}={}){
- const elements=new Map(),calls=[],routes={},copies=[],timeouts=[];let authenticated=initialAuth;
+ const elements=new Map(),calls=[],routes={},copies=[],timeouts=[],timerDelays=new Map(),events={};let authenticated=initialAuth;
+ let mono=0,wall=Date.parse('2026-12-27T00:00:00Z');
+ class FixtureDate extends Date{static now(){return wall;}}
  for(const m of html.matchAll(/<([a-z0-9]+)\b[^>]*\bid="([^"]+)"[^>]*>/g)){const e=new Element(m[1]);e.hidden=/\bhidden\b/.test(m[0]);e.disabled=/\bdisabled\b/.test(m[0]);elements.set(m[2],e);}
  for(const m of html.matchAll(/<select\b[^>]*\bid="([^"]+)"[^>]*>(.*?)<\/select>/gs)){
   for(const opt of m[2].matchAll(/<option(?: value="([^"]*)")?>([^<]*)<\/option>/g)){
@@ -38,7 +40,8 @@ function browser({clipboard,inspectReply,initialAuth=true}={}){
  const actions={guests:[capability('Alpha',100,['start']),capability('Beta',100,['shutdown'],'lxc'),capability('Cached',100,['start'])]};
  const ctx=vm.createContext({
   navigator:{clipboard:clipboard==='absent'?undefined:{writeText:async text=>{if(clipboard==='reject')throw Error('denied');copies.push(text);}}},
-  document:{getElementById:id=>elements.get(id),documentElement:{},createElement:tag=>new Element(tag)},
+  document:{getElementById:id=>elements.get(id),documentElement:{},createElement:tag=>new Element(tag),addEventListener:(name,fn)=>{events[name]=fn;}},
+  addEventListener:(name,fn)=>{events[name]=fn;},performance:{now:()=>mono},Date:FixtureDate,
   fetch:async (url,opts)=>{
    calls.push({url,method:opts.method,body:opts.body,headers:opts.headers});
    if(url==='/api/v1/logout'&&!Object.hasOwn(routes,url)){authenticated=false;return {ok:true,json:async()=>({authenticated:false})};}
@@ -48,7 +51,8 @@ function browser({clipboard,inspectReply,initialAuth=true}={}){
    const status=data?.mockHttpStatus??(data===null?503:200);
    return {ok:status<300,status,json:async()=>data};
   },
-  setInterval:()=>0,setTimeout:fn=>{timeouts.push(fn);return timeouts.length;},
+  setInterval:()=>0,setTimeout:(fn,delay)=>{timeouts.push(fn);timerDelays.set(fn,delay);return fn;},
+  clearTimeout:fn=>{const i=timeouts.indexOf(fn);if(i>=0)timeouts.splice(i,1);timerDelays.delete(fn);},
  });
  vm.runInContext('window=globalThis;',ctx);
  for(const f of ['locale.js','fleet.js'])vm.runInContext(fs.readFileSync(path.join(web,f),'utf8'),ctx,{filename:f});
@@ -59,7 +63,7 @@ function browser({clipboard,inspectReply,initialAuth=true}={}){
  function guests(name){return rows(name).map(e=>e.children[0].children[1].textContent);}
  function change(id,value,event='change'){const e=get(id);e.value=value;return e.handlers[event]();}
  const tick=()=>new Promise(r=>setImmediate(r));
- return {get,card,guests,rows,walk,change,calls,copies,snapshot,tick,routes,timeouts};
+ return {get,card,guests,rows,walk,change,calls,copies,snapshot,tick,routes,timeouts,timerDelays,events,advance:(elapsed,wallElapsed=elapsed)=>{mono+=elapsed;wall+=wallElapsed;}};
 }
 
 test('Fleet orders guests numerically or by name without changing the source snapshot',async()=>{
@@ -750,4 +754,282 @@ test('identical site labels remain distinguishable in comparison, filter and sav
  assert.equal(b.get('sites').children.length,1);
  assert.ok(b.card('Office · beta'));
  b.get('previewReport').handlers.click();assert.doesNotMatch(b.get('reportText').value,/Office|alpha|beta/);
+});
+
+function plannerFixture(b){
+ const MiB=2**20;
+ const node=(name,patch={})=>({node:name,status:'online',cpuFraction:.4,cpuThreads:8,memBytes:4*1024*MiB+1,maxMemBytes:16*1024*MiB,...patch});
+ const first=b.snapshot.sites[0],second=b.snapshot.sites[1];
+ first.nodes=[node('n1'),node('no-audit',{cpuFraction:null,memBytes:null}),node('offline',{status:'offline'})];
+ second.nodes=[node('n1',{cpuThreads:4,memBytes:12*1024*MiB})];
+ b.snapshot.sites[2].nodes=[node('cached')]; // never usable as current capacity
+ return {first,second,node};
+}
+function plannerNumbers(b){return b.walk(b.get('capacityRows'),n=>n.tagName==='dd').map(n=>n.textContent);}
+function setScenario(b,{ram='2048',cores='2',reserve='1024'}={}){
+ b.change('capacityRam',ram,'input');b.change('capacityCores',cores,'input');b.change('capacityReserve',reserve,'input');
+}
+async function openPlanner(b){
+ await b.tick();const fixture=plannerFixture(b);await b.get('refresh').handlers.click();
+ assert.ok(b.get('capacityPlanner'),'read-only planner is available');
+ b.get('capacityPlanner').open=true;b.get('capacityPlanner').handlers.toggle();
+ return fixture;
+}
+
+test('local Capacity Planner subtracts requested RAM and reserve conservatively and separates CPU measurements',async()=>{
+ const b=browser();const {first}=await openPlanner(b);
+ const before=b.calls.length,totals=b.get('metrics').textContent;
+ assert.equal(b.get('capacitySite').value,'');
+ assert.equal(b.get('capacityNode').value,'');
+ assert.deepEqual(plannerNumbers(b),[],'never implicitly choose a host');
+ b.change('capacitySite','alpha');
+ assert.deepEqual(b.get('capacityNode').options.map(o=>o.value),['','n1','no-audit']);
+ b.change('capacityNode','n1');setScenario(b);
+ // 12 GiB minus one byte rounds down to 12287 MiB, then subtract 3072 MiB.
+ assert.deepEqual(plannerNumbers(b),['12287 MiB','9215 MiB','40.0%','2 / 8']);
+ assert.match(b.get('capacityObserved').textContent,/2000-01-01T12:00:00Z/);
+ assert.match(b.get('capacityMessage').textContent,/Arithmetic only/i);
+ assert.match(b.get('capacityHint').textContent,/not a placement|not an admission/i);
+ assert.equal(first.nodes[0].memBytes,4*1024*2**20+1);
+ b.change('capacityRam','12287','input');b.change('capacityReserve','1','input');
+ b.change('capacityCores','9','input');
+ assert.deepEqual(plannerNumbers(b),['12287 MiB','−1 MiB','40.0%','9 / 8']);
+ assert.match(b.get('capacityMessage').textContent,/RAM shortfall.*vCPUs exceed/i);
+ b.change('capacityRam','12286','input');assert.equal(plannerNumbers(b)[1],'0 MiB');
+ b.change('siteFilter','beta');b.change('search','unmatched','input');
+ assert.equal(plannerNumbers(b)[1],'0 MiB');
+ assert.equal(b.get('metrics').textContent,totals);
+ assert.equal(b.calls.length,before);
+});
+
+test('missing, fractional, negative and out-of-range scenario values never become estimates',async()=>{
+ const b=browser();await openPlanner(b);
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ for(const [id,bad,good] of [
+  ['capacityRam','','2048'],['capacityRam','0','2048'],['capacityRam','-1','2048'],['capacityRam','1.5','2048'],['capacityRam','1e3','2048'],['capacityRam','999999999999999999999','2048'],
+  ['capacityCores','0','2'],['capacityCores','1.5','2'],['capacityCores','1000001','2'],
+  ['capacityReserve','','0'],['capacityReserve','-1','0'],['capacityReserve','NaN','0']
+ ]){
+  b.change(id,bad,'input');assert.deepEqual(plannerNumbers(b),[],id+' '+bad);
+  assert.match(b.get('capacityMessage').textContent,/whole numbers/i);
+  b.change(id,good,'input');assert.equal(plannerNumbers(b).length,4);
+ }
+});
+
+test('partial, malformed, offline and stale telemetry cannot produce an estimate',async()=>{
+ const b=browser();const {first,node}=await openPlanner(b);
+ b.change('capacitySite','alpha');b.change('capacityNode','no-audit');setScenario(b);
+ assert.deepEqual(plannerNumbers(b),[]);
+ assert.match(b.get('capacityMessage').textContent,/unavailable/i);
+ b.change('capacityNode','n1');assert.equal(plannerNumbers(b).length,4);
+ for(const patch of [
+  {memBytes:null},{maxMemBytes:0},{memBytes:20*1024*2**20},{memBytes:-1},{memBytes:0.5},
+  {maxMemBytes:'16777216'},{cpuThreads:null},{cpuThreads:0},{cpuThreads:1.5},{cpuFraction:NaN},{cpuFraction:1.1},{cpuFraction:'0.3'}
+ ]){
+  first.nodes[0]=node('n1',patch);await b.get('refresh').handlers.click();
+  assert.deepEqual(plannerNumbers(b),[],JSON.stringify(patch));
+  assert.match(b.get('capacityMessage').textContent,/unavailable/i);
+ }
+ first.nodes[0]=node('n1');const observed=first.observedAt;
+ first.observedAt=null;await b.get('refresh').handlers.click();assert.deepEqual(plannerNumbers(b),[]);
+ first.observedAt=observed;await b.get('refresh').handlers.click();assert.equal(plannerNumbers(b).length,4);
+ first.state='stale';await b.get('refresh').handlers.click();
+ assert.deepEqual(plannerNumbers(b),[]);
+ assert.equal(b.get('capacityNode').value,'');
+ assert.match(b.get('capacityMessage').textContent,/unavailable/i);
+ first.state='fresh';await b.get('refresh').handlers.click();assert.deepEqual(plannerNumbers(b),[]);
+ b.change('capacitySite','cached');assert.equal(b.get('capacityNode').value,'');
+ assert.match(b.get('capacityMessage').textContent,/unavailable/i);
+});
+
+test('capacity refresh never silently switches to another node or retains a removed site scenario',async()=>{
+ const b=browser();const {first,second}=await openPlanner(b);
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ first.nodes[0].status='offline';await b.get('refresh').handlers.click();
+ assert.equal(b.get('capacitySite').value,'alpha');
+ assert.equal(b.get('capacityNode').value,'');
+ assert.deepEqual(plannerNumbers(b),[]);
+ b.change('capacitySite','beta');b.change('capacityNode','n1');setScenario(b);
+ assert.equal(plannerNumbers(b)[1],'1024 MiB');
+ b.snapshot.sites=b.snapshot.sites.filter(s=>s.id!==second.id);
+ await b.get('refresh').handlers.click();
+ assert.equal(b.get('capacitySite').value,'');assert.equal(b.get('capacityNode').value,'');
+ for(const id of ['capacityRam','capacityCores','capacityReserve'])assert.equal(b.get(id).value,'');
+ assert.deepEqual(plannerNumbers(b),[]);
+ assert.doesNotMatch(b.get('capacitySite').textContent,/Beta/);
+});
+
+for (const loss of ['logout','expired','anonymous','changed session']){
+ test('capacity scenario and private selection are cleared on '+loss,async()=>{
+  const b=browser();await openPlanner(b);
+  b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+  if(loss==='logout')await b.get('logout').handlers.click();
+  else{
+   if(loss==='expired')b.routes['/api/v1/snapshot']=()=>({mockHttpStatus:401});
+   else b.routes['/api/v1/session']=()=>({mode:'managed',authenticated:loss!=='anonymous',csrf:'new'});
+   await b.get('refresh').handlers.click();
+  }
+  assert.equal(b.get('capacityPlanner').open,false);
+  assert.equal(b.get('capacitySite').value,'');assert.equal(b.get('capacityNode').value,'');
+  for(const id of ['capacityRam','capacityCores','capacityReserve'])assert.equal(b.get(id).value,'');
+  assert.deepEqual(plannerNumbers(b),[]);
+  assert.equal(b.get('capacityObserved').textContent,'');
+  if(loss!=='changed session')assert.doesNotMatch(b.get('capacitySite').textContent,/Alpha|Beta/);
+ });
+}
+
+test('known zero counters are displayed as zero, not as unavailable',async()=>{
+ const b=browser();const {first,node}=await openPlanner(b);
+ first.nodes[0]=node('n1',{cpuFraction:0,cpuThreads:1,memBytes:16*1024*2**20});
+ await b.get('refresh').handlers.click();
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b,{ram:'1',cores:'1',reserve:'0'});
+ assert.deepEqual(plannerNumbers(b),['0 MiB','−1 MiB','0.0%','1 / 1']);
+ assert.match(b.get('capacityMessage').textContent,/RAM shortfall/);
+});
+
+test('failed refresh and delayed logout never leave an old planner estimate or a substitute target',async()=>{
+ const b=browser();await openPlanner(b);
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ b.routes['/api/v1/snapshot']=()=>null;await b.get('refresh').handlers.click();
+ assert.deepEqual(plannerNumbers(b),[]);
+ assert.match(b.get('capacityMessage').textContent,/unavailable/i);
+ assert.equal(b.get('capacityObserved').textContent,'');
+ delete b.routes['/api/v1/snapshot'];await b.get('refresh').handlers.click();
+ assert.equal(b.get('capacityNode').value,'');
+ b.change('capacityNode','n1');setScenario(b);
+ const delayed=heldReply();b.routes['/api/v1/logout']=delayed.route;
+ const logout=b.get('logout').handlers.click();await delayed.waiting;
+ assert.equal(b.get('capacityPlanner').open,false);
+ assert.equal(b.get('capacitySite').textContent,'');assert.equal(b.get('capacityNode').textContent,'');
+ assert.deepEqual(plannerNumbers(b),[]);
+ delayed.release({authenticated:false});await logout;
+});
+
+test('planner rejects an old live snapshot while its next refresh is held, even when RAM is edited',async()=>{
+ const b=browser();const {first}=await openPlanner(b);
+ b.snapshot.generatedAt=first.observedAt='2026-12-27T00:00:00Z';
+ await b.get('refresh').handlers.click();
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ assert.equal(plannerNumbers(b).length,4);
+ const pending=heldReply();b.routes['/api/v1/snapshot']=pending.route;
+ const refresh=b.get('refresh').handlers.click();await pending.waiting;
+ b.advance(600000);
+ b.change('capacityRam','3072','input');
+ assert.deepEqual(plannerNumbers(b),[],'fresh label must not extend a client-side deadline');
+ assert.equal(b.get('capacityObserved').textContent,'');
+ assert.match(b.get('capacityMessage').textContent,/unavailable/i);
+ pending.release(b.snapshot);await refresh;
+ assert.deepEqual(plannerNumbers(b),[],'even an apparently fresh response is too old after this request delay');
+});
+
+test('server age and pending snapshot latency both consume the planner deadline',async()=>{
+ const b=browser();const {first}=await openPlanner(b);
+ b.snapshot.generatedAt='2026-12-27T00:01:00Z';first.observedAt='2026-12-27T00:00:00Z';
+ const pending=heldReply();b.routes['/api/v1/snapshot']=pending.route;
+ const refresh=b.get('refresh').handlers.click();await pending.waiting;
+ b.advance(3000);pending.release(b.snapshot);await refresh;
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ assert.equal(plannerNumbers(b).length,4,'60s server age plus 3s delay is still within the bound');
+ assert.ok(b.timeouts.length,'an expiry timer is armed for visible measurements');
+ const expire=b.timeouts.shift();assert.ok(b.timerDelays.get(expire)>0&&b.timerDelays.get(expire)<=2000,'scheduled at the remaining deadline');b.advance(2000);await expire();
+ assert.deepEqual(plannerNumbers(b),[]);
+ assert.match(b.get('capacityMessage').textContent,/unavailable/i);
+});
+
+test('planner rejects missing, noncanonical and reversed server timestamps instead of trusting the fresh label',async()=>{
+ const b=browser();const {first}=await openPlanner(b);
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ for(const [generated,observed] of [
+  [null,'2026-12-27T00:00:00Z'],['2026-12-27T00:00:00.001Z','2026-12-27T00:00:00Z'],
+  ['2026-12-27T00:00:00Z','2026-12-27T00:00:01Z'],
+  ['2026-12-27T00:01:05Z','2026-12-27T00:00:00Z']
+ ]){
+  b.snapshot.generatedAt=generated;first.observedAt=observed;await b.get('refresh').handlers.click();
+  assert.deepEqual(plannerNumbers(b),[]);
+  assert.match(b.get('capacityMessage').textContent,/unavailable/i);
+ }
+});
+
+test('planner expires on resume when monotonic elapsed stalls; a later clock rollback cannot revive it',async()=>{
+ const b=browser();await openPlanner(b);
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ assert.equal(plannerNumbers(b).length,4);
+ b.advance(0,600000);
+ assert.ok(b.events.focus,'focus event revalidates the planner after suspension');
+ b.events.focus();
+ assert.deepEqual(plannerNumbers(b),[]);
+ b.advance(0,-600000);b.change('capacityRam','4096','input');
+ assert.deepEqual(plannerNumbers(b),[]);
+ await b.get('refresh').handlers.click();
+ assert.equal(plannerNumbers(b).length,4,'a genuinely new coherent snapshot resets the local deadline');
+});
+
+test('demo timestamp exemption is limited to authenticated demo mode',async()=>{
+ const b=browser();const {first}=await openPlanner(b);
+ delete first.observationAgeMs;
+ b.routes['/api/v1/session']=()=>({mode:'demo',authenticated:true,csrf:null});
+ b.snapshot.mode='demo';await b.get('refresh').handlers.click();
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ assert.equal(plannerNumbers(b).length,4);
+ b.advance(600000);b.change('capacityRam','4096','input');
+ assert.equal(plannerNumbers(b).length,4,'fictional demo may retain its fixed timestamps');
+ b.routes['/api/v1/session']=()=>({mode:'managed',authenticated:true,csrf:'test-csrf'});
+ await b.get('refresh').handlers.click();
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ assert.deepEqual(plannerNumbers(b),[],'demo snapshot must not be accepted as current live measurements');
+});
+
+test('a queued planner expiry callback cannot repopulate the UI after logout or new authentication',async()=>{
+ const b=browser();await openPlanner(b);
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ assert.ok(b.timeouts.length);
+ const oldTimer=b.timeouts.shift();
+ await b.get('logout').handlers.click();b.advance(600000);await oldTimer();
+ assert.equal(b.get('capacitySite').textContent,'');assert.equal(b.get('capacityMessage').textContent,'');
+ assert.deepEqual(plannerNumbers(b),[]);
+ b.routes['/api/v1/login']=()=>({authenticated:true});
+ b.routes['/api/v1/session']=()=>({mode:'managed',authenticated:true,csrf:'new'});
+ await b.get('loginForm').handlers.submit({preventDefault(){}});
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ const message=b.get('capacityMessage').textContent,requests=b.calls.length,timers=b.timeouts.length;
+ await oldTimer();
+ assert.equal(b.get('capacityMessage').textContent,message);assert.equal(b.calls.length,requests);assert.equal(b.timeouts.length,timers);
+ assert.equal(plannerNumbers(b).length,4);
+});
+
+test('coherent publication after a stalled capability response does not reset the planner freshness budget',async()=>{
+ const b=browser();const {first}=await openPlanner(b);
+ b.snapshot.generatedAt=first.observedAt='2026-12-27T00:00:00Z';
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ const pending=heldReply();b.routes['/api/v1/actions']=pending.route;
+ const refresh=b.get('refresh').handlers.click();await pending.waiting;
+ b.advance(65000);pending.release({guests:[]});await refresh;
+ assert.deepEqual(plannerNumbers(b),[],'freshness starts when requesting snapshot, not when later caps arrive');
+ assert.equal(b.get('capacityObserved').textContent,'');
+});
+
+test('collector wall-clock rollback cannot extend the true monotonic planner deadline',async()=>{
+ const b=browser();const {first}=await openPlanner(b);
+ b.snapshot.generatedAt='2026-12-27T00:00:03Z';first.observedAt='2026-12-27T00:00:00Z';first.observationAgeMs=63000;
+ await b.get('refresh').handlers.click();
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ assert.equal(plannerNumbers(b).length,4);
+ b.advance(2000);b.change('capacityRam','3072','input');
+ assert.deepEqual(plannerNumbers(b),[],'63s real age plus client elapsed exceeds collector freshness regardless of timestamp rollback');
+ assert.match(b.get('capacityMessage').textContent,/unavailable/i);
+});
+
+test('missing or malformed live monotonic age blocks the planner, and age does not leak into summary',async()=>{
+ const b=browser();const {first}=await openPlanner(b);
+ b.change('capacitySite','alpha');b.change('capacityNode','n1');setScenario(b);
+ first.observationAgeMs=0;await b.get('refresh').handlers.click();assert.equal(plannerNumbers(b).length,4);
+ for(const bad of [undefined,null,-1,0.5,65000,65001,NaN,'1000',Infinity]){
+  first.observationAgeMs=bad;await b.get('refresh').handlers.click();
+  assert.deepEqual(plannerNumbers(b),[],'invalid collector age '+String(bad));
+  assert.match(b.get('capacityMessage').textContent,/unavailable/i);
+ }
+ first.observationAgeMs=17321;await b.get('refresh').handlers.click();
+ assert.equal(plannerNumbers(b).length,4);
+ b.get('previewReport').handlers.click();
+ assert.doesNotMatch(b.get('reportText').value,/observationAgeMs|17321/);
 });

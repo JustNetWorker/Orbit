@@ -3,9 +3,11 @@ const $=id=>document.getElementById(id);
 let lang='en',session=null,snap=null,caps={},plan=null,active=null,dispatching=false,recent=[];
 let authEpoch=0,refreshing=null,authChanging=false,logoutLocked=false,logoutNotice='';
 const inspectionChoices=new Map();
-let currentInspection=null,planEpoch=0,planSubmitted=false;
+let currentInspection=null,planEpoch=0,planSubmitted=false,guestPlanTarget=null;
 let guestBookmark=null,bookmarkFeedback='';
 let reportReady=false,reportPreview=null;
+let capacityTiming=null,capacityTimer=null,capacityRevision=0;
+const capacityFreshnessMs=65000;
 const t=k=>window.fleetWords[lang][k]||String(k);
 function el(tag,txt='',cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=txt;return e;}
 function pct(x){return typeof x==='number'&&Number.isFinite(x)?(x*100).toFixed(1)+'%':'—';}
@@ -35,7 +37,7 @@ async function request(path,data,auth=session){
 function labels(){
  document.documentElement.lang=lang;
  if(logoutLocked&&logoutNotice)$('notice').textContent=t(logoutNotice);
- for(const [id,key] of Object.entries({subtitle:'subtitle',refresh:'refresh',logout:'logout',loginTitle:'login',pwdLabel:'password',loginButton:'signin',searchLabel:'search',siteLabel:'site',supportTitle:'support',supportHint:'hint',typeLabel:'type',statusLabel:'status',sortGuestsLabel:'sortGuests',clearFilters:'resetFilters',matchScope:'matchScope',bookmarkTitle:'bookmarkTitle',bookmarkHint:'bookmarkHint',restoreGuestView:'restoreView',forgetGuestView:'forgetView',comparisonTitle:'compareSites',comparisonHint:'comparisonHint',previewReport:'previewReport',reportTitle:'reportTitle',reportHint:'reportHint',reportTextLabel:'reportTextLabel',copyReport:'copyReport',closeReport:'closeReport',handoffSiteLabel:'site',handoffGuestLabel:'guest',inventoryTitle:'inspect',recentTitle:'recent',createTitle:'create-vm',createHint:'createHint',createTypeLabel:'createKind',createTemplateLabel:'templateVolume',createSiteLabel:'site',createNodeLabel:'node',createStorageLabel:'storage',createNameLabel:'name',createCoresLabel:'coreCount',createMemoryLabel:'memoryMiB',createDiskLabel:'diskGiB',createSubmit:'planCreate',planTitle:'plan',confirmLabel:'confirm',execute:'execute',cancel:'closeView'}))$(id).textContent=t(key);
+ for(const [id,key] of Object.entries({subtitle:'subtitle',refresh:'refresh',logout:'logout',loginTitle:'login',pwdLabel:'password',loginButton:'signin',searchLabel:'search',siteLabel:'site',supportTitle:'support',supportHint:'hint',typeLabel:'type',statusLabel:'status',sortGuestsLabel:'sortGuests',clearFilters:'resetFilters',matchScope:'matchScope',bookmarkTitle:'bookmarkTitle',bookmarkHint:'bookmarkHint',restoreGuestView:'restoreView',forgetGuestView:'forgetView',comparisonTitle:'compareSites',comparisonHint:'comparisonHint',capacityTitle:'capacityTitle',capacityHint:'capacityHint',capacitySiteLabel:'site',capacityNodeLabel:'node',capacityRamLabel:'capacityRam',capacityCoresLabel:'capacityCores',capacityReserveLabel:'capacityReserve',previewReport:'previewReport',reportTitle:'reportTitle',reportHint:'reportHint',reportTextLabel:'reportTextLabel',copyReport:'copyReport',closeReport:'closeReport',handoffSiteLabel:'site',handoffGuestLabel:'guest',inventoryTitle:'inspect',recentTitle:'recent',createTitle:'create-vm',createHint:'createHint',createTypeLabel:'createKind',createTemplateLabel:'templateVolume',createSiteLabel:'site',createNodeLabel:'node',createStorageLabel:'storage',createNameLabel:'name',createCoresLabel:'coreCount',createMemoryLabel:'memoryMiB',createDiskLabel:'diskGiB',createSubmit:'planCreate',planTitle:'plan',confirmLabel:'confirm',execute:'execute',cancel:'closeView'}))$(id).textContent=t(key);
  $('lang').textContent=lang==='en'?'RU':'EN';$('typeFilter').options[0].textContent=t('allTypes');$('statusFilter').options[0].textContent=t('allStatuses');for(const opt of $('statusFilter').options)if(opt.value)opt.textContent=t(opt.value);
  for(const opt of $('sortGuests').options)opt.textContent=t(opt.value==='name'?'sortGuestName':'sortGuestId');
 }
@@ -204,6 +206,111 @@ function renderComparison(){
 function closeComparison(){
  $('siteComparison').open=false;$('comparisonRows').replaceChildren();
 }
+// A what-if only: these are observed host counters, not guest allocation or admission data.
+function plannerSites(){return Array.isArray(snap?.sites)?snap.sites:[];}
+function plannerSite(){
+ const matches=plannerSites().filter(s=>s.id===$('capacitySite').value);
+ return matches.length===1?matches[0]:null;
+}
+function plannerNodes(site){
+ if(site?.state!=='fresh'||!Array.isArray(site.nodes))return [];
+ const counts=new Map();
+ for(const row of site.nodes)if(typeof row?.node==='string')counts.set(row.node,(counts.get(row.node)||0)+1);
+ return site.nodes.filter(n=>n?.status==='online'&&typeof n.node==='string'&&n.node&&counts.get(n.node)===1);
+}
+function clearPlannerInputs(){
+ for(const id of ['capacityRam','capacityCores','capacityReserve'])$(id).value='';
+}
+function clearPlanner(){
+ cancelCapacityExpiry();capacityTiming=null;
+ $('capacityPlanner').open=false;
+ $('capacitySite').replaceChildren();$('capacityNode').replaceChildren();$('capacityNode').disabled=true;
+ clearPlannerInputs();$('capacityMessage').textContent='';$('capacityObserved').textContent='';$('capacityRows').replaceChildren();
+}
+function renderPlanner(){
+ const siteSelect=$('capacitySite'),nodeSelect=$('capacityNode'),siteId=siteSelect.value,nodeId=nodeSelect.value;
+ const siteOptions=[{value:'',label:t('capacitySelectSite')}];
+ for(const s of plannerSites())siteOptions.push({value:s.id,label:siteDisplayLabel(s)+' · '+t(s.state)});
+ setOptions(siteSelect,siteOptions);
+ const site=plannerSite(),nodes=plannerNodes(site);
+ setOptions(nodeSelect,[{value:'',label:t('capacitySelectNode')},...nodes.map(n=>({value:n.node,label:n.node}))]);
+ nodeSelect.disabled=!nodes.length;
+ // No automatic replacement if refresh loses a chosen site or online node.
+ if((siteId&&!site)||(nodeId&&nodeSelect.value!==nodeId)){clearPlannerInputs();nodeSelect.value='';}
+ renderCapacityEstimate();
+}
+function plannerInteger(id,min,max){
+ const raw=$(id).value;
+ if(!/^\d+$/.test(raw)||raw.trim()!==raw)return null;
+ const n=Number(raw);return Number.isSafeInteger(n)&&n>=min&&n<=max?n:null;
+}
+function validCapacityTime(value){
+ return typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(value)&&Number.isFinite(Date.parse(value))&&new Date(value).toISOString().replace('.000Z','Z')===value;
+}
+// Server timestamp age uses the collector's own clock; elapsed request/browser time
+// uses only local clock deltas. A wall delta catches suspension on platforms where
+// performance.now() pauses. Neither clock is ever compared to a foreign clock.
+function capacityClock(){
+ return {mono:typeof performance==='undefined'?NaN:performance.now(),wall:Date.now()};
+}
+function capacityRemaining(site){
+ if(!session?.authenticated||!validCapacityTime(snap?.generatedAt)||!validCapacityTime(site.observedAt))return null;
+ const serverAge=Date.parse(snap.generatedAt)-Date.parse(site.observedAt);
+ if(serverAge<0||serverAge>=capacityFreshnessMs)return null;
+ if(session.mode==='demo'&&snap.mode==='demo')return Infinity;
+ if(!['managed','read'].includes(session.mode)||snap.mode!=='live'||!capacityTiming||capacityTiming.epoch!==authEpoch||capacityTiming.invalid)return null;
+ // Collector wall time can jump backwards while its monotonic observation age grows.
+ // Both ages must be valid; choosing the larger age can only shorten the deadline.
+ const monotonicAge=site.observationAgeMs;
+ if(!Number.isSafeInteger(monotonicAge)||monotonicAge<0||monotonicAge>capacityFreshnessMs)return null;
+ const now=capacityClock(),clock=capacityTiming;
+ if(!Number.isFinite(now.mono)||!Number.isFinite(now.wall)||!Number.isFinite(clock.start.mono)||!Number.isFinite(clock.start.wall)||
+    now.mono<clock.last.mono||now.wall<clock.last.wall){clock.invalid=true;return null;}
+ clock.elapsed=Math.max(clock.elapsed,now.mono-clock.start.mono,now.wall-clock.start.wall);
+ clock.last=now;
+ // Collector timestamps are truncated to seconds; keep one second of extra margin.
+ const remaining=capacityFreshnessMs-1000-Math.max(serverAge,monotonicAge)-clock.elapsed;
+ return remaining>0?remaining:null;
+}
+function cancelCapacityExpiry(){
+ capacityRevision++;
+ if(capacityTimer!==null){clearTimeout(capacityTimer);capacityTimer=null;}
+}
+function armCapacityExpiry(remaining){
+ if(!Number.isFinite(remaining))return; // fictional demo does not age on the browser clock
+ const revision=capacityRevision,epoch=authEpoch,timing=capacityTiming;
+ capacityTimer=setTimeout(()=>{
+  if(revision!==capacityRevision||epoch!==authEpoch||timing!==capacityTiming)return;
+  capacityTimer=null;renderCapacityEstimate();
+ },Math.ceil(remaining));
+}
+function renderCapacityEstimate(){
+ cancelCapacityExpiry();
+ const output=$('capacityRows'),message=$('capacityMessage'),observed=$('capacityObserved');
+ output.replaceChildren();observed.textContent='';
+ if(!session?.authenticated||!snap){message.textContent='';return;}
+ const site=plannerSite(),nodes=plannerNodes(site),node=nodes.find(n=>n.node===$('capacityNode').value);
+ if(!site){message.textContent=t($('capacitySite').value?'capacityUnavailable':'capacityPickSite');return;}
+ if(site.state!=='fresh'||!nodes.length){message.textContent=t('capacityUnavailable');return;}
+ if(!node){message.textContent=t('capacityPickNode');return;}
+ const remainingTime=capacityRemaining(site);
+ const {memBytes,maxMemBytes,cpuThreads,cpuFraction}=node;
+ if(remainingTime===null||!Number.isSafeInteger(memBytes)||!Number.isSafeInteger(maxMemBytes)||maxMemBytes<=0||memBytes<0||memBytes>maxMemBytes||
+    !Number.isSafeInteger(cpuThreads)||cpuThreads<1||cpuThreads>1000000||typeof cpuFraction!=='number'||!Number.isFinite(cpuFraction)||cpuFraction<0||cpuFraction>1){
+  message.textContent=t('capacityUnavailable');return;
+ }
+ observed.textContent=t('observed')+': '+site.observedAt;armCapacityExpiry(remainingTime);
+ const ram=plannerInteger('capacityRam',1,16777216),cores=plannerInteger('capacityCores',1,1000000),reserve=plannerInteger('capacityReserve',0,16777216);
+ if([ram,cores,reserve].includes(null)){message.textContent=t('capacityEnter');return;}
+ const unused=Math.floor((maxMemBytes-memBytes)/2**20),remaining=unused-ram-reserve;
+ const mib=n=>(n<0?'−'+(-n):String(n))+' MiB';
+ const metrics=[['capacityUnused',mib(unused)],['capacityRemainder',mib(remaining)],['capacityActualCPU',pct(cpuFraction)],['capacityVCPU',cores+' / '+cpuThreads]];
+ for(const [key,value] of metrics){const row=el('div');row.append(el('dt',t(key)),el('dd',value));output.append(row);}
+ const warnings=[];
+ if(remaining<0)warnings.push(t('capacityRAMShort'));
+ if(cores>cpuThreads)warnings.push(t('capacityCPUExceeds'));
+ message.textContent=[t('capacityArithmetic'),...warnings].join(' ');
+}
 function renderRecent(){
  const section=$('recent'),box=$('recentRows');section.hidden=session?.mode!=='managed';box.replaceChildren();
  for(const record of recent||[]){
@@ -300,13 +407,13 @@ function render(){
   target.append(card);
  }
  $('matchCount').textContent=t('matchCount')+': '+matches;
- renderBookmark();support();renderRecent();renderCreate();
+ renderBookmark();renderPlanner();support();renderRecent();renderCreate();
 }
 // A change of authentication context invalidates pending requests as well as their DOM.
 function discardSession(){
  authEpoch++;session=null;snap=null;caps={};recent=[];dispatching=false;
  $('content').hidden=true;$('logout').hidden=true;
- clearPrivateView();setReportReady(false);clearInspection();clearPlan();inspectionChoices.clear();
+ clearPrivateView();clearPlanner();setReportReady(false);clearInspection();clearPlan();inspectionChoices.clear();
  for(const id of ['sites','metrics','supportItems','recentRows','handoffDetail','handoffSite','handoffGuest','siteFilter','createType','createSite','createNode','createStorage','createId','createTemplate'])$(id).replaceChildren();
  for(const id of ['matchCount','planDetail','confirmationText','actionResult'])$(id).textContent='';
  for(const id of ['recent','handoffSelector','createPanel'])$(id).hidden=true;
@@ -325,14 +432,16 @@ async function refresh(){
   $('notice').textContent=t(session.mode==='managed'?'noticeManaged':session.mode==='demo'?'noticeDemo':'noticeRead');
   if(session.authenticated){
    // Publish a coherent UI view only after all collector responses arrive in this auth epoch.
+   const capacityStart=capacityClock();
    const nextSnap=await request('/api/v1/snapshot');if(epoch!==authEpoch)return;
    const nextCaps=await request('/api/v1/actions');if(epoch!==authEpoch)return;
    const nextRecent=session.mode==='managed'?await request('/api/v1/recent'):[];if(epoch!==authEpoch)return;
-   snap=nextSnap;caps=nextCaps;recent=nextRecent;reconcileInspection();render();renderComparison();setReportReady(true);$('content').hidden=false;
+   capacityTiming={epoch,start:capacityStart,last:capacityStart,elapsed:0,invalid:false};
+   snap=nextSnap;caps=nextCaps;recent=nextRecent;reconcileInspection();reconcileGuestPlan();render();renderComparison();setReportReady(true);$('content').hidden=false;
   }
  }catch(err){
   if(epoch!==authEpoch)return;
-  setReportReady(false);clearInspection();
+  capacityTiming=null;cancelCapacityExpiry();setReportReady(false);clearInspection();
   if(err.status===401&&session?.mode==='managed'){
    // Session expired. Accepted jobs remain on the collector's owner journal;
    // hide private controls and recover their readback after re-authentication.
@@ -380,7 +489,7 @@ async function createVM(event){
  const isCt=$('createType').value==='lxc';
  const spec={siteId:$('createSite').value,type:isCt?'lxc':'qemu',vmid:Number($('createId').value),action:isCt?'ct-create':'create-vm',options:{node:$('createNode').value,storage:$('createStorage').value,cores:Number($('createCores').value),memory:Number($('createMemory').value),diskGiB:Number($('createDisk').value)}};
  if(isCt){spec.options.hostname=$('createName').value;spec.options.template=$('createTemplate').value;}else spec.options.name=$('createName').value;
- const epoch=++planEpoch;
+ const epoch=++planEpoch;guestPlanTarget=null;
  try{const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;plan=candidate;showPlan(siteDisplayLabel(snap.sites.find(s=>s.id===spec.siteId))||spec.siteId);}catch(err){if(epoch===planEpoch)$('notice').textContent=t(err.identityUnavailable?'identityIncomplete':'error');}
 }
 function showPlan(label){
@@ -389,9 +498,20 @@ function showPlan(label){
  $('confirmationText').textContent=plan.confirmation;$('confirmation').value='';$('execute').disabled=false;$('execute').hidden=false;$('confirmationText').hidden=false;$('confirmation').hidden=false;$('confirmLabel').hidden=false;$('actionResult').textContent='';
  $('plan').scrollIntoView();$('confirmation').focus();
 }
+// Bind a pending guest plan to the visible source and selected capability.
+function guestPlanVisible(target){
+ const site=snap?.sites?.find(s=>s.id===target.siteId&&s.state==='fresh');
+ return site?.guests?.some(g=>g.type===target.type&&g.vmid===target.vmid&&g.node===target.node)
+  && caps.guests?.some(g=>g.siteId===target.siteId&&g.type===target.type&&g.vmid===target.vmid&&g.actions?.includes(target.action));
+}
+function reconcileGuestPlan(){
+ if(guestPlanTarget&&!planSubmitted&&!guestPlanVisible(guestPlanTarget))clearPlan();
+}
 async function prepare(site,guest,action){
  if(!session?.authenticated||session.mode!=='managed'||plan||active)return;
- const epoch=++planEpoch;
+ const target={siteId:site.id,type:guest.type,vmid:guest.vmid,node:guest.node,action};
+ if(!guestPlanVisible(target))return;
+ const epoch=++planEpoch;guestPlanTarget=target;
  try{
  const spec={siteId:site.id,type:guest.type,vmid:guest.vmid,action};
  if(action==='snapshot-create'){const name=prompt(t('snapshotName'));if(name===null)return;spec.options={name};}
@@ -412,13 +532,18 @@ async function prepare(site,guest,action){
  spec.options={target};
  }
  if(action==='config-update'){const cores=prompt(t('cores'));if(cores===null)return;const memory=prompt(t('memory'));if(memory===null)return;spec.options={};if(cores)spec.options.cores=Number(cores);if(memory)spec.options.memory=Number(memory);}
- const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;plan=candidate;
+ const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;
+ if(!guestPlanVisible(target)){clearPlan();return;}
+ plan=candidate;
  showPlan(siteDisplayLabel(site));
  }catch(err){if(epoch===planEpoch)$('notice').textContent=t(err.identityUnavailable?'identityIncomplete':'error');}
 }
-function clearPlan(){planEpoch++;planSubmitted=false;plan=null;active=null;$('plan').hidden=true;$('confirmation').value='';}
+function clearPlan(){planEpoch++;planSubmitted=false;guestPlanTarget=null;plan=null;active=null;$('plan').hidden=true;$('confirmation').value='';
+ for(const id of ['planDetail','confirmationText','actionResult'])$(id).textContent='';
+}
 async function execute(){
  if(!plan||$('confirmation').value!==plan.confirmation||active||dispatching||planSubmitted||!session?.authenticated)return;
+ if(guestPlanTarget&&!guestPlanVisible(guestPlanTarget)){clearPlan();return;}
  const submittedPlan=plan,epoch=authEpoch;planSubmitted=true;
  $('execute').disabled=true;dispatching=true;$('cancel').disabled=true; $('actionResult').textContent=t('wait');
  try{
@@ -465,6 +590,12 @@ $('logout').addEventListener('click',async()=>{
  finally{authChanging=false;$('loginButton').disabled=false;}
 });
 $('saveGuestView').addEventListener('click',saveView);$('restoreGuestView').addEventListener('click',restoreView);$('forgetGuestView').addEventListener('click',forgetView);
+$('capacityPlanner').addEventListener('toggle',renderCapacityEstimate);
+window.addEventListener?.('focus',renderCapacityEstimate);window.addEventListener?.('pageshow',renderCapacityEstimate);
+document.addEventListener?.('visibilitychange',renderCapacityEstimate);
+$('capacitySite').addEventListener('change',()=>{$('capacityNode').value='';renderPlanner();});
+$('capacityNode').addEventListener('change',renderCapacityEstimate);
+for(const id of ['capacityRam','capacityCores','capacityReserve'])$(id).addEventListener('input',renderCapacityEstimate);
 $('siteComparison').addEventListener('toggle',renderComparison);
 $('previewReport').addEventListener('click',previewSummary);$('copyReport').addEventListener('click',copySummary);$('closeReport').addEventListener('click',closeSummary);
 $('execute').addEventListener('click',execute);$('cancel').addEventListener('click',()=>{if(!dispatching){clearPlan();refresh();}});

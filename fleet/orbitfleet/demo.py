@@ -21,6 +21,7 @@ def snapshot():
     for site_id,label,state,reason,rows in entries:
         sites.append(dict(id=site_id,label=label,state=state,reason=reason,
                     attemptedAt='2000-01-01T12:00:00Z',
+                    observationAgeMs=30000 if state=='stale' else 0 if state=='fresh' else None,
                     observedAt=('2000-01-01T11:59:30Z' if state=='stale' else
                                 None if state=='unavailable' else '2000-01-01T12:00:00Z'),
                     **normalize(site_id,rows)))

@@ -29,6 +29,27 @@ async function port(){
    assert.equal(await page.locator('#sites .site').count(),4);
    assert.equal(await page.getByText('QEMU 100 • alpha-n1',{exact:true}).count(),1);
    assert.equal(await page.getByText('QEMU 100 • beta-n1',{exact:true}).count(),1);
+   // What-if calculator exercises the fictional measurements, including a partial-ACL-like node.
+   const planner=page.locator('#capacityPlanner');
+   await planner.locator('summary').focus();await page.keyboard.press('Enter');
+   assert.equal(await planner.locator('#capacitySite').inputValue(),'');
+   await planner.locator('#capacitySite').selectOption('demo-alpha');
+   await planner.locator('#capacityNode').selectOption('alpha-n1');
+   await planner.locator('#capacityRam').fill('2048');
+   await planner.locator('#capacityCores').fill('2');
+   await planner.locator('#capacityReserve').fill('1024');
+   assert.deepEqual(await planner.locator('dd').allTextContents(),['8192 MiB','5120 MiB','40.0%','2 / 8']);
+   assert.match(await planner.locator('#capacityMessage').textContent(),/Arithmetic only/);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'planner fits viewport '+width);
+   await planner.locator('#capacitySite').selectOption('demo-beta');
+   await planner.locator('#capacityNode').selectOption('beta-n2');
+   assert.equal(await planner.locator('dd').count(),0);
+   assert.match(await planner.locator('#capacityMessage').textContent(),/unavailable/i);
+   await planner.locator('#capacitySite').selectOption('demo-gamma');
+   assert.equal(await planner.locator('#capacityNode').inputValue(),'');
+   assert.match(await planner.locator('#capacityMessage').textContent(),/unavailable/i);
+   await planner.locator('#capacitySite').selectOption('demo-alpha');
+   await planner.locator('#capacityNode').selectOption('alpha-n1');
    await page.locator('#search').fill('web VM');
    assert.equal(await page.locator('#sites').getByText('Demo web VM',{exact:true}).count(),1);
    assert.equal(await page.locator('#sites').getByText('Demo build VM',{exact:true}).count(),0);
@@ -48,6 +69,9 @@ async function port(){
    assert.doesNotMatch(preview,/Demo Alpha|Demo web VM|alpha-n1|demo-alpha/);
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),'report fits viewport '+width);
    await page.locator('#lang').click();
+   assert.equal(await planner.locator('summary').textContent(),'Прикидка ресурсов ВМ');
+   assert.match(await planner.locator('#capacityMessage').textContent(),/Только расчёт по снимку/);
+   await planner.locator('summary').focus();await page.keyboard.press('Space');
    assert.equal(await page.locator('#copyReport').textContent(),'Копировать JSON');
    assert.equal(await page.locator('#reportText').inputValue(),preview);
    await page.locator('#closeReport').click();assert.equal(await page.locator('#reportPanel').isVisible(),false);

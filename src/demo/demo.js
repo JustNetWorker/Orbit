@@ -139,7 +139,7 @@
   }
   function renderPage() {
     $('h1').textContent = page === 'drivers' ? tr('Центр драйверов', 'Driver Center') : word(page);
-    document.title = $('h1').textContent + ' · Orbit 6.9.2 DEMO';
+    document.title = $('h1').textContent + ' · Orbit 6.9.3 DEMO';
     for (const button of all('[data-page]')) {
       const current = page === button.dataset.page;
       if (current) button.setAttribute('aria-current', 'page');

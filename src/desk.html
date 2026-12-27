@@ -306,6 +306,19 @@ body.dark{--metric-cpu:#63adff;--metric-ram:#ae8bff;--metric-disk:#fbb56b;--metr
  #guest-facets select{width:100%;min-height:44px}
  #facet-reset{min-height:44px;grid-column:span 2;justify-self:start}
 }
+#guest-worksheet{margin:12px 0;min-width:0}
+#guest-worksheet>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:650}
+#guest-worksheet>summary::before{content:'▸';margin-inline-end:8px}
+#guest-worksheet[open]>summary::before{content:'▾'}
+#worksheet-tools{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
+#worksheet-tools label{display:grid;gap:4px;flex:1 1 200px;min-width:0}
+#worksheet-tools select{width:100%;min-width:0}
+#worksheet-tools button,#worksheet-tools select,#worksheet-cards button{min-height:44px}
+#worksheet-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));gap:10px}
+#worksheet-cards article{min-width:0;overflow-wrap:anywhere;border:1px solid var(--edge);border-radius:12px;padding:12px}
+#worksheet-cards dl{margin:12px 0;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+#worksheet-cards dd{margin:0;text-align:end;overflow-wrap:anywhere}
+#guest-worksheet ul{padding-inline-start:20px;line-height:1.55}
 /* ORBIT_RELEASE_CSS */
 </style>
 <aside></aside><main></main><dialog></dialog><div hidden id="toast"></div>
@@ -314,7 +327,7 @@ body.dark{--metric-cpu:#63adff;--metric-ram:#ae8bff;--metric-disk:#fbb56b;--metr
 const icons={"activity": "<svg\n  class=\"lucide lucide-activity\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2\" />\n</svg>", "arrow-up-right": "<svg\n  class=\"lucide lucide-arrow-up-right\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M7 7h10v10\" />\n  <path d=\"M7 17 17 7\" />\n</svg>", "binary": "<svg\n  class=\"lucide lucide-binary\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect x=\"14\" y=\"14\" width=\"4\" height=\"6\" rx=\"2\" />\n  <rect x=\"6\" y=\"4\" width=\"4\" height=\"6\" rx=\"2\" />\n  <path d=\"M6 20h4\" />\n  <path d=\"M14 10h4\" />\n  <path d=\"M6 14h2v6\" />\n  <path d=\"M14 4h2v6\" />\n</svg>", "box": "<svg\n  class=\"lucide lucide-box\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z\" />\n  <path d=\"m3.3 7 8.7 5 8.7-5\" />\n  <path d=\"M12 22V12\" />\n</svg>", "bridge": "<svg\n  class=\"lucide lucide-bridge\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 9.728V16\" />\n  <path d=\"M14 9.728V16\" />\n  <path d=\"M18 20V4\" />\n  <path d=\"m22 11-4-4A7.5 7.5 0 0 1 6 7l-4 4\" />\n  <path d=\"M22 16H2\" />\n  <path d=\"M6 20V4\" />\n</svg>", "bus": "<svg\n  class=\"lucide lucide-bus\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M8 6v6\" />\n  <path d=\"M15 6v6\" />\n  <path d=\"M2 12h19.6\" />\n  <path d=\"M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2s-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3\" />\n  <circle cx=\"7\" cy=\"18\" r=\"2\" />\n  <path d=\"M9 18h5\" />\n  <circle cx=\"16\" cy=\"18\" r=\"2\" />\n</svg>", "check": "<svg\n  class=\"lucide lucide-check\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M20 6 9 17l-5-5\" />\n</svg>", "circle-stop": "<svg\n  class=\"lucide lucide-circle-stop\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <rect x=\"9\" y=\"9\" width=\"6\" height=\"6\" rx=\"1\" />\n</svg>", "clock-3": "<svg\n  class=\"lucide lucide-clock-3\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6h4\" />\n</svg>", "clock": "<svg\n  class=\"lucide lucide-clock\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"10\" />\n  <path d=\"M12 6v6l4 2\" />\n</svg>", "cpu": "<svg\n  class=\"lucide lucide-cpu\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 20v2\" />\n  <path d=\"M12 2v2\" />\n  <path d=\"M17 20v2\" />\n  <path d=\"M17 2v2\" />\n  <path d=\"M2 12h2\" />\n  <path d=\"M2 17h2\" />\n  <path d=\"M2 7h2\" />\n  <path d=\"M20 12h2\" />\n  <path d=\"M20 17h2\" />\n  <path d=\"M20 7h2\" />\n  <path d=\"M7 20v2\" />\n  <path d=\"M7 2v2\" />\n  <rect x=\"4\" y=\"4\" width=\"16\" height=\"16\" rx=\"2\" />\n  <rect x=\"8\" y=\"8\" width=\"8\" height=\"8\" rx=\"1\" />\n</svg>", "delete": "<svg\n  class=\"lucide lucide-delete\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M10 5a2 2 0 0 0-1.344.519l-6.328 5.74a1 1 0 0 0 0 1.481l6.328 5.741A2 2 0 0 0 10 19h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z\" />\n  <path d=\"m12 9 6 6\" />\n  <path d=\"m18 9-6 6\" />\n</svg>", "ellipsis": "<svg\n  class=\"lucide lucide-ellipsis\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <circle cx=\"12\" cy=\"12\" r=\"1\" />\n  <circle cx=\"19\" cy=\"12\" r=\"1\" />\n  <circle cx=\"5\" cy=\"12\" r=\"1\" />\n</svg>", "expand": "<svg\n  class=\"lucide lucide-expand\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m15 15 6 6\" />\n  <path d=\"m15 9 6-6\" />\n  <path d=\"M21 16v5h-5\" />\n  <path d=\"M21 8V3h-5\" />\n  <path d=\"M3 16v5h5\" />\n  <path d=\"m3 21 6-6\" />\n  <path d=\"M3 8V3h5\" />\n  <path d=\"M9 9 3 3\" />\n</svg>", "gpu": "<svg\n  class=\"lucide lucide-gpu\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M2 17h18a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H2\" />\n  <path d=\"M2 21V3\" />\n  <path d=\"M7 17v3a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1v-3\" />\n  <circle cx=\"16\" cy=\"11\" r=\"2\" />\n  <circle cx=\"8\" cy=\"11\" r=\"2\" />\n</svg>", "grid": "<svg\n  class=\"lucide lucide-grid\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M3 15h18\" />\n  <path d=\"M9 3v18\" />\n  <path d=\"M15 3v18\" />\n</svg>", "home": "<svg\n  class=\"lucide lucide-home\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8\" />\n  <path d=\"M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z\" />\n</svg>", "image": "<svg\n  class=\"lucide lucide-image\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\" />\n  <circle cx=\"9\" cy=\"9\" r=\"2\" />\n  <path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\" />\n</svg>", "images": "<svg\n  class=\"lucide lucide-images\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16\" />\n  <path d=\"M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2\" />\n  <circle cx=\"13\" cy=\"7\" r=\"1\" fill=\"currentColor\" />\n  <rect x=\"8\" y=\"2\" width=\"14\" height=\"14\" rx=\"2\" />\n</svg>", "layers": "<svg\n  class=\"lucide lucide-layers\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z\" />\n  <path d=\"M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12\" />\n  <path d=\"M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17\" />\n</svg>", "layout-grid": "<svg\n  class=\"lucide lucide-layout-grid\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"3\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"14\" y=\"14\" rx=\"1\" />\n  <rect width=\"7\" height=\"7\" x=\"3\" y=\"14\" rx=\"1\" />\n</svg>", "list": "<svg\n  class=\"lucide lucide-list\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 5h.01\" />\n  <path d=\"M3 12h.01\" />\n  <path d=\"M3 19h.01\" />\n  <path d=\"M8 5h13\" />\n  <path d=\"M8 12h13\" />\n  <path d=\"M8 19h13\" />\n</svg>", "menu": "<svg\n  class=\"lucide lucide-menu\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M4 5h16\" />\n  <path d=\"M4 12h16\" />\n  <path d=\"M4 19h16\" />\n</svg>", "monitor": "<svg\n  class=\"lucide lucide-monitor\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"20\" height=\"14\" x=\"2\" y=\"3\" rx=\"2\" />\n  <line x1=\"8\" x2=\"16\" y1=\"21\" y2=\"21\" />\n  <line x1=\"12\" x2=\"12\" y1=\"17\" y2=\"21\" />\n</svg>", "network": "<svg\n  class=\"lucide lucide-network\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect x=\"16\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\" />\n  <rect x=\"2\" y=\"16\" width=\"6\" height=\"6\" rx=\"1\" />\n  <rect x=\"9\" y=\"2\" width=\"6\" height=\"6\" rx=\"1\" />\n  <path d=\"M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3\" />\n  <path d=\"M12 12V8\" />\n</svg>", "play": "<svg\n  class=\"lucide lucide-play\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z\" />\n</svg>", "plus": "<svg\n  class=\"lucide lucide-plus\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M5 12h14\" />\n  <path d=\"M12 5v14\" />\n</svg>", "power": "<svg\n  class=\"lucide lucide-power\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 2v10\" />\n  <path d=\"M18.4 6.6a9 9 0 1 1-12.77.04\" />\n</svg>", "refresh-cw": "<svg\n  class=\"lucide lucide-refresh-cw\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8\" />\n  <path d=\"M21 3v5h-5\" />\n  <path d=\"M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16\" />\n  <path d=\"M8 16H3v5\" />\n</svg>", "scale": "<svg\n  class=\"lucide lucide-scale\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 3v18\" />\n  <path d=\"m19 8 3 8a5 5 0 0 1-6 0zV7\" />\n  <path d=\"M3 7h1a17 17 0 0 0 8-2 17 17 0 0 0 8 2h1\" />\n  <path d=\"m5 8 3 8a5 5 0 0 1-6 0zV7\" />\n  <path d=\"M7 21h10\" />\n</svg>", "search": "<svg\n  class=\"lucide lucide-search\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m21 21-4.34-4.34\" />\n  <circle cx=\"11\" cy=\"11\" r=\"8\" />\n</svg>", "server": "<svg\n  class=\"lucide lucide-server\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <rect width=\"20\" height=\"8\" x=\"2\" y=\"2\" rx=\"2\" ry=\"2\" />\n  <rect width=\"20\" height=\"8\" x=\"2\" y=\"14\" rx=\"2\" ry=\"2\" />\n  <line x1=\"6\" x2=\"6.01\" y1=\"6\" y2=\"6\" />\n  <line x1=\"6\" x2=\"6.01\" y1=\"18\" y2=\"18\" />\n</svg>", "shrink": "<svg\n  class=\"lucide lucide-shrink\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"m15 15 6 6m-6-6v4.8m0-4.8h4.8\" />\n  <path d=\"M9 19.8V15m0 0H4.2M9 15l-6 6\" />\n  <path d=\"M15 4.2V9m0 0h4.8M15 9l6-6\" />\n  <path d=\"M9 4.2V9m0 0H4.2M9 9 3 3\" />\n</svg>", "summary": "<svg\n  class=\"lucide lucide-summary\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M15 4H7\" />\n  <path d=\"m18 16 3 3-3 3\" />\n  <path d=\"M3 4v13a2 2 0 0 0 2 2h16\" />\n  <path d=\"M7 14h7\" />\n  <path d=\"M7 9h12\" />\n</svg>", "table": "<svg\n  class=\"lucide lucide-table\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 3v18\" />\n  <rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" />\n  <path d=\"M3 9h18\" />\n  <path d=\"M3 15h18\" />\n</svg>", "terminal": "<svg\n  class=\"lucide lucide-terminal\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 19h8\" />\n  <path d=\"m4 17 6-6-6-6\" />\n</svg>", "text": "<svg\n  class=\"lucide lucide-text\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M21 5H3\" />\n  <path d=\"M15 12H3\" />\n  <path d=\"M17 19H3\" />\n</svg>", "thermometer": "<svg\n  class=\"lucide lucide-thermometer\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0\" />\n</svg>", "type": "<svg\n  class=\"lucide lucide-type\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M12 4v16\" />\n  <path d=\"M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2\" />\n  <path d=\"M9 20h6\" />\n</svg>", "x": "<svg\n  class=\"lucide lucide-x\"\n  xmlns=\"http://www.w3.org/2000/svg\"\n  width=\"24\"\n  height=\"24\"\n  viewBox=\"0 0 24 24\"\n  fill=\"none\"\n  stroke=\"currentColor\"\n  stroke-width=\"2\"\n  stroke-linecap=\"round\"\n  stroke-linejoin=\"round\"\n>\n  <path d=\"M18 6 6 18\" />\n  <path d=\"m6 6 12 12\" />\n</svg>"}, i=n=>icons[n]||'', $=s=>document.querySelector(s),esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 let rows=[],prev=new Map(),mode=0,filter=0,q='',facetNode='',facetTag='',last=0,error='',busy=false,night=matchMedia('(prefers-color-scheme: dark)').matches
 const parts=[tr('Все','All'),'VM','LXC',tr('Шаблоны','Templates')],tabs=[tr('Обзор','Overview'),tr('Мониторинг','Monitoring'),tr('Хранилища','Storage')],colors=['#248aff','#9c71ff','#f89935','#10bca7'],root=parent.location.origin+'/'
-function change(j){chartHover=lockedTime=null;scrollTo(0,0);mode=j;status61='all';filter=0;q='';facetNode=facetTag='';$('aside').classList.remove('open');draw()}
+function change(j){guestWorksheet.clear();chartHover=lockedTime=null;scrollTo(0,0);mode=j;status61='all';filter=0;q='';facetNode=facetTag='';$('aside').classList.remove('open');draw()}
 function toggle(){night=!night;draw()}
 function native(){parent.orbitShow(false)}
 function openConsole(id,serial=false){
@@ -1213,6 +1226,190 @@ const guestFacets=(()=>{
  }
  return {options,reconcile,match};
 })();
+// A worksheet consumes the already visible resource list, never a new endpoint.
+const worksheetModel=(()=>{
+ const maxAge=16000,uidOK=u=>typeof u==='string'&&/^[a-z2-7]{20}$/.test(u);
+ const timeOK=t=>Number.isSafeInteger(t)&&t>0&&t<1e15||typeof t==='string'&&/^[1-9][0-9]{0,14}$/.test(t)&&!/[\r\n]/.test(t);
+ const tickOK=t=>Number.isFinite(t)&&t>=0&&t<=Number.MAX_SAFE_INTEGER;
+ function remaining(at,now,fromTick,tick){
+  if(!Number.isSafeInteger(at)||at<=0||!Number.isSafeInteger(now)||now<at||!tickOK(fromTick)||!tickOK(tick)||tick<fromTick)return 0;
+  // Wall time detects long suspension; monotonic time prevents a partial
+  // wall-clock rollback from extending the original observation deadline.
+  return Math.max(0,maxAge-Math.max(now-at,tick-fromTick));
+ }
+ const snapshot=g=>Object.freeze(Object.fromEntries(['id','vmid','type','node','name','status','tags','maxcpu','maxmem','maxdisk'].map(k=>[k,g[k]??null])));
+ function choices(all,shown,old,last,now,lastTick,tick){
+  if(old||!remaining(last,now,lastTick,tick)||!validResourceRows(all))return [];
+  const visible=new Set(shown),ids=new Map(),uids=new Map(),identity=orbit61.index(all,false),out=[];
+  for(const g of all){
+   ids.set(g.vmid,(ids.get(g.vmid)||0)+1);
+   if(uidOK(g.uid))uids.set(g.uid,(uids.get(g.uid)||0)+1);
+  }
+  for(const g of all){
+   if(!visible.has(g)||!['qemu','lxc'].includes(g.type)||![undefined,0,false,'0'].includes(g.template)||
+      ids.get(g.vmid)!==1||typeof g.node!=='string'||!(/^[a-zA-Z0-9][a-zA-Z0-9.-]{0,62}$/).test(g.node)||g.node.includes('..')||
+      g.uid!=null&&(!uidOK(g.uid)||uids.get(g.uid)!==1)||g.rtime!=null&&!timeOK(g.rtime))continue;
+   const verified=identity.get(g)==='verified',copy=snapshot(g);
+   // Strong identities can follow ordinary refreshes. Weak snapshots only
+   // remain if every displayed field is unchanged, and expire independently.
+   const key=JSON.stringify(verified?['verified',g.id,g.node,g.uid,String(g.rtime)]:
+    ['snapshot',copy,g.uid??null,g.rtime??null]);
+   out.push({key,guest:copy,verified});
+  }
+  return out;
+ }
+ function reconcile(all,shown,wanted,old,last,now,lastTick,tick){
+  const available=choices(all,shown,old,last,now,lastTick,tick),byKey=new Map(available.map(c=>[c.key,c])),seen=new Set(),selected=[];
+  for(const entry of wanted){
+   const c=byKey.get(entry?.key);
+   if(!c||seen.has(c.key)||!c.verified&&(!remaining(entry.at,now,entry.tick,tick)||!entry.snapshot))continue;
+   seen.add(c.key);
+   selected.push({...c,guest:c.verified?c.guest:entry.snapshot,capturedAt:c.verified?last:entry.at,
+    wanted:entry});
+   if(selected.length===3)break;
+  }
+  return {choices:available,selected};
+ }
+ function add(all,shown,wanted,key,old,last,now,lastTick,tick){
+  const view=reconcile(all,shown,wanted,old,last,now,lastTick,tick),next=view.selected.map(x=>x.wanted);
+  const c=view.choices.find(x=>x.key===key);
+  if(c&&next.length<3&&!next.some(x=>x.key===key))next.push({key,at:last,tick:lastTick,snapshot:c.verified?null:c.guest});
+  return next;
+ }
+ return {reconcile,add,maxAge,tickOK,remaining};
+})();
+function visibleOverviewGuests(ms){
+ return ordered(ms.filter(m=>guestFacets.match(m,facetNode,facetTag)&&(!filter||(m.template?3:m.type=='lxc'?2:1)==filter)&&[m.name,m.vmid,m.tags,m.node].join(' ').toLowerCase().includes(q.toLowerCase())));
+}
+function worksheetTitle(g){return (g.name||g.id)+' · '+(g.type==='qemu'?'VM ':'LXC ')+g.vmid+' · '+g.node}
+function worksheetCards(selected){
+ const capacity=n=>gb(Number.isSafeInteger(n)&&n>=0?n:null);
+ return selected.map((c,j)=>{
+  const g=c.guest,fields=[
+   [tr('Статус','State'),statusHTML(g.status)],
+   [tr('Выделено CPU','Allocated CPU'),cpuCount(g.maxcpu)+' vCPU'],
+   [tr('Лимит ОЗУ','RAM limit'),capacity(g.maxmem)],
+   [tr('Объём дисков по API','Reported disk capacity'),capacity(g.maxdisk)],
+   [tr('Теги по API','Reported tags'),esc(g.tags?.trim()?g.tags:'—')]
+  ];
+  // Status and tags already escaped; the remaining values come from numeric formatters.
+  return '<article><h3>'+esc(worksheetTitle(g))+'</h3><p class="sub">'+
+   (c.verified?tr('ID подтверждён в списке · ','List identity verified · '):tr('Снимок без подтверждённого ID · ','Snapshot without verified identity · '))+esc(stamp(c.capturedAt))+'</p>'+
+   '<dl>'+fields.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl><button type="button" aria-label="'+esc(tr('Убрать ','Remove ')+worksheetTitle(g))+'" onclick="guestWorksheet.remove('+j+')">'+tr('Убрать','Remove')+'</button></article>';
+ }).join('');
+}
+const guestWorksheet=(()=>{
+ let wanted=[],timer=0,observer=null,tracked=null,cardBox=null,cardMarkup='',cardKeys=[];
+ const el=id=>$('#'+id),txt=(node,v)=>{if(node&&node.textContent!==v)node.textContent=v};
+ const stop=()=>{if(timer)clearTimeout(timer);timer=0};
+ const placeholder=()=>({value:'',title:tr('Выбрать гостя…','Choose a guest…')});
+ function options(pick,list){
+  const values=[placeholder(),...list],previous=pick.value;
+  if(pick.options.length!==values.length||values.some((o,j)=>pick.options[j].value!==o.value||pick.options[j].textContent!==o.title)){
+   pick.replaceChildren(...values.map(v=>{const o=document.createElement('option');o.value=v.value;o.textContent=v.title;return o}));
+   pick.value=values.some(v=>v.value===previous)?previous:'';
+  }
+ }
+ function clear(){
+  wanted=[];stop();observer?.disconnect();observer=tracked=null;
+  const pick=el('worksheet-pick'),cards=el('worksheet-cards');
+  if(pick){options(pick,[]);pick.value='';pick.disabled=true}
+  if(cards&&cards.innerHTML)cards.innerHTML='';cardBox=null;cardMarkup='';cardKeys=[];
+  for(const id of ['worksheet-add','worksheet-all','worksheet-clear']){const b=el(id);if(b)b.disabled=true}
+  txt(el('worksheet-note'),tr('Нужны свежие видимые гости.','Current visible guests required.'));
+ }
+ function active(){
+  try{
+   const box=el('guest-worksheet'),f=window.frameElement;
+   return mode===0&&box?.isConnected&&box.open&&!document.hidden&&currentSession()&&!f.hidden&&f.getClientRects().length>0;
+  }catch{return false}
+ }
+ function watch(){
+  const f=window.frameElement;
+  if(typeof MutationObserver!=='function'||tracked===f)return;
+  observer?.disconnect();tracked=f;observer=new MutationObserver(()=>{if(!active())clear();else refresh()});
+  observer.observe(f,{attributes:true,attributeFilter:['hidden','style','class']});
+ }
+ function view(){
+  const all=guests(),shown=visibleOverviewGuests(all),now=Date.now(),tick=worksheetTick();
+  return {all,shown,now,tick,old:orbit61.aged()||!worksheetModel.remaining(last,now,lastWorksheetTick,tick)};
+ }
+ function refresh(){
+  if(!active()){clear();return}
+  const {all,shown,now,tick,old}=view();
+  if(old){clear();return}
+  watch();stop();
+  const result=worksheetModel.reconcile(all,shown,wanted,old,last,now,lastWorksheetTick,tick);
+  wanted=result.selected.map(c=>c.wanted);
+  const pick=el('worksheet-pick'),cards=el('worksheet-cards'),selectable=result.choices.filter(c=>!wanted.some(w=>w.key===c.key));
+  if(!pick||!cards){clear();return}
+  options(pick,selectable.map(c=>({value:c.key,title:worksheetTitle(c.guest)+(c.verified?'':tr(' · снимок',' · snapshot'))})));
+  pick.disabled=wanted.length>=3||!selectable.length;
+  el('worksheet-add').disabled=pick.disabled||!pick.value;
+  el('worksheet-all').disabled=!result.choices.length||result.choices.length>3;
+  el('worksheet-clear').disabled=!wanted.length;
+  const markup=worksheetCards(result.selected),keys=result.selected.map(c=>c.key);
+  if(cardBox!==cards||cardMarkup!==markup){
+   // A verified card receives a new observation timestamp on ordinary polls.
+   // Restore focus by identity, not by its old position or displayed label.
+   const from=cardBox===cards&&document.hasFocus()?[...cards.querySelectorAll('button')].indexOf(document.activeElement):-1;
+   const focused=from>=0?cardKeys[from]:null;
+   cards.innerHTML=markup;cardBox=cards;cardMarkup=markup;
+   const to=focused===null?-1:keys.indexOf(focused);
+   if(to>=0)cards.querySelectorAll('button')[to]?.focus({preventScroll:true});
+  }
+  cardKeys=keys;
+  txt(el('worksheet-note'),tr('Выбрано ','Selected ')+wanted.length+tr(' из 3 · Доступно: ',' of 3 · Eligible: ')+result.choices.length);
+  if(result.choices.length&&typeof setTimeout==='function'){
+   // Rendering and focus restoration also consume time. Schedule from the
+   // current clocks rather than adding that work to the sample's lifetime.
+   const end=Date.now(),endTick=worksheetTick();
+   const until=(at,fromTick)=>worksheetModel.remaining(at,end,fromTick,endTick);
+   const delay=Math.min(until(last,lastWorksheetTick),...result.selected.filter(c=>!c.verified).map(c=>until(c.capturedAt,c.wanted.tick)));
+   if(!delay){refresh();return}
+   timer=setTimeout(()=>{timer=0;refresh()},delay);
+  }
+ }
+ function add(key){
+  if(!active()){clear();return}
+  const {all,shown,now,tick,old}=view();
+  wanted=worksheetModel.add(all,shown,wanted,key,old,last,now,lastWorksheetTick,tick);
+  const pick=el('worksheet-pick');if(pick)pick.value='';
+  refresh();
+ }
+ function addPicked(){const pick=el('worksheet-pick');if(pick&&!pick.disabled)add(pick.value)}
+ function compareVisible(){
+  if(!active()){clear();return}
+  const {all,shown,now,tick,old}=view(),r=worksheetModel.reconcile(all,shown,[],old,last,now,lastWorksheetTick,tick);
+  if(r.choices.length&&r.choices.length<=3){
+   wanted=[];
+   for(const c of r.choices)wanted=worksheetModel.add(all,shown,wanted,c.key,old,last,now,lastWorksheetTick,tick);
+  }
+  refresh();
+ }
+ function remove(j){if(Number.isInteger(j)&&j>=0&&j<wanted.length)wanted.splice(j,1);refresh()}
+ function reset(){wanted=[];refresh()}
+ return {clear,refresh,addPicked,compareVisible,remove,reset,count:()=>wanted.length};
+})();
+function worksheetHTML(){
+ return `<details id="guest-worksheet" class="card" ontoggle="guestWorksheet.refresh()">
+ <summary>${tr('Лист обслуживания','Maintenance worksheet')}</summary>
+ <p class="sub">${tr('Сравни до трёх видимых ВМ или контейнеров. Только данные списка Proxmox, без действий и дополнительных запросов. При отсутствии UID или времени регистрации снимок не подтверждает личность гостя; он удаляется при изменении данных или через 16 секунд.','Compare up to three visible VMs or containers using only the Proxmox list, without actions or additional requests. If UID or registration time is missing, a snapshot does not verify guest identity; it is removed if reported data changes or after 16 seconds.')}</p>
+ <div id="worksheet-tools">
+  <label><span id="worksheet-pick-label">${tr('Гость для сравнения','Guest to compare')}</span><select id="worksheet-pick" aria-labelledby="worksheet-pick-label" onchange="guestWorksheet.refresh()" disabled></select></label>
+  <button type="button" id="worksheet-add" onclick="guestWorksheet.addPicked()" disabled>${tr('Добавить','Add')}</button>
+  <button type="button" id="worksheet-all" onclick="guestWorksheet.compareVisible()" disabled>${tr('Сравнить всех доступных (до 3)','Compare all eligible (up to 3)')}</button>
+  <button type="button" id="worksheet-clear" onclick="guestWorksheet.reset()" disabled>${tr('Очистить сравнение','Clear comparison')}</button>
+ </div>
+ <p id="worksheet-note" role="status" aria-atomic="true"></p><div id="worksheet-cards"></div>
+ <h3>${tr('Вопросы перед обслуживанием','Questions before maintenance')}</h3>
+ <ul><li>${tr('Какие сервисы и пользователи зависят от этих гостей?','Which services and users depend on these guests?')}</li>
+ <li>${tr('Согласовано ли окно обслуживания и допустимое время простоя?','Are the maintenance window and allowed downtime agreed?')}</li>
+ <li>${tr('Проверено ли независимо наличие резервной копии и возможность восстановления?','Has backup availability and recovery been independently verified?')}</li>
+ <li>${tr('Есть ли план отката и независимый доступ к узлу?','Is there a rollback plan and independent node access?')}</li></ul>
+ <p class="sub">${tr('Это список вопросов, а не проверка готовности. Объём дисков не подтверждает восстановление из резервной копии.','These are questions, not a readiness check. Reported disk capacity is not proof of a restorable backup.')}</p>
+ </details>`;
+}
 function paintFacetSelect(el,kind,choices,selected){
  const first=kind==='node'?tr('Все узлы','All nodes'):tr('Все теги','All tags');
  const entries=[['',first]];
@@ -1260,7 +1457,7 @@ function guestFilters(){
   <div>
   <b id="identity61"></b>
   <small>${tr('Проверяются только UID и время регистрации, видимые в списке. Отсутствие этих полей в списке не доказывает, что ID не зарегистрирован. Права и состояние проверяет «Проверить» перед действием; для штатного управления откройте «Настройки» гостя.','Only the UID and registration time visible in the list are checked. Missing fields cannot rule out a registered ID. “Check” verifies permissions and state before an action. Open the guest’s “Settings” for native controls.')}</small></div></section>
-  <p id="guest-results" role="status" aria-atomic="true"></p>`;
+  <p id="guest-results" role="status" aria-atomic="true"></p>${worksheetHTML()}`;
 }
 function backupHistory(){
  return `
@@ -1282,7 +1479,7 @@ function draw(){
   <div class="line">
   <button title="${tr('Обновить','Refresh')}" onclick="orbitResume(true)">${i('refresh-cw')}</button>
   <button title="${tr('Развернуть или восстановить','Expand or restore')}" onclick="zoomDesk(this)">${i('expand')}</button>
-  <small>${tr('6.9.2 · Публичная бета','6.9.2 Public Beta')}</small>
+  <small>${tr('6.9.3 · Кандидат','6.9.3 Candidate')}</small>
   <button class="primary" title="${tr('Создание и другие операции в штатной панели','Create guests and perform other actions in the native UI')}" onclick="native()">${i('arrow-up-right')}${tr('Штатный Proxmox','Native Proxmox')}</button></div></header>
   ${releaseToolbar()}
   <div id="warning"></div>
@@ -1314,7 +1511,7 @@ const nodeSelect=$('#facet-node'),tagSelect=$('#facet-tag');
 paintFacetSelect(nodeSelect,'node',options.node,facetNode);paintFacetSelect(tagSelect,'tag',options.tag,facetTag);
 nodeSelect.disabled=tagSelect.disabled=!last;
 $('#facet-reset').disabled=!(filter||q||status61!=='all'||facetNode||facetTag);
-let shown=ordered(ms.filter(m=>guestFacets.match(m,facetNode,facetTag)&&(!filter||(m.template?3:m.type=='lxc'?2:1)==filter)&&[m.name,m.vmid,m.tags,m.node].join(' ').toLowerCase().includes(q.toLowerCase())))
+let shown=visibleOverviewGuests(ms);guestWorksheet.refresh()
 const summary=$('#guest-results'),description=describeGuestResults(shown.length,ms.length,old61,!!last);
 if(summary.textContent!==description)summary.textContent=description;
 if(!mode&&density=='table'&&shown.length){
@@ -1333,6 +1530,18 @@ return `<article class="card"><div class="line"><div class="app" style="backgrou
 }
 // A re-created desk must never continue polling or dispatch actions under another account.
 let resourceRequest=null,disposed=false,denied=0,sessionRevoked=false,inventoryDenied=false
+let lastWorksheetTick=null,seenWorksheetTick=null
+function worksheetTick(){
+ try{
+  const tick=performance.now();
+  if(worksheetModel.tickOK(tick)&&(seenWorksheetTick===null||tick>=seenWorksheetTick)){
+   seenWorksheetTick=tick;return tick;
+  }
+ }catch{}
+ // A broken or regressing monotonic clock cannot certify an old sample.
+ // Require a new valid resource observation rather than reviving it later.
+ lastWorksheetTick=null;return null;
+}
 const reads=new Set()
 const initialUser=parent.Proxmox?.UserName
 function currentSession(){
@@ -1344,10 +1553,10 @@ function currentSession(){
      !new URLSearchParams(loc.search).has('console')&&frame?.isConnected&&frame.matches('iframe.ob-desk')&&
      frame.hasAttribute('srcdoc')&&frame.contentWindow===window&&frame.ownerDocument===parent.document)return true
  }catch{}
- sessionRevoked=true;facetNode=facetTag=''
+ sessionRevoked=true;facetNode=facetTag='';guestWorksheet.clear()
  return false
 }
-const tooOld=()=>!last||Date.now()-last>16000
+const tooOld=()=>{const now=Date.now();return !Number.isSafeInteger(last)||last<=0||last>now||now-last>16000}
 const stale=()=>inventoryDenied||!!error||tooOld()||!currentSession()
 const recentSample=()=>null
 const stamp=t=>new Date(t).toLocaleString(locale,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',second:'2-digit'})
@@ -1363,9 +1572,9 @@ function paintWarning(){
 function forgetDeniedInventory(){
  // Remove denied labels, not the scope itself. In a still-authenticated
  // desk, recovery must never turn selected labels into an unrestricted list.
- inventoryDenied=true;
+ inventoryDenied=true;guestWorksheet.clear();
  facetNode=guestFacets.reconcile(facetNode,[]);facetTag=guestFacets.reconcile(facetTag,[]);
- rows=[];last=0;prev.clear();hostHistory=[]
+ rows=[];last=0;lastWorksheetTick=null;prev.clear();hostHistory=[]
  requestID++;rrdBusy=false;rrdError='';records={};statsAt=0;info={};mediaInfo=[];gfxLabel='';gpuChecked=false
  guestCache.clear();reconcileGuests();guestToken++;guestBusy=false
  plotRefs=[];lockedTime=chartHover=null
@@ -1396,7 +1605,8 @@ async function sync(force=false){
  if(force)resourceRequest?.abort()
  const controller=resourceRequest=new AbortController()
  const cancel=setTimeout(()=>controller.abort(),9000)
- const wasStale=stale(),previousTime=last,wasDenied=inventoryDenied
+ let wasStale=stale();const previousTime=last,previousTick=lastWorksheetTick,wasDenied=inventoryDenied
+ if(wasStale)guestWorksheet.clear();
  busy=true
  try{
   const res=await fetch(root+'api2/json/cluster/resources',{mode:'same-origin',credentials:'same-origin',redirect:'error',cache:'no-store',signal:controller.signal})
@@ -1417,7 +1627,10 @@ async function sync(force=false){
   if(!validResourceRows(next))throw Error('resource-shape')
   if(controller!==resourceRequest||!currentSession())return
   if(controller.signal.aborted)throw Error()
-  const now=Date.now(),h=next.find(m=>m.type==='node'&&m.node==='__ORBIT_NODE__')
+  const now=Date.now(),tick=worksheetTick(),h=next.find(m=>m.type==='node'&&m.node==='__ORBIT_NODE__')
+  // The clock may have moved backward while awaiting the resource response.
+  wasStale=wasStale||previousTime>now;
+  if(wasStale||tick===null||previousTime&&!worksheetModel.remaining(previousTime,now,previousTick,tick))guestWorksheet.clear();
   if(wasStale){prev.clear();hostHistory=[]}
   if(h){hostHistory.push({cpu:h.cpu,mem:usageRatio(h.mem,h.maxmem)});if(hostHistory.length>48)hostHistory.shift()}
   for(const m of next){
@@ -1427,13 +1640,13 @@ async function sync(force=false){
     if(Number.isFinite(m[k])&&Number.isFinite(old[k])&&old[k]>=0&&m[k]>=old[k])m[k+'Rate']=(m[k]-old[k])*1000/(now-last)
    }
   }
-  prev=new Map(next.map(m=>[m.id,m]));rows=next;last=now;error='';inventoryDenied=false;parent.orbitReady()
+  prev=new Map(next.map(m=>[m.id,m]));rows=next;last=now;lastWorksheetTick=tick;error='';inventoryDenied=false;parent.orbitReady()
   reconcileGuests()
   if(mode===1&&(force||wasDenied||wasStale&&previousTime||category===7))updateHistory(force||wasDenied||wasStale&&!!previousTime)
  }catch(e){
   if(controller!==resourceRequest||!currentSession())return
   error=e.message==='login'?tr('Проверяю сеанс Proxmox','Checking the Proxmox session'):e.message==='rights'?tr('Недостаточно прав','Insufficient permissions'):e.message==='resource-shape'?tr('Некорректные данные ресурсов','Invalid resource data'):tr('Нет связи с API','Cannot reach the API')
-  prev.clear()
+  prev.clear();guestWorksheet.clear()
  }finally{
   clearTimeout(cancel)
   if(controller===resourceRequest){
@@ -2167,7 +2380,7 @@ function zoomDesk(button){
  button.title=full?tr('Восстановить','Restore'):tr('Развернуть','Expand')
 }
 window.orbitExit=()=>{
- disposed=true;facetNode=facetTag=''
+ disposed=true;facetNode=facetTag='';guestWorksheet.clear()
  requestID++;guestToken++
  globalThis.OrbitDriverCenter?.close()
  ops64UI.close();storage64UI.leave();workbench62.leave()
@@ -2210,6 +2423,8 @@ window.orbitFind=()=>{if(mode!==0)parent.OrbitVE.page(0);$('.search input')?.foc
 document.addEventListener('visibilitychange',()=>{if(document.hidden)workbench62.leave();else workbench62.paint()});window.addEventListener('pagehide',()=>workbench62.leave());
 document.addEventListener('visibilitychange',()=>{if(mode===1)try{load64UI.render()}catch{};if(document.hidden)storage64UI.leave();else if(mode===2)storage64UI.paint()});window.addEventListener('pagehide',()=>storage64UI.leave());
 document.addEventListener('visibilitychange',()=>{if(document.hidden)ops64UI.leave();else ops64UI.paint()});window.addEventListener('pagehide',()=>ops64UI.close());
+document.addEventListener('visibilitychange',()=>{if(document.hidden)guestWorksheet.clear();else guestWorksheet.refresh()});
+window.addEventListener('pagehide',()=>guestWorksheet.clear());
 /* ORBIT_RELEASE_MODULES */
 const refreshLoop=setInterval(sync,OrbitSettings.read().interval*1000)
 draw();sync()

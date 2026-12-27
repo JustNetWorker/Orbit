@@ -58,3 +58,20 @@ Object.assign(window.fleetWords.ru,{
 
 Object.assign(window.fleetWords.en,{loggedOut:'Signed out. Sign in to view inventory.',logoutUnverified:'Logout could not be verified. Local inventory is hidden; sign in again to continue.'});
 Object.assign(window.fleetWords.ru,{loggedOut:'Вы вышли из сеанса. Войдите для просмотра ресурсов.',logoutUnverified:'Не удалось подтвердить выход. Локальные данные скрыты; войдите заново для продолжения.'});
+
+Object.assign(window.fleetWords.en,{
+ capacityTitle:'VM capacity what-if',capacityHint:'Read-only arithmetic, not a placement approval. Subtract the requested VM RAM and your reserve from reported unused RAM; the latter is rounded down to whole MiB. This is not guaranteed allocatable memory. The CPU rate is observed load, not vCPU allocation or projected load. Storage, hidden workloads, overhead, future demand and admission permissions are not checked.',
+ capacityRam:'Scenario VM RAM (MiB)',capacityCores:'Scenario vCPUs',capacityReserve:'RAM reserve (MiB)',capacitySelectSite:'Choose a site',capacitySelectNode:'Choose a node',
+ capacityPickSite:'Choose a visible site to start.',capacityPickNode:'Choose a visible online node.',capacityEnter:'Enter whole numbers: RAM 1–16777216 MiB, vCPUs 1–1000000, reserve 0–16777216 MiB.',
+ capacityUnavailable:'Estimate unavailable: fresh, complete node CPU and RAM measurements are required.',
+ capacityUnused:'Reported unused RAM (rounded down)',capacityRemainder:'RAM after request and reserve',capacityActualCPU:'Observed node CPU load',capacityVCPU:'Scenario vCPUs / reported logical CPUs',
+ capacityArithmetic:'Arithmetic only; verify in native Proxmox before placing any workload.',capacityRAMShort:'RAM shortfall in this scenario.',capacityCPUExceeds:'Requested vCPUs exceed reported logical CPUs; oversubscription is not evaluated.'
+});
+Object.assign(window.fleetWords.ru,{
+ capacityTitle:'Прикидка ресурсов ВМ',capacityHint:'Только расчёт, не разрешение на размещение. Из незадействованной по отчёту ОЗУ (округление вниз до целых МиБ) вычитаются ОЗУ ВМ и ваш резерв. Эти числа не гарантируют доступную для выделения память. CPU показывает наблюдаемую нагрузку, а не выделенные vCPU и не будущую нагрузку. Хранилище, скрытые нагрузки, накладные расходы, будущий спрос и права на размещение не проверяются.',
+ capacityRam:'ОЗУ ВМ по сценарию (МиБ)',capacityCores:'vCPU по сценарию',capacityReserve:'Резерв ОЗУ (МиБ)',capacitySelectSite:'Выберите площадку',capacitySelectNode:'Выберите узел',
+ capacityPickSite:'Сначала выберите видимую площадку.',capacityPickNode:'Выберите видимый узел в сети.',capacityEnter:'Введите целые числа: ОЗУ 1–16777216 МиБ, vCPU 1–1000000, резерв 0–16777216 МиБ.',
+ capacityUnavailable:'Расчёт недоступен: нужны свежие полные измерения CPU и ОЗУ узла.',
+ capacityUnused:'Незадействованная по отчёту ОЗУ (округление вниз)',capacityRemainder:'ОЗУ после вычета запроса и резерва',capacityActualCPU:'Наблюдаемая нагрузка CPU узла',capacityVCPU:'vCPU сценария / логические CPU по отчёту',
+ capacityArithmetic:'Только расчёт по снимку; перед размещением проверьте всё в штатном Proxmox.',capacityRAMShort:'По сценарию не хватает ОЗУ.',capacityCPUExceeds:'Запрошено больше vCPU, чем логических CPU по отчёту; оверсабскрипция не оценивалась.'
+});

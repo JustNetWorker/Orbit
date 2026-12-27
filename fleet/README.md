@@ -1,8 +1,15 @@
-# Orbit Fleet · 7.1.0-beta
+# Orbit Fleet · 7.2.0-beta
 
 Fleet is a separate, local multi-site dashboard. Orbit Web 6.9.1 remains independent; installing Fleet does not modify Proxmox or the native panel. The endpoint for each entry is one distinct Proxmox cluster or standalone host, not a second node in the same cluster.
 
-## What's new in 7.1.0-beta
+## 7.2.0-beta candidate (in development)
+
+- Local VM resource what-if for a visible node, with independent measurement expiry.
+- Offline `--check-config` checks local startup files without connecting to PVE, starting a collector or writing an audit journal.
+
+This is a candidate, not an announcement of a published release. Until released, use a verified edition from GitHub Releases.
+
+## Changes in the preceding 7.1.0-beta candidate
 
 - Improved guest search, combined filters (site, type and status), numeric VMID or name sorting, a visible-match count and clear-filter control. The filters do not change totals or grant new actions; stale, empty and unavailable inventory are shown separately.
 - **Compare sites** shows a compact per-site view from the current snapshot, including online/visible nodes, running/visible non-template guests, templates and unclassified rows. Guest filters do not affect it. Stale counts are explicitly last known, and unavailable or loading counts are never shown as zero.
@@ -22,6 +29,12 @@ The repository also prepares an opt-in GitHub Pages preview of the fictional **O
 
 This is still a beta: fixes are covered by isolated automated fixtures, not a live PVE installation. Existing permissions and management limits remain in place.
 
+## VM capacity what-if
+
+Open **VM capacity what-if** in the Fleet dashboard, choose a visible, fresh site and an online node, then enter the proposed VM RAM, vCPU count and your own RAM reserve. The arithmetic is local: reported maximum RAM minus its reported usage, rounded down to whole MiB, minus the requested RAM and reserve. Negative remainder means an arithmetic shortfall. Observed CPU utilization is shown separately from the requested vCPU count versus logical CPUs; it is not a forecast of CPU demand. Unknown, incomplete, stale or inconsistent node measurements block the calculation. Live estimates also expire in the browser: at most 65 seconds minus the larger of the collector’s bounded monotonic observation age and its wall-time observation age, elapsed snapshot request time and a one-second timestamp safety margin. Both collector ages must be valid; a backwards wall-clock change cannot extend the monotonic freshness budget. An unanswered refresh cannot keep an old estimate current; the fixed fictional demo timestamps are exempt only in demo mode.
+
+This is not a placement approval, actual allocatable memory estimate or overcommit model. Fleet does not assess hidden workloads, indirect memory use/caching, hypervisor overhead, storage, future demand or permission to create a VM. Check native Proxmox before placing any workload. Inputs remain in the current page only, reset on auth loss/logout or a removed target, and are not included in the exported summary. No additional collector requests or management actions are made.
+
 ## Start with the fictional demo
 
 Requirements: Linux, Python 3.11+; for real polling, a maintained system curl 8+. The demo uses fictional resources and no PVE credentials or network requests to PVE.
@@ -29,9 +42,9 @@ Requirements: Linux, Python 3.11+; for real polling, a maintained system curl 8+
 Obtain the release archive and the independently trusted published checksum. A checksum from the same untrusted download source is not proof of authenticity. In a private download directory:
 
 ```sh
-grep -E '^[0-9a-f]{64}  Orbit-Fleet-7\.1\.0-beta\.zip$' SHA256SUMS | sha256sum -c
+grep -E '^[0-9a-f]{64}  Orbit-Fleet-7\.2\.0-beta\.zip$' SHA256SUMS | sha256sum -c
 # Only proceed if the correct archive is verified.
-unzip Orbit-Fleet-7.1.0-beta.zip
+unzip Orbit-Fleet-7.2.0-beta.zip
 python3 -I orbit-fleet.pyz --demo
 ```
 
@@ -62,6 +75,14 @@ chmod 600 "$HOME/.config/orbit-fleet/config.json"
 python3 -I orbit-fleet.pyz --config "$HOME/.config/orbit-fleet/config.json"
 ```
 
+To check the existing local configuration files before starting Fleet, add `--check-config`:
+
+```sh
+python3 -I orbit-fleet.pyz --config "$HOME/.config/orbit-fleet/config.json" --check-config
+```
+
+Exit status 0 means the startup loader accepted the local config, file ownership/permissions and read-token files; exit status 2 means validation failed. In read-only mode the check does not read management-token files. The check prints a fixed message rather than the contents or addresses from your config. It does not start the collector or HTTP listener, prompt for a password, or contact PVE. Omit `--port` in check mode; there is no listener. This is not a PVE connectivity, credential, TLS trust or ACL test.
+
 The snapshot distinguishes connected, stale, unavailable, denied and partially visible sites. Missing measurements are unknown, not zero. Totals describe configured visible fresh nodes, not a synchronized measurement or proof of distinct physical hardware. Never add duplicate destinations for the same cluster.
 
 ## Optional authenticated management beta
@@ -79,6 +100,18 @@ python3 -I orbit-fleet.pyz --managed \
   --tls-cert "$HOME/.config/orbit-fleet/ui-cert.pem" \
   --tls-key "$HOME/.config/orbit-fleet/ui-key.pem"
 ```
+
+After initializing the password and preparing the UI certificate/key, the managed command can also be checked without starting Fleet:
+
+```sh
+python3 -I orbit-fleet.pyz --check-config --managed \
+  --config "$HOME/.config/orbit-fleet/config.json" \
+  --state-dir "$HOME/.local/state/orbit-fleet" \
+  --tls-cert "$HOME/.config/orbit-fleet/ui-cert.pem" \
+  --tls-key "$HOME/.config/orbit-fleet/ui-key.pem"
+```
+
+This mode also checks the configured management-token files, reads the existing local owner verifier without changing it and loads the UI certificate/key using the same protected TLS loader as startup. Temporary private TLS snapshots are removed after the check; no persistent state is written. It does not create or inspect the audit database, initialize the owner, or verify browser trust, certificate name/expiry, actual PVE permissions or port availability. Passing is a local-file readiness check, not authorization for a management action.
 
 Open https://127.0.0.1:8767/, verify trust, authenticate. A private authenticated SSH tunnel may carry the loopback port if the client and server use the same port; the browser must still authenticate the UI and verify its TLS identity. Never expose the listener publicly.
 

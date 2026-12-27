@@ -19,10 +19,11 @@ RELEASE = Path(__file__).resolve().parent
 PUBLIC = "orbit-public.html"
 WEB_DIR = "usr/share/pve-manager/js"
 BACKUPS = "var/lib/orbit-web"
-VERSION = "6.9.2"
-PREVIOUS_VERSION = "6.9.1"
-# Exact public dist/orbit.html at b581e1f53a0340a96b1bf81f10cb5cd0e73d0a59.
-PREVIOUS = "c94a23f95da7c93405587f21a3931184b2102e27c8c73f627ec4c93f5481b8a8"
+VERSION = "6.9.3"
+PREVIOUS_VERSION = "6.9.2"
+# Exact intended 6.9.2 candidate dist/orbit.html at 439ec4658dc79251172b3fd22f75adb12ca2244e.
+# Publication must verify that the predecessor was published with these identical bytes.
+PREVIOUS = "c5e6181638932c7090cc10af76459cd29414f45973aaedb3710d90d023ca686e"
 MARKER = f'<meta name="orbit-release" content="{VERSION}">'.encode("ascii")
 MAX_PAGE = 4_000_000
 
@@ -251,7 +252,7 @@ def run(args):
     if action in ("check", "install", "update"):
         page = verified_page(args.sha256)
         if action == "check":
-            print(f"Orbit {VERSION} release verified locally. Target PVE 9.x.")
+            print(f"Orbit {VERSION} bundle verified locally. Target PVE 9.x.")
             if args.root is None:
                 print("Host not inspected.")
                 return
@@ -283,7 +284,7 @@ def run(args):
         checksum = digest(current.data)
         old = checksum == PREVIOUS
         if action in ("backup", "update") and not old:
-            raise ValueError(f"Only the known public {PREVIOUS_VERSION} may be backed up or updated.")
+            raise ValueError(f"Only the exact pinned {PREVIOUS_VERSION} may be backed up or updated.")
         if action in ("rollback", "uninstall") and old:
             raise ValueError(f"Rollback and uninstall require verified Orbit {VERSION}.")
         if not old:
@@ -315,7 +316,7 @@ def main(argv=None):
     parser.add_argument("--root", type=Path,
                         help="Canonical filesystem root of a mock PVE (default / except for check).")
     parser.add_argument("--sha256", help=f"Trusted {VERSION} orbit.html digest obtained independently.")
-    parser.add_argument("--backup", metavar="ID", help=f"Local {PREVIOUS_VERSION} backup ID, e.g. before-6-9-2.")
+    parser.add_argument("--backup", metavar="ID", help=f"Local {PREVIOUS_VERSION} backup ID, e.g. before-6-9-3.")
     args = parser.parse_args(argv)
     if args.action in ("backup", "update", "rollback"):
         if not re.fullmatch("[a-z0-9][a-z0-9_-]{0,47}", args.backup or ""):
@@ -323,7 +324,7 @@ def main(argv=None):
     elif args.backup is not None:
         parser.error("--backup only applies to backup, update and rollback.")
     if args.sha256 is not None and args.action == "backup":
-        parser.error(f"backup accepts only the built-in public {PREVIOUS_VERSION} digest, omit --sha256.")
+        parser.error(f"backup accepts only the built-in pinned {PREVIOUS_VERSION} digest, omit --sha256.")
     if args.sha256 is not None or args.action not in ("status", "backup"):
         if not re.fullmatch("[0-9a-f]{64}", args.sha256 or "") or args.sha256 == PREVIOUS:
             parser.error(f"Supply an independent --sha256 for {VERSION} orbit.html (64 lowercase hex).")

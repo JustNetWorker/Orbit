@@ -8,7 +8,7 @@ import stat
 import tempfile
 import zipfile
 
-ARCHIVE = "Orbit-Fleet-7.1.0-beta.zip"
+ARCHIVE = "Orbit-Fleet-7.1.1-beta.zip"
 APP_FILES = (
     "__init__.py", "__main__.py", "actions.py", "auth.py", "collector.py",
     "config.py", "demo.py", "http_ui.py", "journal.py", "model.py", "transport.py", "inventory.py", "clone_policy.py", "migration_policy.py", "network_policy.py",

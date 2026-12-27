@@ -1,6 +1,6 @@
 # Orbit Web · 6.9.2 Beta
 
-> **Orbit Web (Native)** работает в существующем интерфейсе PVE. **Orbit Fleet 7.1.0-beta** — отдельная локальная панель нескольких площадок с опциональным защищённым управлением; обновление Web не устанавливает и не обновляет Fleet. [Руководство и матрица возможностей Fleet](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.ru.md) · [Релизы](https://github.com/JustNetWorker/Orbit/releases). Native 6.9.2 beta проверена на изолированных тестовых данных, не на реальном PVE.
+> **Orbit Web (Native)** работает в существующем интерфейсе PVE. **Orbit Fleet 7.1.1-beta** — отдельная локальная панель нескольких площадок с опциональным защищённым управлением; обновление Web не устанавливает и не обновляет Fleet. [Руководство и матрица возможностей Fleet](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.ru.md) · [Релизы](https://github.com/JustNetWorker/Orbit/releases). Native 6.9.2 beta проверена на изолированных тестовых данных, не на реальном PVE.
 
 Orbit — компактная панель для Proxmox VE: виртуальные машины, контейнеры, графики ресурсов, хранилища, оборудование и штатные консоли в одном HTML-файле на своём сервере. Без отдельной учётной записи, телеметрии и API-ключа. [English](README.md).
 

@@ -1,6 +1,6 @@
 # Orbit Web · 6.9.2 Beta
 
-> **Orbit Web (Native)** runs inside one existing PVE interface. **Orbit Fleet 7.1.0-beta** is a separate local multi-site dashboard and optional authenticated management companion; a Web update does not install or update Fleet. [Fleet user guide and capability matrix](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.md) · [Releases](https://github.com/JustNetWorker/Orbit/releases). The Native 6.9.2 beta is tested on isolated fixtures, not a live PVE installation.
+> **Orbit Web (Native)** runs inside one existing PVE interface. **Orbit Fleet 7.1.1-beta** is a separate local multi-site dashboard and optional authenticated management companion; a Web update does not install or update Fleet. [Fleet user guide and capability matrix](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.md) · [Releases](https://github.com/JustNetWorker/Orbit/releases). The Native 6.9.2 beta is tested on isolated fixtures, not a live PVE installation.
 
 Orbit is a compact operations desk for Proxmox VE: guests, resource history, storage, hardware inventory and native consoles in one self-hosted HTML page. No separate account, hosted service, telemetry or API key. [Руководство на русском](README.ru.md).
 

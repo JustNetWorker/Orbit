@@ -1,6 +1,10 @@
-# Orbit Fleet · 7.1.0-beta
+# Orbit Fleet · 7.1.1-beta
 
 Fleet is a separate, local multi-site dashboard. Orbit Web 6.9.1 remains independent; installing Fleet does not modify Proxmox or the native panel. The endpoint for each entry is one distinct Proxmox cluster or standalone host, not a second node in the same cluster.
+
+## What's new in 7.1.1-beta
+
+- Fixed a guest plan lifecycle race when inventory visibility or available actions change. Obsolete unsubmitted plans and delayed responses are discarded; submitted task readback remains available. Existing backend identity, expiry and action-token checks are unchanged.
 
 ## What's new in 7.1.0-beta
 
@@ -29,9 +33,9 @@ Requirements: Linux, Python 3.11+; for real polling, a maintained system curl 8+
 Obtain the release archive and the independently trusted published checksum. A checksum from the same untrusted download source is not proof of authenticity. In a private download directory:
 
 ```sh
-grep -E '^[0-9a-f]{64}  Orbit-Fleet-7\.1\.0-beta\.zip$' SHA256SUMS | sha256sum -c
+grep -E '^[0-9a-f]{64}  Orbit-Fleet-7\.1\.1-beta\.zip$' SHA256SUMS | sha256sum -c
 # Only proceed if the correct archive is verified.
-unzip Orbit-Fleet-7.1.0-beta.zip
+unzip Orbit-Fleet-7.1.1-beta.zip
 python3 -I orbit-fleet.pyz --demo
 ```
 

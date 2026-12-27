@@ -17,7 +17,7 @@ spec.loader.exec_module(builder)
 class PackageTest(unittest.TestCase):
     def test_release_version_matches_packaged_ui_and_guides(self):
         source = Path(__file__).resolve().parents[1]
-        version = "7.1.0-beta"
+        version = "7.1.1-beta"
         filename = f"Orbit-Fleet-{version}.zip"
         with tempfile.TemporaryDirectory() as temp:
             archive = builder.build(source, source.parent / "LICENSE", Path(temp))
@@ -35,7 +35,7 @@ class PackageTest(unittest.TestCase):
                 with zipfile.ZipFile(io.BytesIO(outer.read("orbit-fleet.pyz"))) as inner:
                     html = inner.read("orbitfleet/web/index.html").decode("utf-8")
                     self.assertIn(f"<title>Orbit Fleet {version}</title>", html)
-                    self.assertIn("ORBIT • 7.1.0 BETA", html)
+                    self.assertIn("ORBIT • 7.1.1 BETA", html)
 
     def test_release_contains_only_allowlisted_files_and_is_reproducible(self):
         with tempfile.TemporaryDirectory() as temp:

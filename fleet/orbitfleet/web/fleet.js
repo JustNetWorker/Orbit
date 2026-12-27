@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let lang='en',session=null,snap=null,caps={},plan=null,active=null,dispatching=false,recent=[];
 let authEpoch=0,refreshing=null,authChanging=false,logoutLocked=false,logoutNotice='';
 const inspectionChoices=new Map();
-let currentInspection=null,planEpoch=0,planSubmitted=false;
+let currentInspection=null,planEpoch=0,planSubmitted=false,guestPlanTarget=null;
 let guestBookmark=null,bookmarkFeedback='';
 let reportReady=false,reportPreview=null;
 let capacityTiming=null,capacityTimer=null,capacityRevision=0;
@@ -437,7 +437,7 @@ async function refresh(){
    const nextCaps=await request('/api/v1/actions');if(epoch!==authEpoch)return;
    const nextRecent=session.mode==='managed'?await request('/api/v1/recent'):[];if(epoch!==authEpoch)return;
    capacityTiming={epoch,start:capacityStart,last:capacityStart,elapsed:0,invalid:false};
-   snap=nextSnap;caps=nextCaps;recent=nextRecent;reconcileInspection();render();renderComparison();setReportReady(true);$('content').hidden=false;
+   snap=nextSnap;caps=nextCaps;recent=nextRecent;reconcileInspection();reconcileGuestPlan();render();renderComparison();setReportReady(true);$('content').hidden=false;
   }
  }catch(err){
   if(epoch!==authEpoch)return;
@@ -489,7 +489,7 @@ async function createVM(event){
  const isCt=$('createType').value==='lxc';
  const spec={siteId:$('createSite').value,type:isCt?'lxc':'qemu',vmid:Number($('createId').value),action:isCt?'ct-create':'create-vm',options:{node:$('createNode').value,storage:$('createStorage').value,cores:Number($('createCores').value),memory:Number($('createMemory').value),diskGiB:Number($('createDisk').value)}};
  if(isCt){spec.options.hostname=$('createName').value;spec.options.template=$('createTemplate').value;}else spec.options.name=$('createName').value;
- const epoch=++planEpoch;
+ const epoch=++planEpoch;guestPlanTarget=null;
  try{const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;plan=candidate;showPlan(siteDisplayLabel(snap.sites.find(s=>s.id===spec.siteId))||spec.siteId);}catch(err){if(epoch===planEpoch)$('notice').textContent=t(err.identityUnavailable?'identityIncomplete':'error');}
 }
 function showPlan(label){
@@ -498,9 +498,20 @@ function showPlan(label){
  $('confirmationText').textContent=plan.confirmation;$('confirmation').value='';$('execute').disabled=false;$('execute').hidden=false;$('confirmationText').hidden=false;$('confirmation').hidden=false;$('confirmLabel').hidden=false;$('actionResult').textContent='';
  $('plan').scrollIntoView();$('confirmation').focus();
 }
+// Bind a pending guest plan to the visible source and selected capability.
+function guestPlanVisible(target){
+ const site=snap?.sites?.find(s=>s.id===target.siteId&&s.state==='fresh');
+ return site?.guests?.some(g=>g.type===target.type&&g.vmid===target.vmid&&g.node===target.node)
+  && caps.guests?.some(g=>g.siteId===target.siteId&&g.type===target.type&&g.vmid===target.vmid&&g.actions?.includes(target.action));
+}
+function reconcileGuestPlan(){
+ if(guestPlanTarget&&!planSubmitted&&!guestPlanVisible(guestPlanTarget))clearPlan();
+}
 async function prepare(site,guest,action){
  if(!session?.authenticated||session.mode!=='managed'||plan||active)return;
- const epoch=++planEpoch;
+ const target={siteId:site.id,type:guest.type,vmid:guest.vmid,node:guest.node,action};
+ if(!guestPlanVisible(target))return;
+ const epoch=++planEpoch;guestPlanTarget=target;
  try{
  const spec={siteId:site.id,type:guest.type,vmid:guest.vmid,action};
  if(action==='snapshot-create'){const name=prompt(t('snapshotName'));if(name===null)return;spec.options={name};}
@@ -521,13 +532,18 @@ async function prepare(site,guest,action){
  spec.options={target};
  }
  if(action==='config-update'){const cores=prompt(t('cores'));if(cores===null)return;const memory=prompt(t('memory'));if(memory===null)return;spec.options={};if(cores)spec.options.cores=Number(cores);if(memory)spec.options.memory=Number(memory);}
- const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;plan=candidate;
+ const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;
+ if(!guestPlanVisible(target)){clearPlan();return;}
+ plan=candidate;
  showPlan(siteDisplayLabel(site));
  }catch(err){if(epoch===planEpoch)$('notice').textContent=t(err.identityUnavailable?'identityIncomplete':'error');}
 }
-function clearPlan(){planEpoch++;planSubmitted=false;plan=null;active=null;$('plan').hidden=true;$('confirmation').value='';}
+function clearPlan(){planEpoch++;planSubmitted=false;guestPlanTarget=null;plan=null;active=null;$('plan').hidden=true;$('confirmation').value='';
+ for(const id of ['planDetail','confirmationText','actionResult'])$(id).textContent='';
+}
 async function execute(){
  if(!plan||$('confirmation').value!==plan.confirmation||active||dispatching||planSubmitted||!session?.authenticated)return;
+ if(guestPlanTarget&&!guestPlanVisible(guestPlanTarget)){clearPlan();return;}
  const submittedPlan=plan,epoch=authEpoch;planSubmitted=true;
  $('execute').disabled=true;dispatching=true;$('cancel').disabled=true; $('actionResult').textContent=t('wait');
  try{

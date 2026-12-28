@@ -42,9 +42,9 @@ PVE 9, no new dependencies, GET only, bounded responses, 16 s freshness from req
 
 ## Task 4 — Compare a task with current state
 
-- [ ] Extend both mobile guest test files. Verify mismatched UPID, worker, owner, timestamp, registration, exit status and uptime yield no false success. Observe failures before implementing.
-- [ ] In the same mobile modules attach private task evidence to valid archive entries. Verify the selected record again and read the current guest. State exactly what was observed. Never claim causality.
-- [ ] Rebuild, run Node and both fixture engines, commit.
+- [x] Extend both mobile guest test files. Verify mismatched UPID, worker, owner, timestamp, registration, exit status and uptime yield no false success. Observe failures before implementing.
+- [x] In the same mobile modules attach private task evidence to valid archive entries. Verify the selected record again and read the current guest. State exactly what was observed. Never claim causality.
+- [x] Rebuild, run Node and both fixture engines, commit.
 
 ## Task 5 — iPhone entry and final verification
 

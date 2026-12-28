@@ -80,5 +80,39 @@ const OrbitMobileGuest=(()=>{
   return '/?mobile=1#/resources/'+target.type+'/'+target.node+'/'+target.vmid;
  }
 
- return Object.freeze({check,confirm});
+ // The archive can include tasks from other users. Only examine a complete
+ // non-token reference that predates neither the guest nor this archive.
+ function matchesTask(g,job){
+  if(!g||!job||job.status!=='OK'||job.tokenid!=null||job.node!==g.node||
+     job.id!==String(g.vmid)||typeof job.user!=='string'||!/^[\w.+-]+@[\w.-]+$/.test(job.user)||
+     typeof job.upid!=='string'||job.upid.length>256)return false;
+  const now=Math.floor(Date.now()/1000),parts=job.upid.split(':');
+  return parts.length===9&&parts[0]==='UPID'&&parts[1]===g.node&&parts[8]===''&&
+   /^[\da-f]{8}$/i.test(parts[2])&&/^[\da-f]{8,9}$/i.test(parts[3])&&/^[\da-f]{8}$/i.test(parts[4])&&
+   parseInt(parts[4],16)===job.starttime&&job.starttime>=now-86400&&g.rtime<job.starttime*1000&&
+   Number.isSafeInteger(job.endtime)&&job.starttime<=job.endtime&&job.endtime<=now&&
+   parts[5]===job.type&&parts[6]===job.id&&parts[7]===job.user&&
+   (g.type==='qemu'?/^qm(start|shutdown|reboot)$/:/^vz(start|shutdown|reboot)$/).test(job.type);
+ }
+
+ async function readback(target,job,read,resources){
+  requireMatch(matchesTask(target,job));
+  const g=await reselect(target,read,resources);
+  const root='nodes/'+g.node+'/';
+  const result=await read(root+'tasks/'+encodeURIComponent(job.upid)+'/status');
+  const parts=job.upid.split(':');
+  requireMatch(record(result)&&result.status==='stopped'&&result.exitstatus==='OK'&&result.tokenid==null&&
+   result.pid===parseInt(parts[2],16)&&result.pstart===parseInt(parts[3],16)&&
+   ['upid','node','type','id','user','starttime'].every(k=>result[k]===job[k]));
+  const st=await read(root+g.type+'/'+g.vmid+'/status/current');
+  validateCurrent(g,st);
+  const elapsed=Math.floor(Date.now()/1000)-job.starttime;
+  const consistent=job.type.endsWith('shutdown')
+   ? st.status==='stopped'&&(st.uptime===undefined||st.uptime===0)
+   : st.status==='running'&&Number.isSafeInteger(st.uptime)&&st.uptime>0&&st.uptime<=elapsed;
+  // This is a comparison, never attribution of a prior request to this login.
+  return {status:st.status,consistent};
+ }
+
+ return Object.freeze({check,confirm,matchesTask,readback});
 })();

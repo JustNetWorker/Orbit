@@ -52,6 +52,10 @@ async function visit(t,{type='qemu',status='running',width=390,height=844,clock=
     }
     if(!u.pathname.startsWith('/api2/json/'))return reject();
     const key=u.pathname.slice('/api2/json/'.length)+u.search;
+    if(api.archive&&/^nodes\/east\/tasks\?source=archive&limit=50&since=\d+&until=\d+$/.test(key)&&
+       Number(u.searchParams.get('until'))-Number(u.searchParams.get('since'))===86400){
+      api.replies[key]=api.archive;
+    }
     if(!Object.hasOwn(api.replies,key))return reject();
     api.calls.push(key);
     const reply=api.errors[key]||{json:{data:structuredClone(api.replies[key])}};
@@ -239,4 +243,64 @@ test('English review is readable and tappable inside a short, rotated safe area'
       if(cdp)assert.ok(m.x>=left&&m.right<=width-left&&m.y>=top&&m.bottom<=height-bottom,JSON.stringify(m));
     }
   }
+});
+
+function attachTask(api){
+  const starttime=Math.floor(Date.now()/1000)-30;
+  const upid='UPID:east:0000000A:00000010:'+starttime.toString(16)+':qmreboot:101:fixture@pve:';
+  const row={node:'east',type:'qmreboot',id:'101',user:'fixture@pve',upid,starttime,endtime:starttime+15,status:'OK'};
+  api.archive=[row];
+  api.statusPath='nodes/east/tasks/'+encodeURIComponent(upid)+'/status';
+  api.terminal={...row,pid:10,pstart:16,status:'stopped',exitstatus:'OK'};
+  api.replies[api.statusPath]=api.terminal;
+}
+
+test('task comparison is opt-in, checks the exact UPID, and never attributes a reboot',async t=>{
+  const {page,api,main,tab,dialog,cancel}=await visit(t,{setup:attachTask});
+  await tab('tasks');
+  const check=main.locator('[data-task-compare]');
+  assert.equal(await check.count(),1,'missing readback entry');
+  assert.equal(api.calls.length,3);
+  assert.match(await main.innerText(),/QEMU · VMID 101/);
+  assert.doesNotMatch(await main.innerText(),/Успешно/);
+  await check.click();
+  await dialog.getByText(/Задача PVE · OK/).waitFor();
+  assert.deepEqual(api.calls.slice(-3),['cluster/resources',api.statusPath,api.root+'status/current']);
+  assert.match(await dialog.innerText(),/Работает/);
+  assert.match(await dialog.innerText(),/не доказывает перезагрузку/);
+  await clean(page);
+  await cancel.click();assert.ok(await focused(check));
+  api.current.uptime=1200;
+  await check.click();
+  await dialog.getByText(/не подтверждён/).waitFor();
+  assert.doesNotMatch(await dialog.innerText(),/Успешно/);
+  assert.deepEqual(api.native,[]);
+});
+
+test('a task endpoint with another actor is inconclusive and old private rows are purged',async t=>{
+  const f=await visit(t,{setup:attachTask});await f.tab('tasks');
+  f.api.terminal.user='other@pve';
+  await f.main.locator('[data-task-compare]').click();
+  await f.state('uncertain');
+  assert.doesNotMatch(await f.main.textContent(),/east|case-101|fixture@|other@|qmreboot|UPID/);
+  assert.match(await f.main.innerText(),/Исход не подтверждён/);
+  assert.equal(f.api.calls.at(-1),f.api.statusPath);
+});
+
+test('task history never queries a token, hidden guest, later registration or missing owner',async t=>{
+  const f=await visit(t,{setup:attachTask});
+  const api=f.api, original=api.archive[0];
+  for(const variant of ['token','hidden','restored','no owner']){
+    const row=api.archive[0]={...original};
+    api.g.rtime=1700000000000;
+    if(variant==='token'){row.tokenid='fixture-key';row.upid=row.upid.replace('@pve','@pve!fixture-key')}
+    if(variant==='hidden'){row.id='404';row.upid=row.upid.replace(':101:',':404:')}
+    if(variant==='restored')api.g.rtime=original.starttime*1000+10;
+    if(variant==='no owner')delete row.user;
+    await f.tab('tasks');
+    assert.equal(await f.main.locator('[data-task-compare]').count(),0);
+    assert.match(await f.main.innerText(),/qmreboot/);
+    assert.doesNotMatch(await f.main.innerText(),/fixture-key|404|UPID:|fixture@|Успешно/);
+  }
+  assert.equal(api.calls.length,9);
 });

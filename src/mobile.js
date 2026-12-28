@@ -60,6 +60,9 @@ const OrbitMobile=(()=>{
   if(typeof node!=='string'||!NODE.test(node)||!r.nodes.some(n=>n.node===node)||!int(now,86400))invalid();
   return 'nodes/'+node+'/tasks?source=archive&limit=50&since='+(now-86400)+'&until='+now;
  }
+ // No owner or UPID in a serialized row, DOM attribute or saved preference.
+ // References disappear with the corresponding ephemeral archive rows.
+ const powerJobs=new WeakMap();
  function tasks(raw,node,until,observed){
   if(!Array.isArray(raw)||raw.length>50||!int(until,86400)||!int(observed,until)||typeof node!=='string'||!NODE.test(node))invalid();
   const seen=new Set(),out=[];let ignored=0;
@@ -71,7 +74,15 @@ const OrbitMobile=(()=>{
    if(!match||match[1]!==node||parseInt(match[2],16)!==r.starttime||match[3]!==r.type||String(r.id??'')!==match[4]||(owner!==undefined&&owner!==match[5])||seen.has(r.upid))invalid();seen.add(r.upid);
    // Missing completion time is unsupported rather than invented. No raw owner/UPID in returned task.
    if(r.endtime==null){ignored++;continue;}if(!int(r.endtime,r.starttime,observed))invalid();
-   out.push({type:r.type,start:r.starttime,end:r.endtime,outcome:r.status==='OK'?'ok':typeof r.status==='string'&&/^WARNINGS: [0-9]+$/.test(r.status)?'warning':'unknown'});
+   const entry={type:r.type,start:r.starttime,end:r.endtime,outcome:r.status==='OK'?'ok':typeof r.status==='string'&&/^WARNINGS: [0-9]+$/.test(r.status)?'warning':'unknown'};
+   if(/^(qm|vz)(start|shutdown|reboot)$/.test(r.type)){
+    entry.power=true;
+    if(entry.outcome==='ok'&&r.tokenid==null&&r.user===match[5]&&/^[\w.+-]+@[\w.-]+$/.test(r.user)){
+     const {user,upid,type,starttime,endtime,status}=r;
+     powerJobs.set(entry,Object.freeze({node,user,upid,type,id:match[4],starttime,endtime,status}));
+    }
+   }
+   out.push(entry);
   }
   out.sort((a,b)=>b.end-a.end);out.ignored=ignored;return out;
  }
@@ -214,7 +225,7 @@ const OrbitMobile=(()=>{
    if(!active(op)||op.pending)return;
    const c=op.pending=new AbortController(),start=performance.now(),wall=Date.now();
    op.cancel.focus();op.choices.replaceChildren();op.message.textContent=tr('Проверяю данные в Proxmox…','Checking Proxmox…');
-   op.timer=setTimeout(()=>{if(flow===op&&op.pending===c)blank('error')},9000);
+   op.timer=setTimeout(()=>{if(flow===op&&op.pending===c)blank(op.comparing?'uncertain':'error')},9000);
    function guard(){
     if(!active(op)||op.pending!==c||c.signal.aborted)throw Error('idle');
     const elapsed=performance.now()-start,age=Date.now()-wall;
@@ -227,8 +238,26 @@ const OrbitMobile=(()=>{
    }catch(e){
     if(flow!==op||!active(op))return;
     const reason=e?.message;
-    blank(reason==='session'?'denied':['denied','changed','expired','invalid'].includes(reason)?reason:'error');
+    if(reason==='session'||reason==='denied')blank('denied');
+    else if(op.comparing)blank('uncertain');
+    else blank(['changed','expired','invalid'].includes(reason)?reason:'error');
    }
+  }
+  function compareTask(trigger,g,job){
+   const op=panel(trigger,g,tr('Сверка задачи','Task comparison')+' · '+job.type);
+   if(!op)return;
+   op.comparing=true;
+   inspect(op,read=>OrbitMobileGuest.readback(g,job,read,resources),result=>{
+    const summary=tr('Задача PVE · OK. Сейчас гость','PVE task · OK. Guest now')+' · '+statusLabel(result.status)+'. ';
+    const note=result.consistent
+     ? tr('Состояние согласуется с задачей.','The observation is consistent with the task.')
+     : tr('Исход не подтверждён. Перед повтором проверьте Proxmox.','Outcome unverified. Check Proxmox before retrying.');
+    const caveat=job.type.endsWith('reboot')
+     ? tr(' Это не доказывает перезагрузку или связь с вашим сеансом.',' This cannot prove a reboot or link it to your session.')
+     : tr(' Связь с вашим сеансом не подтверждена.',' A link to your session is unverified.');
+    op.message.textContent=summary+note+caveat;
+    op.cancel.textContent=tr('Закрыть','Close');
+   });
   }
   function prepare(trigger,g){
    const op=panel(trigger,g,tr('Управление в Proxmox','Manage in Proxmox'));
@@ -326,6 +355,7 @@ const OrbitMobile=(()=>{
     fresh:tr('Снимок: ','Snapshot: ')+new Date(updated).toLocaleTimeString(language.value)+(detail?' · '+detail:''),
     denied:tr('Нет доступного сеанса или прав. Войдите штатно в Proxmox и обновите.','No available session or permission. Sign in through Proxmox, then refresh.'),
     changed:tr('Не удалось подтвердить гостя или его состояние. Обновите данные и сверьте их в Proxmox.','Guest or state unverified. Refresh and check the guest in Proxmox.'),
+    uncertain:tr('Исход не подтверждён. Перед повтором проверьте задачи в Proxmox.','Outcome unverified. Check tasks in Proxmox before retrying.'),
     invalid:tr('Некорректный ответ API. Данные не показаны.','Invalid API response. Data not displayed.'),
     error:tr('Данные недоступны. Обновите позже.','Data unavailable. Refresh later.'),
     expired:tr('Снимок истёк. Обновите данные.','Snapshot expired. Refresh data.')
@@ -343,8 +373,19 @@ const OrbitMobile=(()=>{
     content.append(el('p','om-sub',tr('Архив за 24 часа, не более 50 записей выбранного узла.','Archive for 24 hours, up to 50 entries for the selected node.')));
     for(const t of taskRows||[]){
      const c=el('article','om-card'),row=el('div','om-row');
-     row.append(el('h2','',t.type),el('span','om-pill',t.outcome==='ok'?tr('Успешно','Succeeded'):t.outcome==='warning'?tr('Предупреждения','Warnings'):tr('Исход неизвестен','Unknown outcome')));
-     c.append(row,el('p','om-sub',new Date(t.end*1000).toLocaleString(language.value)));content.append(c);
+     const ok=t.power?tr('Задача PVE · OK','PVE task · OK'):tr('Успешно','Succeeded');
+     row.append(el('h2','',t.type),el('span','om-pill',t.outcome==='ok'?ok:t.outcome==='warning'?tr('Предупреждения','Warnings'):tr('Исход неизвестен','Unknown outcome')));
+     const time=new Date(t.end*1000).toLocaleString(language.value);
+     c.append(row,el('p','om-sub',time));
+     const job=powerJobs.get(t),g=job&&view.guests.find(x=>String(x.vmid)===job.id)?.target;
+     if(g&&typeof HTMLDialogElement!=='undefined'&&HTMLDialogElement.prototype.showModal&&OrbitMobileGuest.matchesTask(g,job)){
+      const identity=g.type.toUpperCase()+' · VMID '+g.vmid+' · '+g.node;
+      const check=btn(tr('Сверить с гостем','Compare with guest'),()=>compareTask(check,g,job));
+      check.dataset.taskCompare='';
+      check.setAttribute('aria-label',check.textContent+' · '+identity+' · '+t.type+' · '+time);
+      c.append(el('p','om-sub',identity),check);
+     }
+     content.append(c);
     }
    }
    revealFocus();

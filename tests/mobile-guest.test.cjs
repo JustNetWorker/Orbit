@@ -144,3 +144,66 @@ test('refuse forged proofs, changed targets, wrong verbs and concurrent confirma
   assert.deepEqual(results.map(x=>x.status),['fulfilled','rejected']);
   assert.equal(f.requests.length,15);
 });
+
+function archive(type='qemu',action='reboot'){
+  const f=fixture(type,action==='shutdown'?'stopped':'running');
+  const starttime=Math.floor(Date.now()/1000)-20, worker=(type==='qemu'?'qm':'vz')+action;
+  const upid='UPID:pve-a:0000000A:000000FF:'+starttime.toString(16)+':'+worker+':101:fixture@pve:';
+  const job={node:'pve-a',type:worker,id:'101',user:'fixture@pve',upid,starttime,endtime:starttime+10,status:'OK'};
+  const terminal={...job,pid:10,pstart:255,status:'stopped',exitstatus:'OK'};
+  const statusPath='nodes/pve-a/tasks/'+encodeURIComponent(upid)+'/status';
+  f.replies[statusPath]=terminal;f.current.uptime=action==='shutdown'?0:10;
+  const compare=()=>policy.readback(f.selected,job,f.read,resources);
+  return {...f,job,terminal,compare,statusPath};
+}
+test('a matching terminal UPID and a fresh guest observation are separate evidence',async()=>{
+  for(const type of ['qemu','lxc'])for(const verb of ['start','shutdown','reboot']){
+    const f=archive(type,verb);
+    const result=await f.compare();
+    assert.deepEqual({...result},{status:f.g.status,consistent:true});
+    assert.deepEqual(f.requests,['cluster/resources',f.statusPath,'nodes/pve-a/'+type+'/101/status/current']);
+    assert.doesNotMatch(JSON.stringify(result),/fixture|UPID|success|case-101|uid/);
+  }
+});
+
+test('running alone is inconclusive for a reboot or start',async()=>{
+  for(const uptime of [undefined,-2,1e6,0,'2',null,1.1]){
+    const f=archive();
+    f.current.uptime=uptime;
+    assert.equal((await f.compare()).consistent,false);
+  }
+  const stopped=archive('lxc','shutdown');
+  stopped.current.uptime=500;
+  assert.equal((await stopped.compare()).consistent,false);
+});
+
+test('do not use a malformed, tokenized, wrong or old archive reference as a request path',async()=>{
+  for(const change of [
+    job=>job.user='other@pve', job=>job.id='102', job=>job.node='other', job=>job.type='vzreboot',
+    job=>job.type='qmstop', job=>job.status='ERROR', job=>job.starttime++, job=>job.endtime+=1000,
+    job=>job.upid=job.upid.replace('0000000A','../'),
+    job=>{job.tokenid='fixture';job.upid=job.upid.replace('@pve','@pve!fixture')},
+    job=>{job.upid=job.upid.replace('fixture@pve','../../access@pve');job.user='../../access@pve'},
+    job=>{job.starttime=1600000000;job.endtime=1600000010;job.upid=job.upid.replace(/:[a-f0-9]{8}:qm/,':5f5e1000:qm')}
+  ]){
+    const f=archive();change(f.job);
+    await assert.rejects(f.compare(),/changed/);
+    assert.deepEqual(f.requests,[]);
+  }
+});
+
+test('task pid, start ticks, owner, worker, identity, terminal exit and current guest must all match',async()=>{
+  for(const change of [{upid:'UPID:other:'},{pid:12},{pstart:22},{node:'elsewhere'},{id:'102'},
+    {type:'qmstart'},{user:'somebody@pve'},{starttime:1},{tokenid:'api'},{status:'running'},
+    {exitstatus:'failed'},{exitstatus:undefined}]){
+    const f=archive();
+    Object.assign(f.terminal,change);
+    await assert.rejects(f.compare(),/changed/);
+    assert.equal(f.requests.length,2);
+  }
+  const f=archive();f.g.rtime++;
+  await assert.rejects(f.compare(),/changed/);
+  assert.deepEqual(f.requests,['cluster/resources']);
+  const other=archive();other.current.uid='z'.repeat(20);
+  await assert.rejects(other.compare(),/changed/);
+});

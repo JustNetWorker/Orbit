@@ -4,13 +4,12 @@
 const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {launch}=require('./pve-browser.cjs');
+const {launch,webkit}=require('./mobile-browser.cjs');
 const html=fs.readFileSync(path.join(__dirname,'../dist/orbit.html'),'utf8');
 const origin='https://mobile-orbit.invalid',entry=origin+'/pve2/js/orbit-public.html';
-const webkit=process.env.ORBIT_MOBILE_BROWSER==='webkit';
 let browser;
 before(async()=>{
- browser=webkit?await require('playwright-core').webkit.launch({headless:true,executablePath:process.env.WEBKIT_EXECUTABLE}):await launch();
+ browser=await launch();
 });
 after(async()=>{await browser?.close()});
 const nodes=['alpha','beta'].map((node,i)=>({node,type:'node',id:'node/'+node,status:'online',cpu:(i+1)/4,mem:1,maxmem:4}));

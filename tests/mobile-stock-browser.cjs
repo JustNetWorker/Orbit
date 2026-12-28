@@ -3,7 +3,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
-const {launch}=require('./pve-browser.cjs');
+const {launch}=require('./mobile-browser.cjs');
 const wrapper=fs.readFileSync(path.resolve(__dirname,'../dist/orbit.html'),'utf8');
 const origin='https://pve.example.test',entry=origin+'/pve2/js/orbit-public.html';
 const sample=[{id:'node/test',type:'node',node:'test',status:'online',cpu:.25,mem:1048576,maxmem:4194304},{id:'qemu/101',type:'qemu',node:'test',vmid:101,name:'Fixture VM <img onerror=alert(1)>',status:'running',cpu:.4,mem:1048576,maxmem:2097152},{id:'lxc/102',type:'lxc',node:'test',vmid:102,name:'Fixture CT',status:'stopped'}];

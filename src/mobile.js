@@ -16,9 +16,20 @@ const OrbitMobile=(()=>{
   if(!active)out.cpu=out.mem=null;
   return out;
  }
+ // Preserve evidence from the card the user actually saw. A later lookup
+ // by VMID alone could silently select a restored or newly created guest.
+ function registration(r){
+  if(!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$/.test(r.node)||
+     typeof r.name!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,252}$/.test(r.name)||
+     typeof r.uid!=='string'||!/^[a-z2-7]{20}$/.test(r.uid)||!int(r.rtime,1,Date.now())||
+     !['running','stopped'].includes(r.status)||r.template||r.lock!=null||r.hastate!=null||
+     (r.ha!==undefined&&![false,0].includes(r.ha?.managed)))return null;
+  const {id,node,type,vmid,name,status,uid,rtime}=r;
+  return Object.freeze({id,node,type,vmid,name,status,uid,rtime});
+ }
  function resources(raw){
   if(!Array.isArray(raw)||raw.length>10000)invalid();
-  const nodes=[],guests=[],ids=new Set();
+  const nodes=[],guests=[],ids=new Set(),uids=new Map();
   for(const r of raw){
    if(!r||typeof r!=='object'||Array.isArray(r)||!text(r.type,32)||!text(r.id,160))invalid();
    if(!['node','qemu','lxc'].includes(r.type))continue;
@@ -32,16 +43,26 @@ const OrbitMobile=(()=>{
     if(r.name!=null&&!text(r.name,512))invalid();
     if(r.template!=null&&![0,1,false,true].includes(r.template))invalid();
     const isTemplate=r.template===1||r.template===true;
-    guests.push({id:r.id,node:r.node,type:r.type,vmid:r.vmid,name:r.name||r.id,status:['running','stopped','paused','suspended'].includes(r.status)?r.status:'unknown',isTemplate,...metrics(r,r.status==='running'&&!isTemplate)});
+    if(typeof r.uid==='string')uids.set(r.uid,(uids.get(r.uid)||0)+1);
+    guests.push({id:r.id,node:r.node,type:r.type,vmid:r.vmid,name:r.name||r.id,status:['running','stopped','paused','suspended'].includes(r.status)?r.status:'unknown',isTemplate,target:registration(r),...metrics(r,r.status==='running'&&!isTemplate)});
    }
   }
-  for(const g of guests){const n=nodes.find(n=>n.node===g.node);g.nodeVisible=!!n;g.runningUnconfirmed=g.status==='running'&&!g.isTemplate&&(!n||n.status!=='online');if(n&&n.status!=='online')g.cpu=g.mem=null;}
+  const parents=new Map(nodes.map(n=>[n.node,n]));
+  for(const g of guests){
+   const n=parents.get(g.node);
+   g.nodeVisible=!!n;g.runningUnconfirmed=g.status==='running'&&!g.isTemplate&&n?.status!=='online';
+   if(n&&n.status!=='online')g.cpu=g.mem=null;
+   if(g.target&&(n?.status!=='online'||uids.get(g.target.uid)!==1))g.target=null;
+  }
   return {nodes,guests,runningGuests:guests.filter(g=>!g.isTemplate&&g.status==='running').length,templates:guests.filter(g=>g.isTemplate).length};
  }
  function taskPath(r,node,now){
   if(typeof node!=='string'||!NODE.test(node)||!r.nodes.some(n=>n.node===node)||!int(now,86400))invalid();
   return 'nodes/'+node+'/tasks?source=archive&limit=50&since='+(now-86400)+'&until='+now;
  }
+ // No owner or UPID in a serialized row, DOM attribute or saved preference.
+ // References disappear with the corresponding ephemeral archive rows.
+ const powerJobs=new WeakMap();
  function tasks(raw,node,until,observed){
   if(!Array.isArray(raw)||raw.length>50||!int(until,86400)||!int(observed,until)||typeof node!=='string'||!NODE.test(node))invalid();
   const seen=new Set(),out=[];let ignored=0;
@@ -53,7 +74,18 @@ const OrbitMobile=(()=>{
    if(!match||match[1]!==node||parseInt(match[2],16)!==r.starttime||match[3]!==r.type||String(r.id??'')!==match[4]||(owner!==undefined&&owner!==match[5])||seen.has(r.upid))invalid();seen.add(r.upid);
    // Missing completion time is unsupported rather than invented. No raw owner/UPID in returned task.
    if(r.endtime==null){ignored++;continue;}if(!int(r.endtime,r.starttime,observed))invalid();
-   out.push({type:r.type,start:r.starttime,end:r.endtime,outcome:r.status==='OK'?'ok':typeof r.status==='string'&&/^WARNINGS: [0-9]+$/.test(r.status)?'warning':'unknown'});
+   const entry={type:r.type,start:r.starttime,end:r.endtime,outcome:r.status==='OK'?'ok':typeof r.status==='string'&&/^WARNINGS: [0-9]+$/.test(r.status)?'warning':'unknown'};
+   const [, ,pid,pstart]=r.upid.split(':');
+   if((r.pid!==undefined&&r.pid!==parseInt(pid,16))||
+      (r.pstart!==undefined&&r.pstart!==parseInt(pstart,16)))entry.outcome='unknown';
+   if(/^(qm|vz)(start|shutdown|reboot)$/.test(r.type)){
+    entry.power=true;
+    if(entry.outcome==='ok'&&r.tokenid==null&&r.user===match[5]&&/^[\w.+-]+@[\w.-]+$/.test(r.user)){
+     const {user,upid,type,starttime,endtime,status}=r;
+     powerJobs.set(entry,Object.freeze({node,user,upid,type,id:match[4],starttime,endtime,status}));
+    }
+   }
+   out.push(entry);
   }
   out.sort((a,b)=>b.end-a.end);out.ignored=ignored;return out;
  }
@@ -67,7 +99,11 @@ const OrbitMobile=(()=>{
    reader=r.body.getReader();const decoder=new TextDecoder('utf-8',{fatal:true});let raw='',total=0;
    for(;;){const {done,value}=await reader.read();if(done)break;
     if(Object.prototype.toString.call(value)!=='[object Uint8Array]')invalid();total+=value.byteLength;if(total>BODY_LIMIT)invalid();raw+=decoder.decode(value,{stream:true});}
-   raw+=decoder.decode();return JSON.parse(raw).data;
+   raw+=decoder.decode();
+   const reply=JSON.parse(raw);
+   if(!reply||!Object.hasOwn(reply,'data')||Object.hasOwn(reply,'errors')||
+      (Object.hasOwn(reply,'success')&&![1,true].includes(reply.success)))invalid();
+   return reply.data;
   }catch{try{if(reader)await reader.cancel();else await r.body?.cancel()}catch{}invalid();}
   finally{try{reader?.releaseLock()}catch{}}
  }
@@ -103,14 +139,36 @@ const OrbitMobile=(()=>{
   const searchField=el('div','om-field'),typeField=el('div','om-field');
   search.type='search';search.id=searchLabel.htmlFor='om-search';select.id=typeLabel.htmlFor='om-type';
   searchField.append(searchLabel,search);typeField.append(typeLabel,select);
-  tools.append(searchField,typeField);guestPane.append(tools,matches,list);
+  const hint=el('p','om-sub');
+  tools.append(searchField,typeField);guestPane.append(tools,matches,hint,list);
   for(const [v,label] of [['',''],['qemu','VM'],['lxc','CT']]){const opt=el('option','',label);opt.value=v;select.append(opt)}
   search.oninput=()=>{filter=search.value;drawGuests()};select.onchange=()=>{type=select.value;drawGuests()};
-  main.append(top,heading,picker,content,guestPane,nav);
+  const help=el('details','om-card om-help'),summary=el('summary'),guide=el('p'),network=el('p','om-sub');
+  const ready=el('p','om-state');ready.setAttribute('role','status');
+  const pin=btn('',()=>{
+   try{
+    history.replaceState(null,'','?view=mobile');
+    paintHelp();summary.focus();
+   }catch{location.replace('?view=mobile')}
+  });
+  help.append(summary,ready,pin,guide,network);
+  function paintHelp(){
+   help.hidden=tab!=='overview';
+   summary.textContent=tr('iPhone · На экран «Домой»','iPhone · Add to Home Screen');
+   pin.hidden=globalThis.location?.search==='?view=mobile'&&!location.hash;
+   pin.textContent=tr('Подготовить адрес','Prepare address');
+   ready.textContent=pin.hidden
+    ? tr('Адрес готов. Ярлык откроет мобильный вид в любой ориентации.','Address ready. The shortcut opens the mobile view in either orientation.')
+    : tr('Сначала подготовьте адрес, чтобы ярлык открывал мобильный вид в любой ориентации.','First prepare the address to open the mobile view in either orientation.');
+   guide.textContent=tr('В Safari выберите Поделиться → На экран «Домой» → Добавить.','In Safari, choose Share → Add to Home Screen → Add.');
+   network.textContent=tr('Нужны HTTPS и сеть. Возможно, придётся заново войти в Proxmox.','Requires HTTPS and a network connection. You may need to sign in to Proxmox again.');
+  }
+  main.append(top,heading,picker,content,guestPane,help,nav);
   // Browser focus scrolling does not always account for the fixed bottom bar.
+  let flow=null;
   function revealFocus(){
    const target=d.activeElement;
-   if(!target||!main.contains(target)||nav.contains(target))return;
+   if(!target||!main.contains(target)||nav.contains(target)||flow?.dialog.contains(target))return;
    const r=target.getBoundingClientRect(),viewport=globalThis.visualViewport;
    const bottom=Math.min(nav.getBoundingClientRect().top,viewport?viewport.offsetTop+viewport.height:innerHeight);
    if(r.bottom+5>bottom)globalThis.scrollBy(0,Math.ceil(r.bottom+5-bottom));
@@ -124,8 +182,12 @@ const OrbitMobile=(()=>{
    revealFocus();
   }).observe(nav);
   function blank(next){
+   const hadDialog=!!flow;
+   dismiss(false);
    epoch++;controller?.abort();controller=null;clearTimeout(timer);clearTimeout(expiry);timer=expiry=null;
-   view=null;taskRows=null;taskState='not-requested';updated=acceptedMono=acceptedWall=0;state=next;filter=type='';if(next!=='loading')node='';content.replaceChildren();list.replaceChildren();matches.textContent='';search.value=select.value='';paint();return epoch;
+   view=null;taskRows=null;taskState='not-requested';updated=acceptedMono=acceptedWall=0;state=next;filter=type='';if(next!=='loading')node='';content.replaceChildren();list.replaceChildren();matches.textContent='';search.value=select.value='';paint();
+   if(hadDialog&&!d.hidden)refreshButton.focus();
+   return epoch;
   }
   function statusLabel(v){return ({online:tr('В сети','Online'),offline:tr('Недоступен','Offline'),running:tr('Работает','Running'),stopped:tr('Выключена','Stopped'),paused:tr('Пауза','Paused'),suspended:tr('Приостановлена','Suspended')})[v]||tr('Неизвестно','Unknown')}
   const pct=x=>x===null?'—':Math.round(x*100)+'%';
@@ -137,15 +199,152 @@ const OrbitMobile=(()=>{
   }
   function card(label,value,attr){const x=el('article','om-card'),n=el('strong','om-value');n.append(metric(value));if(attr)n.dataset[attr]='';x.append(el('span','om-sub',label),n);return x}
   function stillFresh(){return state==='fresh'&&performance.now()>=acceptedMono&&performance.now()-acceptedMono<16000&&Date.now()>=acceptedWall&&Date.now()-acceptedWall<16000}
+  function dismiss(restore=true){
+   const op=flow;if(!op)return;
+   flow=null;clearTimeout(op.timer);op.pending?.abort();
+   op.dialog.close();op.dialog.remove();
+   if(restore&&!d.hidden)(op.trigger.isConnected?op.trigger:refreshButton).focus();
+  }
+  function active(op){
+   if(flow!==op||op.epoch!==epoch)return false;
+   if(d.hidden||!op.dialog.open||!op.trigger.isConnected){blank('idle');return false}
+   if(!stillFresh()){blank('expired');return false}
+   return true;
+  }
+  // A fresh inventory is also evidence about the rows behind the dialog.
+  // Do not restore a previous account's cards on cancel, even when the
+  // selected guest is still visible. Ignore reordering and changing metrics.
+  function sameInventory(raw){
+   const next=resources(raw);
+   const nodes=new Set(next.nodes.map(n=>n.id)),guests=new Map(next.guests.map(g=>[g.id,g]));
+   if(!view||view.nodes.some(n=>!nodes.has(n.id))||view.guests.some(g=>!guests.has(g.id)))throw Error('denied');
+   if(view.nodes.length!==nodes.size||view.guests.length!==guests.size)throw Error('changed');
+   for(const g of view.guests){
+    const now=guests.get(g.id);
+    if(now.name!==g.name||now.node!==g.node||now.target?.uid!==g.target?.uid||
+       now.target?.rtime!==g.target?.rtime)throw Error('changed');
+   }
+   return next;
+  }
+  function panel(trigger,g,label){
+   if(flow||!trigger.isConnected||d.hidden)return;
+   if(!stillFresh()){blank('expired');return}
+   const dialog=el('dialog','om-dialog'),body=el('div','om-dialog-body');
+   const cancel=btn(tr('Отмена','Cancel'),()=>{if(flow===op)dismiss()});
+   const title=el('h2','',label),identity=el('p','om-identity',g.type.toUpperCase()+' · VMID '+g.vmid+' · '+g.name);
+   const site=el('p','om-sub',tr('Узел ','Node ')+g.node+' · '+location.host);
+   const message=el('p','om-message'),choices=el('div','om-choices');
+   const op=flow={epoch,trigger,dialog,cancel,choices,message};
+   title.id='om-dialog-title';identity.id='om-identity';site.id='om-site';
+   dialog.setAttribute('aria-labelledby',title.id);
+   dialog.setAttribute('aria-describedby',identity.id+' '+site.id);
+   message.setAttribute('role','status');
+   cancel.dataset.guestCancel='';cancel.autofocus=true;
+   const heading=el('div','om-dialog-head');
+   heading.append(title,cancel);
+   body.append(heading,identity,site,message,choices);
+   dialog.append(body);main.append(dialog);
+   dialog.addEventListener('cancel',e=>{e.preventDefault();if(flow===op)dismiss()});
+   dialog.addEventListener('close',()=>{if(flow===op)dismiss()});
+   // Cycling past the last button can otherwise move focus into browser
+   // chrome. A genuine window blur must still invalidate this selection.
+   dialog.addEventListener('keydown',e=>{
+    if(e.key!=='Tab'||e.altKey||e.ctrlKey||e.metaKey||flow!==op)return;
+    e.preventDefault();
+    const order=[cancel,...choices.querySelectorAll('button')];
+    const i=order.indexOf(d.activeElement);
+    order[(i+(e.shiftKey?-1:1)+order.length)%order.length].focus();
+   });
+   dialog.showModal();cancel.focus();
+   return op;
+  }
+  // A check is scoped to one open dialog. Aborting alone cannot invalidate
+  // a late response, so check the operation and both clocks after every read.
+  async function inspect(op,work,show){
+   if(!active(op)||op.pending)return;
+   const c=op.pending=new AbortController(),start=performance.now(),wall=Date.now();
+   op.cancel.focus();op.choices.replaceChildren();op.message.textContent=tr('Проверяю данные в Proxmox…','Checking Proxmox…');
+   op.timer=setTimeout(()=>{if(flow===op&&op.pending===c)blank(op.comparing?'uncertain':'error')},9000);
+   function guard(){
+    if(!active(op)||op.pending!==c||c.signal.aborted)throw Error('idle');
+    const elapsed=performance.now()-start,age=Date.now()-wall;
+    if(elapsed<0||age<0)throw Error('expired');
+    if(elapsed>=9000||age>=9000)throw Error('error');
+   }
+   try{
+    const result=await work(async path=>{guard();const data=await get(path,c,true);guard();return data});
+    guard();clearTimeout(op.timer);op.pending=null;show(result);
+   }catch(e){
+    if(flow!==op||!active(op))return;
+    const reason=e?.message;
+    if(reason==='session'||reason==='denied')blank('denied');
+    else if(op.comparing)blank('uncertain');
+    else blank(['changed','expired','invalid'].includes(reason)?reason:'error');
+   }
+  }
+  function compareTask(trigger,g,job){
+   const op=panel(trigger,g,tr('Сверка задачи','Task comparison')+' · '+job.type);
+   if(!op)return;
+   op.comparing=true;
+   inspect(op,read=>OrbitMobileGuest.readback(g,job,read,sameInventory),result=>{
+    const summary=tr('Задача PVE · OK. Состояние гостя','PVE task · OK. Current guest status')+' · '+statusLabel(result.status)+'. ';
+    const note=result.consistent
+     ? tr('Состояние согласуется с задачей.','The observation is consistent with the task.')
+     : tr('Исход не подтверждён. Перед повтором проверьте Proxmox.','Outcome unverified. Check Proxmox before retrying.');
+    const caveat=job.type.endsWith('reboot')
+     ? tr(' Это не доказывает перезагрузку или связь с вашим сеансом.',' This cannot prove a reboot or link it to your session.')
+     : tr(' Связь с вашим сеансом не подтверждена.',' A link to your session is unverified.');
+    op.message.textContent=summary+note+caveat;
+    op.cancel.textContent=tr('Закрыть','Close');
+   });
+  }
+  function prepare(trigger,g){
+   const op=panel(trigger,g,tr('Управление в Proxmox','Manage in Proxmox'));
+   if(!op)return;
+   const names={start:tr('Запуск','Start'),shutdown:tr('Штатное выключение','Graceful shutdown'),reboot:tr('Перезагрузка','Reboot')};
+   inspect(op,read=>OrbitMobileGuest.check(g,read,sameInventory),proof=>{
+    op.message.textContent=tr('Выберите действие для проверки. Команду можно отправить только в Proxmox.','Choose an action to review. Only Proxmox can send the command.');
+    for(const action of proof.actions){
+     const pick=btn(names[action],()=>{
+      if(!active(op)||!pick.isConnected)return;
+      op.choices.replaceChildren();
+      const warning=g.type==='lxc'&&action==='reboot'?tr(' При тайм-ауте PVE может принудительно остановить контейнер.',' PVE may force-stop the container on timeout.'):'';
+      const advice=action==='shutdown'?tr(' Выберите Shutdown без принудительной остановки.',' Choose Shutdown without force stop.'):action==='start'?tr(' В PVE запуск может быть немедленным.',' Start in PVE may be immediate.'):'';
+      op.message.textContent=tr('Orbit не отправляет команду. В Proxmox ещё раз сверьте учётную запись и гостя.','Orbit sends no command. Check the account and guest again in Proxmox.')+advice+warning;
+      const go=btn(tr('Подтвердить переход в Proxmox','Confirm and open Proxmox'),()=>{
+       if(!go.isConnected)return;
+       inspect(op,read=>OrbitMobileGuest.confirm(g,proof,action,read,sameInventory),url=>{
+        blank('idle');location.assign(url);
+       });
+      });
+      go.dataset.guestConfirm='';go.classList.add('om-primary');
+      go.setAttribute('aria-label',go.textContent+' · '+names[action]+' · '+g.type.toUpperCase()+' · VMID '+g.vmid+' · '+g.node);
+      op.choices.append(el('p','om-intent',names[action]),go);
+      op.cancel.focus();op.dialog.scrollTop=0;
+     });
+     pick.dataset.intent=action;op.choices.append(pick);
+    }
+   });
+  }
   function drawGuests(){
+   dismiss(false);
    list.replaceChildren();if(!view||tab!=='guests')return;
    if(!stillFresh()){blank('expired');return}
-   for(const g of view.guests.filter(g=>(!type||g.type===type)&&(!filter||(g.name+' '+g.vmid).toLowerCase().includes(filter.toLowerCase())))){
+   const shown=view.guests.filter(g=>(!type||g.type===type)&&(!filter||(g.name+' '+g.vmid).toLowerCase().includes(filter.toLowerCase())));
+   hint.hidden=!shown.some(g=>!g.target);
+   for(const g of shown){
     const x=el('article','om-card om-guest');x.dataset.mobileGuest=g.id;
     const top=el('div','om-row'),usage=el('p','om-sub');
     top.append(el('h2','',g.name),el('span','om-pill',g.isTemplate?tr('Шаблон','Template'):g.runningUnconfirmed?tr('Работает по данным PVE, не подтверждено','Running reported by PVE, unconfirmed'):statusLabel(g.status)));
     usage.append(el('span','','CPU '),metric(pct(g.cpu)),el('span','',' · RAM '),metric(ram(g)));
-    x.append(top,el('p','om-sub',(g.type==='qemu'?'VM':'CT')+' '+g.vmid+' · '+g.node+(g.nodeVisible?'':tr(' (узел не виден)',' (node not visible)'))),usage);list.append(x);
+    x.append(top,el('p','om-sub',(g.type==='qemu'?'VM':'CT')+' '+g.vmid+' · '+g.node+(g.nodeVisible?'':tr(' (узел не виден)',' (node not visible)'))),usage);
+    if(g.target&&typeof HTMLDialogElement!=='undefined'&&HTMLDialogElement.prototype.showModal){
+     const check=btn(tr('Проверить действия','Check actions'),()=>prepare(check,g.target));
+     check.dataset.guestCheck='';
+     check.setAttribute('aria-label',check.textContent+' · '+g.type.toUpperCase()+' · VMID '+g.vmid+' · '+g.node);
+     x.append(check);
+    }
+    list.append(x);
    }
    const count=list.children.length;
    const result=!view.guests.length?tr('Нет видимых гостей','No visible guests'):!count?tr('Нет видимых совпадений','No visible matches'):tr('Видимых совпадений: ','Visible matches: ')+count;
@@ -178,6 +377,9 @@ const OrbitMobile=(()=>{
    return taskRows?.length?tr('Видимых записей архива: ','Visible archive entries: ')+taskRows.length:tr('Нет видимых записей архива','No visible archive entries');
   }
   function paint(){
+   paintHelp();
+   hint.hidden=true;
+   hint.textContent=tr('Без подтверждённой регистрации, доступного узла или при блокировке гостя используйте Proxmox ↗.','For missing registration, an unavailable node or a locked guest, use Proxmox ↗.');
    lang.textContent=tr('EN','RU');lang.setAttribute('aria-label',tr('EN · Переключить на английский','RU · Switch to Russian'));
    refreshButton.setAttribute('aria-label',tr('Обновить','Refresh'));link.textContent=tr('Proxmox ↗','Proxmox ↗');link.setAttribute('aria-label',tr('Открыть Proxmox отдельно для входа и управления','Open Proxmox separately to sign in and manage'));
    guestPane.hidden=tab!=='guests';content.hidden=tab==='guests';
@@ -196,6 +398,8 @@ const OrbitMobile=(()=>{
     loading:tr('Читаю Proxmox…','Reading Proxmox…'),
     fresh:tr('Снимок: ','Snapshot: ')+new Date(updated).toLocaleTimeString(language.value)+(detail?' · '+detail:''),
     denied:tr('Нет доступного сеанса или прав. Войдите штатно в Proxmox и обновите.','No available session or permission. Sign in through Proxmox, then refresh.'),
+    changed:tr('Не удалось подтвердить гостя или его состояние. Обновите данные и сверьте их в Proxmox.','Guest or state unverified. Refresh and check the guest in Proxmox.'),
+    uncertain:tr('Исход не подтверждён. Перед повтором проверьте задачи в Proxmox.','Outcome unverified. Check tasks in Proxmox before retrying.'),
     invalid:tr('Некорректный ответ API. Данные не показаны.','Invalid API response. Data not displayed.'),
     error:tr('Данные недоступны. Обновите позже.','Data unavailable. Refresh later.'),
     expired:tr('Снимок истёк. Обновите данные.','Snapshot expired. Refresh data.')
@@ -213,16 +417,30 @@ const OrbitMobile=(()=>{
     content.append(el('p','om-sub',tr('Архив за 24 часа, не более 50 записей выбранного узла.','Archive for 24 hours, up to 50 entries for the selected node.')));
     for(const t of taskRows||[]){
      const c=el('article','om-card'),row=el('div','om-row');
-     row.append(el('h2','',t.type),el('span','om-pill',t.outcome==='ok'?tr('Успешно','Succeeded'):t.outcome==='warning'?tr('Предупреждения','Warnings'):tr('Исход неизвестен','Unknown outcome')));
-     c.append(row,el('p','om-sub',new Date(t.end*1000).toLocaleString(language.value)));content.append(c);
+     const ok=t.power?tr('Задача PVE · OK','PVE task · OK'):tr('Успешно','Succeeded');
+     row.append(el('h2','',t.type),el('span','om-pill',t.outcome==='ok'?ok:t.outcome==='warning'?tr('Предупреждения','Warnings'):tr('Исход неизвестен','Unknown outcome')));
+     const time=new Date(t.end*1000).toLocaleString(language.value);
+     c.append(row,el('p','om-sub',time));
+     const job=powerJobs.get(t),g=job&&view.guests.find(x=>String(x.vmid)===job.id)?.target;
+     if(g&&typeof HTMLDialogElement!=='undefined'&&HTMLDialogElement.prototype.showModal&&OrbitMobileGuest.matchesTask(g,job)){
+      const identity=g.type.toUpperCase()+' · VMID '+g.vmid+' · '+g.node;
+      const check=btn(tr('Сверить с гостем','Compare with guest'),()=>compareTask(check,g,job));
+      check.dataset.taskCompare='';
+      check.setAttribute('aria-label',check.textContent+' · '+identity+' · '+t.type+' · '+time);
+      c.append(el('p','om-sub',identity),check);
+     }
+     content.append(c);
     }
    }
    revealFocus();
   }
-  async function get(path,c){
-   // The only dynamic endpoint is constructed by taskPath() from visible validated nodes.
-   const r=await fetch('/api2/json/'+path,{method:'GET',mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'error',signal:c.signal});
-   if(!r.ok){try{await r.body?.cancel()}catch{}throw Error(r.status===401?'session':r.status===403?'denied':'error')}
+  async function get(path,c,strict=false){
+   // Paths are derived from validated visible rows, never from form text.
+   const r=await fetch('/api2/json/'+path,{method:'GET',mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:c.signal});
+   if(r.status!==200||r.redirected||(strict&&!/^application\/json(?:\s*;|$)/i.test(r.headers.get('content-type')||''))){
+    try{await r.body?.cancel()}catch{}
+    throw Error(r.status===401?'session':r.status===403?'denied':'error')
+   }
    return readJSONResponse(r);
   }
   async function refresh(){
@@ -247,6 +465,7 @@ const OrbitMobile=(()=>{
   }
   // No polling while hidden; visibility return does not silently retain a possibly different account's data.
   d.addEventListener('visibilitychange',()=>{if(d.hidden)blank('idle');else refresh()});
+  addEventListener('blur',()=>{if(state==='loading'||state==='fresh')blank('idle')});
   addEventListener('pagehide',()=>blank('idle'));addEventListener('pageshow',e=>{if(e.persisted)refresh()});addEventListener('focus',()=>{if(state==='fresh'&&!stillFresh())blank('expired')});
   refresh();
  }

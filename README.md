@@ -1,10 +1,10 @@
-# Orbit Web · 6.10.0 Candidate
+# Orbit Web · 6.11.0 Candidate
 
 **Mobile beta:** the compact read-only page uses existing same-origin Proxmox access, without a second sign-in or management controls. Open with `?view=mobile` or switch back using `?view=desktop`. Actual iPhone Safari / live PVE are not yet certified.
 
-> **Unpublished candidate.** 6.10.0 must not be announced, installed from an unverified bundle or published until Native 6.9.3 is actually released with the exact predecessor SHA-256 shown below and this candidate passes final review. If the eventual 6.9.3 page differs, stop and review the migration pin and fixture again.
+> **Unpublished candidate.** Wait for a verified release bundle before installing 6.11.0. Updates require the exact HTML from [6.10.0-beta](https://github.com/JustNetWorker/Orbit/releases/tag/v6.10.0-beta).
 
-> **Orbit Web (Native)** runs inside one existing PVE interface. **Orbit Fleet 7.2.0-beta** is a separate local multi-site dashboard and optional authenticated management companion; a Web update does not install or update Fleet. [Fleet user guide and capability matrix](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.md) · [Releases](https://github.com/JustNetWorker/Orbit/releases). The Native 6.10.0 beta is tested on isolated fixtures, not a live PVE installation.
+> **Orbit Web (Native)** runs inside one existing PVE interface. **Orbit Fleet 7.2.0-beta** is a separate local multi-site dashboard and optional authenticated management companion; a Web update does not install or update Fleet. [Fleet user guide and capability matrix](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.md) · [Releases](https://github.com/JustNetWorker/Orbit/releases).
 
 Orbit is a compact operations desk for Proxmox VE: guests, resource history, storage, hardware inventory and native consoles in one self-hosted HTML page. No separate account, hosted service, telemetry or API key. [Руководство на русском](README.ru.md).
 
@@ -26,14 +26,14 @@ The downloaded file works without an Internet connection or a web server. Explor
 
 ### 1. Get and verify the release
 
-The following instructions apply only after the release gate above is satisfied. At this candidate stage no published 6.10.0 assets are established. Only then open [GitHub Releases](https://github.com/JustNetWorker/Orbit/releases) and use the exact **Orbit Web** 6.10.0 assets, not a Fleet release. If a verified 6.10.0 bundle and its independent checksums are not available, stop here; do not substitute another release. Download **`Orbit-Web-6.10.0.zip`** and the external **`SHA256SUMS`** into a new private download directory on the test node. This is the prepared installation bundle, **not** GitHub's automatic “Source code (zip)” download. The source archive is for development and does not contain the external release checksum list.
+The following instructions apply only after the release gate above is satisfied. At this candidate stage no published 6.11.0 assets are established. Only then open [GitHub Releases](https://github.com/JustNetWorker/Orbit/releases) and use the exact **Orbit Web** 6.11.0 assets, not a Fleet release. If a verified 6.11.0 bundle and its independent checksums are not available, stop here; do not substitute another release. Download **`Orbit-Web-6.11.0.zip`** and the external **`SHA256SUMS`** into a new private download directory on the test node. This is the prepared installation bundle, **not** GitHub's automatic “Source code (zip)” download. The source archive is for development and does not contain the external release checksum list.
 
 Obtain the checksum list from a trusted source independently of the ZIP. A checksum from the same untrusted ZIP is not proof of authenticity. Inspect the checksum entries before using them. In the download directory, verify the archive before extracting any code:
 
 ```sh
-grep -E '^[0-9a-f]{64}  Orbit-Web-6\.10\.0\.zip$' SHA256SUMS |
+grep -E '^[0-9a-f]{64}  Orbit-Web-6\.11\.0\.zip$' SHA256SUMS |
   sha256sum -c - &&
-  unzip Orbit-Web-6.10.0.zip
+  unzip Orbit-Web-6.11.0.zip
 ```
 
 Continue only if the ZIP reports `OK` and extraction succeeds. Keep the external checksum file and verified bundle for later status checks or removal.
@@ -43,7 +43,7 @@ Continue only if the ZIP reports `OK` and extraction succeeds. Keep the external
 Run these commands from the same download directory:
 
 ```sh
-cd Orbit-Web-6.10.0 &&
+cd Orbit-Web-6.11.0 &&
 ORBIT_SHA="$(awk '$2 == "orbit.html" {print $1}' ../SHA256SUMS)" &&
 python3 manage.py check --sha256 "$ORBIT_SHA"
 ```
@@ -65,15 +65,15 @@ sudo python3 manage.py install --sha256 "$ORBIT_SHA" &&
 sudo python3 manage.py status --sha256 "$ORBIT_SHA"
 ```
 
-If status reports the exact pinned predecessor **6.9.3**, the installed HTML matches the pinned predecessor SHA-256 `2b90379213cd2ff47cfc2878a7985ab05dd470e72f8e90711855c8fc39af4d2c`. This is the **old** digest, not `ORBIT_SHA`. Back it up, then update. Choose a unique backup ID if this one already exists:
+If status reports the exact pinned predecessor **6.10.0**, the installed HTML matches the pinned predecessor SHA-256 `ea77c8d7ea71ef53da6ed4ff754f46d26b502bc49f258e70d25b3ad8d4e2e0fd`. This is the **old** digest, not `ORBIT_SHA`. Back it up, then update. Choose a unique backup ID if this one already exists:
 
 ```sh
-sudo python3 manage.py backup --backup before-6-9-3 &&
-sudo python3 manage.py update --backup before-6-9-3 --sha256 "$ORBIT_SHA" &&
+sudo python3 manage.py backup --backup before-6-10-0 &&
+sudo python3 manage.py update --backup before-6-10-0 --sha256 "$ORBIT_SHA" &&
 sudo python3 manage.py status --sha256 "$ORBIT_SHA"
 ```
 
-Stop if any command fails, or if status reports an unknown or modified installation; do not overwrite it. An already verified 6.10.0 needs no installation. This manager has no direct update path from 6.9.1, 6.9, 6.8, a private build or a customized page. Do not remove or rename an unrecognized page to force installation.
+Stop if any command fails, or if status reports an unknown or modified installation; do not overwrite it. An already verified 6.11.0 needs no installation. This manager has no direct update path from 6.9.3, 6.9.1, 6.9, 6.8, a private build or a customized page. Do not remove or rename an unrecognized page to force installation.
 
 ### 4. Open Orbit
 
@@ -81,23 +81,23 @@ Open **`/pve2/js/orbit-public.html`** on the same HTTPS address and port you nor
 
 ## Roll back or remove
 
-Use the verified 6.10.0 bundle and the same trusted `ORBIT_SHA` (repeat step 2 if opening a new terminal).
+Use the verified 6.11.0 bundle and the same trusted `ORBIT_SHA` (repeat step 2 if opening a new terminal).
 
-To restore the exact pinned 6.9.3 from the backup created in step 3, use its exact ID:
+To restore the exact pinned 6.10.0 from the backup created in step 3, use its exact ID:
 
 ```sh
-sudo python3 manage.py rollback --backup before-6-9-3 --sha256 "$ORBIT_SHA" &&
+sudo python3 manage.py rollback --backup before-6-10-0 --sha256 "$ORBIT_SHA" &&
 sudo python3 manage.py status --sha256 "$ORBIT_SHA"
 ```
 
-Alternatively, to remove a currently verified 6.10.0 installation:
+Alternatively, to remove a currently verified 6.11.0 installation:
 
 ```sh
 sudo python3 manage.py uninstall --sha256 "$ORBIT_SHA" &&
 sudo python3 manage.py status --sha256 "$ORBIT_SHA"
 ```
 
-This does not remove a restored 6.9.3. The manager changes only `/usr/share/pve-manager/js/orbit-public.html`; stock Proxmox and unrelated panels remain untouched. Backups in the private `/var/lib/orbit-web` directory are retained. The manager refuses unknown, modified, linked or unexpected files. Install and backup require atomic no-replace rename support; update and rollback use staged atomic replacement. If an interruption leaves a staging file, inspect it rather than forcing a retry. The manager lock does not protect against independent root or package operations. No network download, automatic update, package change, service restart or guest action is performed by the installer.
+This does not remove a restored 6.10.0. The manager changes only `/usr/share/pve-manager/js/orbit-public.html`; stock Proxmox and unrelated panels remain untouched. Backups in the private `/var/lib/orbit-web` directory are retained. The manager refuses unknown, modified, linked or unexpected files. Install and backup require atomic no-replace rename support; update and rollback use staged atomic replacement. If an interruption leaves a staging file, inspect it rather than forcing a retry. The manager lock does not protect against independent root or package operations. No network download, automatic update, package change, service restart or guest action is performed by the installer.
 
 ## What Orbit can do
 

@@ -19,11 +19,10 @@ RELEASE = Path(__file__).resolve().parent
 PUBLIC = "orbit-public.html"
 WEB_DIR = "usr/share/pve-manager/js"
 BACKUPS = "var/lib/orbit-web"
-VERSION = "6.10.0"
-PREVIOUS_VERSION = "6.9.3"
-# Exact intended 6.9.3 candidate dist/orbit.html at 150e3c659fe9c4a4e637dfee78b090bd0d124756.
-# Publication must verify that the predecessor was published with these identical bytes.
-PREVIOUS = "2b90379213cd2ff47cfc2878a7985ab05dd470e72f8e90711855c8fc39af4d2c"
+VERSION = "6.11.0"
+PREVIOUS_VERSION = "6.10.0"
+# Published v6.10.0-beta orbit.html, also dist/orbit.html at 5621b3964eae9d6651daffe1ef6ad42bbb9b4761.
+PREVIOUS = "ea77c8d7ea71ef53da6ed4ff754f46d26b502bc49f258e70d25b3ad8d4e2e0fd"
 MARKER = f'<meta name="orbit-release" content="{VERSION}">'.encode("ascii")
 MAX_PAGE = 4_000_000
 
@@ -316,7 +315,7 @@ def main(argv=None):
     parser.add_argument("--root", type=Path,
                         help="Canonical filesystem root of a mock PVE (default / except for check).")
     parser.add_argument("--sha256", help=f"Trusted {VERSION} orbit.html digest obtained independently.")
-    parser.add_argument("--backup", metavar="ID", help=f"Local {PREVIOUS_VERSION} backup ID, e.g. before-6-9-3.")
+    parser.add_argument("--backup", metavar="ID", help=f"Local {PREVIOUS_VERSION} backup ID, e.g. before-6-10-0.")
     args = parser.parse_args(argv)
     if args.action in ("backup", "update", "rollback"):
         if not re.fullmatch("[a-z0-9][a-z0-9_-]{0,47}", args.backup or ""):

@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
-VERSION = "6.10.0"
+VERSION = "6.11.0"
 PVE_MAJOR = 9
 
 

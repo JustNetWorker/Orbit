@@ -1,4 +1,4 @@
-"""Run the shipped manager in a temporary local PVE layout against the exact intended predecessor candidate bytes."""
+"""Run the shipped manager in a temporary local PVE layout against the exact published predecessor bytes."""
 import hashlib
 from io import BytesIO
 import lzma
@@ -14,17 +14,19 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import release  # noqa: E402
 sys.path.pop(0)
-OLD_SUM = '2b90379213cd2ff47cfc2878a7985ab05dd470e72f8e90711855c8fc39af4d2c'
+OLD_SUM = 'ea77c8d7ea71ef53da6ed4ff754f46d26b502bc49f258e70d25b3ad8d4e2e0fd'
+SKIPPED_SUM = '2b90379213cd2ff47cfc2878a7985ab05dd470e72f8e90711855c8fc39af4d2c'
 OLDER_SUM = 'c94a23f95da7c93405587f21a3931184b2102e27c8c73f627ec4c93f5481b8a8'
 
 
 class ExactMigrationTests(unittest.TestCase):
     def test_verified_predecessor_updates_and_restores_exactly(self):
-        # Candidate 6.9.3 dist/orbit.html in commit 150e3c659fe9c4a4e637dfee78b090bd0d124756.
-        # The release gate must verify publication of those exact 6.9.3 bytes.
+        # Published v6.10.0-beta dist/orbit.html in commit 5621b3964eae9d6651daffe1ef6ad42bbb9b4761.
         # Test-only compressed bytes keep this gate offline, including in shallow checkouts.
-        previous = lzma.decompress((ROOT / 'tests/fixtures/orbit-web-6.9.3.html.xz').read_bytes())
+        previous = lzma.decompress((ROOT / 'tests/fixtures/orbit-web-6.10.0.html.xz').read_bytes())
         older = lzma.decompress((ROOT / 'tests/fixtures/orbit-web-6.9.1.html.xz').read_bytes())
+        skipped = lzma.decompress((ROOT / 'tests/fixtures/orbit-web-6.9.3.html.xz').read_bytes())
+        self.assertEqual(hashlib.sha256(skipped).hexdigest(), SKIPPED_SUM)
         self.assertEqual(hashlib.sha256(older).hexdigest(), OLDER_SUM)
         self.assertEqual(hashlib.sha256(previous).hexdigest(), OLD_SUM)
         with tempfile.TemporaryDirectory() as work:
@@ -45,7 +47,7 @@ class ExactMigrationTests(unittest.TestCase):
             stock = web / 'pvemanagerlib.js'
             stock.write_bytes(b'untouched')
             public = web / 'orbit-public.html'
-            backup = root / 'var/lib/orbit-web/pre-693.html'
+            backup = root / 'var/lib/orbit-web/pre-6100.html'
 
             def run(action, *, ok=True):
                 cmd = [sys.executable, '-I', '-B', str(pkg / 'manage.py'), action,
@@ -53,20 +55,20 @@ class ExactMigrationTests(unittest.TestCase):
                 if action != 'backup':
                     cmd += ['--sha256', target_sum]
                 if action in ('backup', 'update', 'rollback'):
-                    cmd += ['--backup', 'pre-693']
+                    cmd += ['--backup', 'pre-6100']
                 result = subprocess.run(cmd, cwd=folder, capture_output=True,
                                         text=True, timeout=10)
                 self.assertEqual(result.returncode == 0, ok, result.stderr or result.stdout)
                 return result.stdout
 
-            # Even the previously published, byte-exact 6.9.1 page cannot
-            # skip the pinned 6.9.3 predecessor; neither can any private edit.
-            public.write_bytes(older)
-            public.chmod(0o644)
-            for action in ('status', 'install', 'backup', 'update', 'rollback', 'uninstall'):
-                run(action, ok=False)
-            self.assertEqual(public.read_bytes(), older)
-            self.assertFalse(backup.parent.exists())
+            # Refuse older pages even when they match their own published checksums.
+            for page in (older, skipped):
+                public.write_bytes(page)
+                public.chmod(0o644)
+                for action in ('status', 'install', 'backup', 'update', 'rollback', 'uninstall'):
+                    run(action, ok=False)
+                self.assertEqual(public.read_bytes(), page)
+                self.assertFalse(backup.parent.exists())
 
             # An edited predecessor retaining its real version marker is not a migration source.
             public.write_bytes(previous + b'<!-- local edit -->')
@@ -77,7 +79,7 @@ class ExactMigrationTests(unittest.TestCase):
             self.assertFalse(backup.parent.exists())
 
             public.write_bytes(previous)
-            self.assertIn('Verified Orbit 6.9.3.', run('status'))
+            self.assertIn('Verified Orbit 6.10.0.', run('status'))
             run('update', ok=False)  # migration without a backup cannot proceed
             run('backup')
             self.assertEqual(backup.read_bytes(), previous)
@@ -91,7 +93,7 @@ class ExactMigrationTests(unittest.TestCase):
             run('update')
             self.assertEqual(public.read_bytes(), current)
             self.assertEqual(stat.S_IMODE(public.stat().st_mode), 0o644)
-            self.assertIn('Verified Orbit 6.10.0.', run('status'))
+            self.assertIn('Verified Orbit 6.11.0.', run('status'))
             public.write_bytes(current + b'<!-- local edit -->')
             for action in ('status', 'install', 'backup', 'update', 'rollback', 'uninstall'):
                 run(action, ok=False)
@@ -102,7 +104,7 @@ class ExactMigrationTests(unittest.TestCase):
             run('rollback')
             self.assertEqual(public.read_bytes(), previous)
             self.assertEqual(stat.S_IMODE(public.stat().st_mode), 0o644)
-            self.assertIn('Verified Orbit 6.9.3.', run('status'))
+            self.assertIn('Verified Orbit 6.10.0.', run('status'))
             self.assertEqual(backup.read_bytes(), previous)
             self.assertEqual(stock.read_bytes(), b'untouched')
             self.assertEqual(package.read_bytes(), dpkg)

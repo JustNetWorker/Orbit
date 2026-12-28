@@ -24,9 +24,9 @@ PVE 9, no new dependencies, GET only, bounded responses, 16 s freshness from req
 
 ## Task 1 — Isolate the candidate and pin the migration
 
-- [ ] Update version assertions in `tests/test_{build,install,release,exact_migration}.py`. Add the published 6.10.0 HTML to `tests/fixtures` as XZ. Check the previous 6.9.3 and edited pages are refused. Run `python3 -m unittest discover -s tests` and observe a mismatch.
-- [ ] Set the numeric version to 6.11.0 in `build.py`, `manage.py`, wrapper, desk and demo metadata. Pin the exact 6.10.0 hash in the manager. Synchronize both READMEs and `docs/RELEASE.md`.
-- [ ] Run `python3 build.py`, repeat Python tests, run `python3 release.py` and `python3 release.py --check`. Commit the candidate metadata and generated pages.
+- [x] Update version assertions in `tests/test_{build,install,release,exact_migration}.py`. Add the published 6.10.0 HTML to `tests/fixtures` as XZ. Check the previous 6.9.3 and edited pages are refused. Run `python3 -m unittest discover -s tests` and observe a mismatch.
+- [x] Set the numeric version to 6.11.0 in `build.py`, `manage.py`, wrapper, desk and demo metadata. Pin the exact 6.10.0 hash in the manager. Synchronize both READMEs and `docs/RELEASE.md`.
+- [x] Run `python3 build.py`, repeat Python tests, run `python3 release.py` and `python3 release.py --check`. Commit the candidate metadata and generated pages.
 
 ## Task 2 — Test and implement guest policy
 

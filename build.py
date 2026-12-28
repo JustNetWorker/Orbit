@@ -56,7 +56,8 @@ document.documentElement.lang = locale;""")
     out = once(read("wrapper.html"), "/* ORBIT_SETTINGS_SOURCE */", settings)
     out = once(out, "/* ORBIT_LOCALE_SOURCE */", read("locale.js"))
     out = once(out, "/* ORBIT_MOBILE_CSS */", read("mobile.css"))
-    out = once(out, "/* ORBIT_MOBILE_SOURCE */", read("mobile.js"))
+    mobile = read("mobile-guest.js") + "\n" + read("mobile.js")
+    out = once(out, "/* ORBIT_MOBILE_SOURCE */", mobile)
     return with_license(once(out, "/* ORBIT_PANEL_SOURCE */", as_script_string(panel)))
 
 

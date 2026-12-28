@@ -30,9 +30,9 @@ PVE 9, no new dependencies, GET only, bounded responses, 16 s freshness from req
 
 ## Task 2 — Test and implement guest policy
 
-- [ ] In `tests/mobile-guest.test.cjs` reject missing, reused, stale and inconsistent registrations, state, HA, locks, changes and rights. Test accepted QEMU and LXC observations and exact paths. Run `node --test tests/mobile-guest.test.cjs` before implementation.
-- [ ] Add `src/mobile-guest.js` to the wrapper build. Derive optional immutable targets in `src/mobile.js`. Implement `check(target, read, resources)` returning a verified digest and permitted intents, with exact-path ACL. Only a checked target can yield a native route.
-- [ ] Build, run `npm test` and commit policy, tests and outputs.
+- [x] In `tests/mobile-guest.test.cjs` reject missing, reused, stale and inconsistent registrations, state, HA, locks, changes and rights. Test accepted QEMU and LXC observations and exact paths. Run `node --test tests/mobile-guest.test.cjs` before implementation.
+- [x] Add `src/mobile-guest.js` to the wrapper build. Derive optional immutable targets in `src/mobile.js`. Implement `check(target, read, resources)` returning a verified digest and permitted intents, with exact-path ACL. Only a checked target can yield a native route.
+- [x] Build, run `npm test` and commit policy, tests and outputs.
 
 ## Task 3 — Prepare and confirm a native handoff
 

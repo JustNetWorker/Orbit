@@ -16,9 +16,20 @@ const OrbitMobile=(()=>{
   if(!active)out.cpu=out.mem=null;
   return out;
  }
+ // Preserve evidence from the card the user actually saw. A later lookup
+ // by VMID alone could silently select a restored or newly created guest.
+ function registration(r){
+  if(!/^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*$/.test(r.node)||
+     typeof r.name!=='string'||!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,252}$/.test(r.name)||
+     typeof r.uid!=='string'||!/^[a-z2-7]{20}$/.test(r.uid)||!int(r.rtime,1,Date.now())||
+     !['running','stopped'].includes(r.status)||r.template||r.lock!=null||r.hastate!=null||
+     (r.ha!==undefined&&![false,0].includes(r.ha?.managed)))return null;
+  const {id,node,type,vmid,name,status,uid,rtime}=r;
+  return Object.freeze({id,node,type,vmid,name,status,uid,rtime});
+ }
  function resources(raw){
   if(!Array.isArray(raw)||raw.length>10000)invalid();
-  const nodes=[],guests=[],ids=new Set();
+  const nodes=[],guests=[],ids=new Set(),uids=new Map();
   for(const r of raw){
    if(!r||typeof r!=='object'||Array.isArray(r)||!text(r.type,32)||!text(r.id,160))invalid();
    if(!['node','qemu','lxc'].includes(r.type))continue;
@@ -32,10 +43,17 @@ const OrbitMobile=(()=>{
     if(r.name!=null&&!text(r.name,512))invalid();
     if(r.template!=null&&![0,1,false,true].includes(r.template))invalid();
     const isTemplate=r.template===1||r.template===true;
-    guests.push({id:r.id,node:r.node,type:r.type,vmid:r.vmid,name:r.name||r.id,status:['running','stopped','paused','suspended'].includes(r.status)?r.status:'unknown',isTemplate,...metrics(r,r.status==='running'&&!isTemplate)});
+    if(typeof r.uid==='string')uids.set(r.uid,(uids.get(r.uid)||0)+1);
+    guests.push({id:r.id,node:r.node,type:r.type,vmid:r.vmid,name:r.name||r.id,status:['running','stopped','paused','suspended'].includes(r.status)?r.status:'unknown',isTemplate,target:registration(r),...metrics(r,r.status==='running'&&!isTemplate)});
    }
   }
-  for(const g of guests){const n=nodes.find(n=>n.node===g.node);g.nodeVisible=!!n;g.runningUnconfirmed=g.status==='running'&&!g.isTemplate&&(!n||n.status!=='online');if(n&&n.status!=='online')g.cpu=g.mem=null;}
+  const parents=new Map(nodes.map(n=>[n.node,n]));
+  for(const g of guests){
+   const n=parents.get(g.node);
+   g.nodeVisible=!!n;g.runningUnconfirmed=g.status==='running'&&!g.isTemplate&&n?.status!=='online';
+   if(n&&n.status!=='online')g.cpu=g.mem=null;
+   if(g.target&&(n?.status!=='online'||uids.get(g.target.uid)!==1))g.target=null;
+  }
   return {nodes,guests,runningGuests:guests.filter(g=>!g.isTemplate&&g.status==='running').length,templates:guests.filter(g=>g.isTemplate).length};
  }
  function taskPath(r,node,now){

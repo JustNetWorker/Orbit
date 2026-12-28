@@ -21,7 +21,7 @@ function data(type,status){
   const acl='access/permissions?path=%2Fvms%2F101';
   const rights={'VM.PowerMgmt':0,'VM.Audit':1};
   const cfg={[key]:g.name,digest:'d'.repeat(40),meta,description:'PRIVATE-CONFIG'};
-  const current={uid:g.uid,vmid:101,name:g.name,status,ha:{managed:0},uptime:5};
+  const current={uid:g.uid,vmid:101,name:g.name,status,ha:{managed:0},uptime:status==='running'?20:0};
   if(type==='qemu')current.qmpstatus=status;
   const rows=[node,g,{...g,node:'west',vmid:102,id:type+'/102',uid:'c'.repeat(20)}, {...node,id:'node/west',node:'west'}];
   const replies={'cluster/resources':rows,[acl]:{'/vms/101':rights},[root+'config?current=1']:cfg,
@@ -248,7 +248,7 @@ test('English review is readable and tappable inside a short, rotated safe area'
 function attachTask(api){
   const starttime=Math.floor(Date.now()/1000)-30;
   const upid='UPID:east:0000000A:00000010:'+starttime.toString(16)+':qmreboot:101:fixture@pve:';
-  const row={node:'east',type:'qmreboot',id:'101',user:'fixture@pve',upid,starttime,endtime:starttime+15,status:'OK'};
+  const row={node:'east',type:'qmreboot',id:'101',pid:10,pstart:16,user:'fixture@pve',upid,starttime,endtime:starttime+15,status:'OK'};
   api.archive=[row];
   api.statusPath='nodes/east/tasks/'+encodeURIComponent(upid)+'/status';
   api.terminal={...row,pid:10,pstart:16,status:'stopped',exitstatus:'OK'};
@@ -354,4 +354,59 @@ test('standalone mobile sources have no credential, mutation or offline cache me
     const source=fs.readFileSync(path.join(__dirname,'../src',file),'utf8');
     assert.doesNotMatch(source,/\b(POST|PUT|PATCH|DELETE|CSRFPreventionToken|PVEAuthCookie|localStorage|sessionStorage|serviceWorker|indexedDB|caches|sendBeacon|XMLHttpRequest|WebSocket)\b|\.cookie\b/);
   }
+});
+
+for(const phase of ['initial','confirm','readback'])test(phase+' recheck losing an unrelated guest purges the entire old inventory',async t=>{
+  const f=await visit(t,{setup:api=>{attachTask(api);api.rows[2].name='previous-account-only'}});
+  await f.tab(phase==='readback'?'tasks':'guests');
+  if(phase==='confirm')await f.choose('shutdown');
+  f.api.replies['cluster/resources']=f.api.rows.filter(r=>r.vmid!==102);
+  if(phase==='initial')await f.trigger.click();
+  if(phase==='confirm')await f.confirm.click();
+  if(phase==='readback')await f.main.locator('[data-task-compare]').click();
+  await f.state('denied');
+  assert.deepEqual(f.api.native,[]);
+  assert.equal(f.api.calls.at(-1),'cluster/resources');
+  assert.equal(await f.dialog.count(),0);
+  assert.doesNotMatch(await f.main.textContent(),/case-101|previous-account-only|east|west|qmreboot/);
+});
+
+test('the selected VM can remain visible after another node loses visibility',async t=>{
+  const f=await visit(t);await f.open();
+  f.api.replies['cluster/resources']=f.api.rows.filter(r=>r.id!=='node/west');
+  await f.trigger.click();await f.state('denied');
+  assert.deepEqual(f.api.native,[]);
+  assert.equal(f.api.calls.at(-1),'cluster/resources');
+  assert.equal(await f.main.locator('[data-mobile-guest]').count(),0);
+});
+
+test('a stopped QEMU guest that needs Resume never presents a Start choice',async t=>{
+  const f=await visit(t,{status:'stopped'});
+  await f.open();f.api.current.qmpstatus='prelaunch';await f.trigger.click();
+  await f.state('changed');assert.equal(await f.intent('start').count(),0);
+  assert.deepEqual(f.api.native,[]);
+});
+
+test('conflicting archive process fields invalidate the result even with an otherwise exact UPID',async t=>{
+  const f=await visit(t,{setup:attachTask});
+  const job=f.api.archive[0];
+  for(const change of [{pid:321},{pstart:654},{pid:'10'},{pstart:null}]){
+    f.api.archive=[{...job,...change}];
+    await f.tab('tasks');
+    assert.equal(await f.main.locator('[data-task-compare]').count(),0);
+    assert.doesNotMatch(await f.main.innerText(),/Задача PVE · OK|Успешно/);
+    assert.match(await f.main.innerText(),/Исход неизвестен/);
+  }
+  assert.equal(f.api.calls.length,9);
+});
+
+test('inventory order and metric changes alone preserve the selected registration',async t=>{
+  const f=await visit(t);
+  await f.open();
+  f.api.replies['cluster/resources']=f.api.rows.toReversed().map(r=>({...r,cpu:0.75,mem:100,maxmem:200}));
+  await f.choose('reboot');
+  await f.cancel.click();
+  await f.state('fresh');
+  assert.ok(await focused(f.trigger));
+  assert.deepEqual(f.api.native,[]);
 });

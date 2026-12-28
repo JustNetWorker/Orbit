@@ -75,6 +75,9 @@ const OrbitMobile=(()=>{
    // Missing completion time is unsupported rather than invented. No raw owner/UPID in returned task.
    if(r.endtime==null){ignored++;continue;}if(!int(r.endtime,r.starttime,observed))invalid();
    const entry={type:r.type,start:r.starttime,end:r.endtime,outcome:r.status==='OK'?'ok':typeof r.status==='string'&&/^WARNINGS: [0-9]+$/.test(r.status)?'warning':'unknown'};
+   const [, ,pid,pstart]=r.upid.split(':');
+   if((r.pid!==undefined&&r.pid!==parseInt(pid,16))||
+      (r.pstart!==undefined&&r.pstart!==parseInt(pstart,16)))entry.outcome='unknown';
    if(/^(qm|vz)(start|shutdown|reboot)$/.test(r.type)){
     entry.power=true;
     if(entry.outcome==='ok'&&r.tokenid==null&&r.user===match[5]&&/^[\w.+-]+@[\w.-]+$/.test(r.user)){
@@ -208,6 +211,21 @@ const OrbitMobile=(()=>{
    if(!stillFresh()){blank('expired');return false}
    return true;
   }
+  // A fresh inventory is also evidence about the rows behind the dialog.
+  // Do not restore a previous account's cards on cancel, even when the
+  // selected guest is still visible. Ignore reordering and changing metrics.
+  function sameInventory(raw){
+   const next=resources(raw);
+   const nodes=new Set(next.nodes.map(n=>n.id)),guests=new Map(next.guests.map(g=>[g.id,g]));
+   if(!view||view.nodes.some(n=>!nodes.has(n.id))||view.guests.some(g=>!guests.has(g.id)))throw Error('denied');
+   if(view.nodes.length!==nodes.size||view.guests.length!==guests.size)throw Error('changed');
+   for(const g of view.guests){
+    const now=guests.get(g.id);
+    if(now.name!==g.name||now.node!==g.node||now.target?.uid!==g.target?.uid||
+       now.target?.rtime!==g.target?.rtime)throw Error('changed');
+   }
+   return next;
+  }
   function panel(trigger,g,label){
    if(flow||!trigger.isConnected||d.hidden)return;
    if(!stillFresh()){blank('expired');return}
@@ -268,7 +286,7 @@ const OrbitMobile=(()=>{
    const op=panel(trigger,g,tr('Сверка задачи','Task comparison')+' · '+job.type);
    if(!op)return;
    op.comparing=true;
-   inspect(op,read=>OrbitMobileGuest.readback(g,job,read,resources),result=>{
+   inspect(op,read=>OrbitMobileGuest.readback(g,job,read,sameInventory),result=>{
     const summary=tr('Задача PVE · OK. Состояние гостя','PVE task · OK. Current guest status')+' · '+statusLabel(result.status)+'. ';
     const note=result.consistent
      ? tr('Состояние согласуется с задачей.','The observation is consistent with the task.')
@@ -284,7 +302,7 @@ const OrbitMobile=(()=>{
    const op=panel(trigger,g,tr('Управление в Proxmox','Manage in Proxmox'));
    if(!op)return;
    const names={start:tr('Запуск','Start'),shutdown:tr('Штатное выключение','Graceful shutdown'),reboot:tr('Перезагрузка','Reboot')};
-   inspect(op,read=>OrbitMobileGuest.check(g,read,resources),proof=>{
+   inspect(op,read=>OrbitMobileGuest.check(g,read,sameInventory),proof=>{
     op.message.textContent=tr('Выберите действие для проверки. Команду можно отправить только в Proxmox.','Choose an action to review. Only Proxmox can send the command.');
     for(const action of proof.actions){
      const pick=btn(names[action],()=>{
@@ -295,7 +313,7 @@ const OrbitMobile=(()=>{
       op.message.textContent=tr('Orbit не отправляет команду. В Proxmox ещё раз сверьте учётную запись и гостя.','Orbit sends no command. Check the account and guest again in Proxmox.')+advice+warning;
       const go=btn(tr('Подтвердить переход в Proxmox','Confirm and open Proxmox'),()=>{
        if(!go.isConnected)return;
-       inspect(op,read=>OrbitMobileGuest.confirm(g,proof,action,read,resources),url=>{
+       inspect(op,read=>OrbitMobileGuest.confirm(g,proof,action,read,sameInventory),url=>{
         blank('idle');location.assign(url);
        });
       });

@@ -21,7 +21,10 @@ const OrbitMobileGuest=(()=>{
   for(const key of ['node','type','name','rtime']){
    requireMatch(!Object.hasOwn(st,key)||st[key]===g[key]);
   }
-  if(g.type==='qemu'&&g.status==='running')requireMatch(st.qmpstatus==='running');
+  if(g.type==='qemu'){
+   // PVE offers Resume for prelaunch, paused and suspended QMP states.
+   requireMatch(st.qmpstatus===g.status||(g.status==='stopped'&&st.qmpstatus===undefined));
+  }
  }
 
  function validateConfig(g,cfg,pending){
@@ -50,6 +53,7 @@ const OrbitMobileGuest=(()=>{
    read(base+'config?current=1'),read(base+'status/current'),read(base+'pending')
   ]);
   validateCurrent(g,st);
+  if(g.status==='stopped')requireMatch(st.uptime===undefined||st.uptime===0);
   validateConfig(g,cfg,changes);
 
   // Check the exact current principal's grants last. Zero means the grant
@@ -106,10 +110,11 @@ const OrbitMobileGuest=(()=>{
    ['upid','node','type','id','user','starttime'].every(k=>result[k]===job[k]));
   const st=await read(root+g.type+'/'+g.vmid+'/status/current');
   validateCurrent(g,st);
-  const elapsed=Math.floor(Date.now()/1000)-job.starttime;
+  const observed=Math.floor(Date.now()/1000);
   const consistent=job.type.endsWith('shutdown')
    ? st.status==='stopped'&&(st.uptime===undefined||st.uptime===0)
-   : st.status==='running'&&Number.isSafeInteger(st.uptime)&&st.uptime>0&&st.uptime<=elapsed;
+   : st.status==='running'&&Number.isSafeInteger(st.uptime)&&st.uptime>0&&
+     observed-st.uptime>=job.starttime&&observed-st.uptime<=job.endtime;
   // This is a comparison, never attribution of a prior request to this login.
   return {status:st.status,consistent};
  }

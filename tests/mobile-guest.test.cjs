@@ -45,7 +45,7 @@ function fixture(type='qemu',status='running') {
   const rights={'VM.Audit':1,'VM.PowerMgmt':0};
   const cfg={[key]:g.name,digest:'d'.repeat(40),meta};
   const pending=[{key,value:g.name},{key:'meta',value:meta}];
-  const current={uid:g.uid,vmid:g.vmid,name:g.name,ha:{managed:0},status,uptime:100};
+  const current={uid:g.uid,vmid:g.vmid,name:g.name,ha:{managed:0},status,uptime:status==='running'?100:0};
   if(type==='qemu')current.qmpstatus=status;
   const acl='/vms/101',permission='access/permissions?path=%2Fvms%2F101';
   const replies={'cluster/resources':[node,g],[permission]:{[acl]:rights},
@@ -152,7 +152,7 @@ function archive(type='qemu',action='reboot'){
   const job={node:'pve-a',type:worker,id:'101',user:'fixture@pve',upid,starttime,endtime:starttime+10,status:'OK'};
   const terminal={...job,pid:10,pstart:255,status:'stopped',exitstatus:'OK'};
   const statusPath='nodes/pve-a/tasks/'+encodeURIComponent(upid)+'/status';
-  f.replies[statusPath]=terminal;f.current.uptime=action==='shutdown'?0:10;
+  f.replies[statusPath]=terminal;f.current.uptime=action==='shutdown'?0:15;
   const compare=()=>policy.readback(f.selected,job,f.read,resources);
   return {...f,job,terminal,compare,statusPath};
 }
@@ -206,4 +206,36 @@ test('task pid, start ticks, owner, worker, identity, terminal exit and current 
   assert.deepEqual(f.requests,['cluster/resources']);
   const other=archive();other.current.uid='z'.repeat(20);
   await assert.rejects(other.compare(),/changed/);
+});
+
+test('stopped QEMU cannot be offered Start when PVE would offer Resume or reports a contradictory state',async()=>{
+  for(const qmpstatus of ['prelaunch','paused','suspended','running','unknown',null]){
+    const f=fixture('qemu','stopped');
+    const proof=await f.check();
+    f.current.qmpstatus=qmpstatus;
+    await assert.rejects(f.confirm(proof,'start'),/changed/);
+    await assert.rejects(f.check(),/changed/);
+    const observed=archive('qemu','shutdown');
+    observed.current.qmpstatus=qmpstatus;
+    await assert.rejects(observed.compare(),/changed/);
+  }
+  const f=fixture('qemu','stopped');
+  delete f.current.qmpstatus;
+  assert.deepEqual([...(await f.check()).actions],['start']);
+});
+test('contradictory stopped uptime suppresses preflight on both guest types',async()=>{
+  for(const type of ['qemu','lxc']){
+    const f=fixture(type,'stopped');
+    f.current.uptime=75;
+    await assert.rejects(f.check(),/changed/);
+    delete f.current.uptime;
+    assert.ok(await f.check());
+  }
+});
+test('a boot after the task ended cannot support that particular archive result',async()=>{
+  for(const kind of ['qemu','lxc'])for(const action of ['start','reboot']){
+    const f=archive(kind,action);
+    f.current.uptime=2;
+    assert.equal((await f.compare()).consistent,false);
+  }
 });

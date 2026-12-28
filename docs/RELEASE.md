@@ -2,6 +2,16 @@
 
 > **Release gate.** Complete review, synthetic browser and packaging checks, then validate the native handoff on an approved disposable guest before deployment. The public candidate branch provides no installable release.
 
+## Mobile guest checks
+
+The installed mobile page makes only authorized same-origin GET requests. It checks the selected registration against inventory, current configuration, pending changes, current status and exact guest permissions before showing intents and again on confirmation. The destination is the [PVE 9 mobile guest page](https://git.proxmox.com/?p=ui/pve-yew-mobile-gui.git;a=blob;f=src/main.rs;hb=0889b25b46b2a9a5d883f7550dfb9748767a58f0#l54). Its fragment contains only the guest type, node and VMID. Review the target and account there before selecting a command. Older installations and guests missing registration metadata retain ordinary reads and the general Proxmox link.
+
+The standalone page has no trusted login generation or native CSRF context. The [QEMU](https://git.proxmox.com/?p=qemu-server.git;a=blob;f=src/PVE/API2/Qemu.pm;hb=f3896e47bef4c01587ecd38656f1ef22d4d40e3e#l3752) and [LXC](https://git.proxmox.com/?p=pve-container.git;a=blob;f=src/PVE/API2/LXC/Status.pm;hb=045dd6d6a753f58cd5467d2be84f5d72325fdb78#l126) power methods accept no expected registration. A replacement could reuse the VMID after the last read. For these reasons mobile Orbit has no power request path. All authentication, CSRF, final authorization and execution stay in Proxmox. [Native LXC reboot](https://git.proxmox.com/?p=pve-container.git;a=blob;f=src/PVE/LXC.pm;hb=045dd6d6a753f58cd5467d2be84f5d72325fdb78#l3420) can force a stop on timeout.
+
+Task comparison is a separate read on user request. It uses a visible, complete non-token archive entry, the [task status endpoint](https://git.proxmox.com/?p=pve-manager.git;a=blob;f=PVE/API2/Tasks.pm;hb=ca3bcb0f76d464d365294baa4e571388a6f21912#l454) and a new guest observation. The API path necessarily includes the encoded UPID and its owner. Orbit excludes these from display, saved preferences and the handoff. A task exit of OK and matching observed state cannot establish causality, reboot or session continuity. Verify ambiguous results in PVE before taking any further action.
+
+The iPhone instructions on Overview prepare a clean `?view=mobile` shortcut. Real iOS Home Screen behavior, VoiceOver and live PVE are outstanding checks. Mobile changes leave the existing desktop controls and Fleet independent.
+
 ## Supported migration
 
 The only accepted predecessor is the published [6.10.0-beta](https://github.com/JustNetWorker/Orbit/releases/tag/v6.10.0-beta) `orbit.html`, identical to `dist/orbit.html` at commit `5621b3964eae9d6651daffe1ef6ad42bbb9b4761`. Its SHA-256 is `ea77c8d7ea71ef53da6ed4ff754f46d26b502bc49f258e70d25b3ad8d4e2e0fd`. Pass the independently verified **new** page hash to `--sha256`.

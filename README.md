@@ -1,6 +1,6 @@
 # Orbit Web · 6.11.0 Candidate
 
-**Mobile beta:** the compact read-only page uses existing same-origin Proxmox access, without a second sign-in or management controls. Open with `?view=mobile` or switch back using `?view=desktop`. Actual iPhone Safari / live PVE are not yet certified.
+**Mobile Orbit** checks a selected guest and opens its Proxmox page. You issue the actual command inside Proxmox. [How it works](#mobile-view).
 
 > **Unpublished candidate.** Wait for a verified release bundle before installing 6.11.0. Updates require the exact HTML from [6.10.0-beta](https://github.com/JustNetWorker/Orbit/releases/tag/v6.10.0-beta).
 
@@ -99,6 +99,17 @@ sudo python3 manage.py status --sha256 "$ORBIT_SHA"
 
 This does not remove a restored 6.10.0. The manager changes only `/usr/share/pve-manager/js/orbit-public.html`; stock Proxmox and unrelated panels remain untouched. Backups in the private `/var/lib/orbit-web` directory are retained. The manager refuses unknown, modified, linked or unexpected files. Install and backup require atomic no-replace rename support; update and rollback use staged atomic replacement. If an interruption leaves a staging file, inspect it rather than forcing a retry. The manager lock does not protect against independent root or package operations. No network download, automatic update, package change, service restart or guest action is performed by the installer.
 
+## Mobile view
+
+Open `/pve2/js/orbit-public.html?view=mobile` at your PVE HTTPS origin. Use `?view=desktop` for the existing desktop. Mobile uses the current browser's read access. Sign in through Proxmox.
+
+1. In **Guests**, select **Check actions**. The check requires an online visible node, a unique registration UID and time, verified state, VM.Audit and VM.PowerMgmt. Use **Proxmox ↗** directly if evidence is missing or inconsistent, or for HA, locked guests or pending changes. Observations expire within 16 seconds. Refresh after leaving the window.
+2. Choose **Start** for a stopped guest or **Graceful shutdown** or **Reboot** for a running guest. Review the origin, node, QEMU or LXC, VMID, name and action. Confirmation checks again and opens the guest page in the same tab. Orbit sends no command.
+3. Check the account and guest again in PVE. Sign-in can take you to the dashboard. Start in PVE can be immediate. Use Shutdown with force stop off for graceful shutdown. Native LXC reboot can force-stop a container on timeout.
+4. If the result is uncertain, inspect PVE tasks before retrying. In Orbit, use **Tasks → Compare with guest** on an eligible archived job to check the exact UPID and current state. Even a match cannot prove a reboot or attribute the task to your session. The archive covers up to 50 entries in the last day on the selected node.
+
+**iPhone.** Expand the iPhone help on **Overview**. Select **Prepare address** if it appears to keep mobile mode in landscape. In Safari, use [Share → Add to Home Screen → Add](https://support.apple.com/guide/iphone/iphea86e5236/ios). The shortcut needs a network connection and HTTPS. Sign-in may be required again. Orbit does not save your session or install a service worker.
+
 ## What Orbit can do
 
 - View guests across a cluster; select an operations node, search, filter and star resources for the current session.
@@ -108,7 +119,7 @@ This does not remove a restored 6.10.0. The manager changes only `/usr/share/pve
 - Use Theme Studio to adjust light and dark palettes, text, surfaces, borders, brand/status colours, charts and gradients; preview, reset, export or import validated JSON. The native Proxmox view keeps its own theme.
 - Driver Center reads kernel and PCI inventory only. Driver and IOMMU group information depends on the PVE API. “Not reported” does not mean “driver missing”; VFIO binding does not prove guest assignment. No shell, probing, DKMS rebuild or driver installation.
 - Settings selects a diagnostics node and a 3, 5 or 10 second guest refresh interval. Applying reloads Orbit.
-- Open native consoles. Eligible guest start and graceful shutdown require confirmation and the signed-in user's permissions, as well as sufficient guest identity, registration time, configuration and observed state evidence. Orbit is **not read-only**; use an appropriately scoped PVE account.
+- On desktop, open native consoles. Eligible guest start and graceful shutdown require confirmation and the signed-in user's permissions, as well as sufficient guest identity, registration time, configuration and observed state evidence. Orbit is **not read-only**; use an appropriately scoped PVE account.
 
 Orbit language can be switched outside open dialogs and pending actions. With selected guests in Memory Planner, switching language requires confirmation before clearing the local calculation.
 
@@ -129,6 +140,8 @@ npm ci --ignore-scripts --no-audit --no-fund
 npm run install:chromium
 npm run test:browser
 ```
+
+With the matching Playwright WebKit installed, run the same mobile fixtures in WebKit using `ORBIT_MOBILE_BROWSER=webkit npm run test:mobile`.
 
 If compatible Chromium is already installed, you can skip the download and set `CHROMIUM_EXECUTABLE` to its path. Optional: `ORBIT_SMOKE_SCREENSHOT=1 npm run test:browser` refreshes the synthetic screenshots. CI builds the files twice, verifies checksums, and runs both unit and browser tests with read-only repository permissions. Browser tests never require an actual Proxmox login.
 

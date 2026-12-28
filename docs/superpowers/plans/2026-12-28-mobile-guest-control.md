@@ -48,5 +48,5 @@ PVE 9, no new dependencies, GET only, bounded responses, 16 s freshness from req
 
 ## Task 5 — iPhone entry and final verification
 
-- [ ] Test a clean explicit mobile URL, denied storage, offline and re-entry in the browser fixture. Observe missing instructions. Add a bilingual disclosure on Overview and canonicalize the URL only on request.
-- [ ] Update user documentation. Check Chromium and WebKit, commit tracked outputs, run CI-equivalent Python, Node, desktop, Fleet and package checks. Verify the patch tree, bundle import and independent review before delivery.
+- [x] Test a clean explicit mobile URL, denied storage, offline and re-entry in the browser fixture. Observe missing instructions. Add a bilingual disclosure on Overview and canonicalize the URL only on request.
+- [x] Update user documentation. Check Chromium and WebKit, commit tracked outputs, run CI-equivalent Python, Node, desktop, Fleet and package checks. Verify the patch tree, bundle import and independent review before delivery.

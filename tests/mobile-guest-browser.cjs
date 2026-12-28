@@ -4,13 +4,12 @@
 const {test,before,after}=require('node:test');
 const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path');
-const {launch}=require('./pve-browser.cjs');
+const {launch,webkit}=require('./mobile-browser.cjs');
 const html=fs.readFileSync(path.join(__dirname,'../dist/orbit.html'),'utf8');
 const origin='https://guest-orbit.invalid',route='/pve2/js/orbit-public.html',entry=origin+route;
-const webkit=process.env.ORBIT_MOBILE_BROWSER==='webkit';
 let browser;
 before(async()=>{
-  browser=webkit?await require('playwright-core').webkit.launch({headless:true,executablePath:process.env.WEBKIT_EXECUTABLE}):await launch();
+  browser=await launch();
 });
 after(async()=>{await browser?.close()});
 
@@ -143,6 +142,7 @@ test('omitted registration stays readable without speculative permissions or gue
   assert.equal(await main.locator('[data-mobile-guest]').count(),2);
   assert.equal(await main.locator('[data-guest-check]').count(),0);
   assert.equal(await main.locator('a[href="/"]').count(),1);
+  assert.match(await main.innerText(),/Без подтверждённой регистрации/);
   assert.deepEqual(api.calls,['cluster/resources','cluster/resources']);
 });
 
@@ -303,4 +303,55 @@ test('task history never queries a token, hidden guest, later registration or mi
     assert.doesNotMatch(await f.main.innerText(),/fixture-key|404|UPID:|fixture@|Успешно/);
   }
   assert.equal(api.calls.length,9);
+});
+
+test('iPhone shortcut strips extras on request and stays mobile in landscape without storage',async t=>{
+  const f=await visit(t,{storage:false,query:'?source=sample#fragment'});
+  const help=f.main.locator('details');
+  assert.equal(await help.count(),1,'mobile setup help missing');
+  assert.equal(await help.evaluate(e=>e.open),false);
+  await help.locator('summary').click();
+  const pin=help.getByRole('button',{name:'Подготовить адрес'});
+  assert.ok((await pin.boundingBox()).height>=44);
+  const history=await f.page.evaluate(()=>window.history.length);
+  await pin.click();
+  assert.equal(f.page.url(),entry+'?view=mobile');
+  assert.equal(await f.page.evaluate(()=>window.history.length),history);
+  assert.match(await help.innerText(),/Safari.*Поделиться.*На экран «Домой»/);
+  assert.match(await help.innerText(),/HTTPS.*сеть/);
+  assert.match(await help.innerText(),/Адрес готов/);
+  assert.deepEqual(f.api.calls,['cluster/resources']);
+  await f.page.setViewportSize({width:844,height:390});
+  await f.page.reload();await f.state('fresh');
+  assert.equal(await f.page.locator('#workspace').getAttribute('src'),null);
+  assert.equal(await f.main.locator('details button:visible').count(),0);
+  assert.equal(await f.page.evaluate(()=>document.querySelectorAll('link[rel=manifest]').length),0);
+  assert.deepEqual(f.api.native,[]);
+});
+
+test('offline refresh, native re-entry and a fresh tab cannot recover an old guest or selection',async t=>{
+  const f=await visit(t);
+  await f.open();await f.choose('shutdown');
+  f.api.errors['cluster/resources']={abort:true};
+  await f.page.reload();await f.state('error');
+  assert.doesNotMatch(await f.main.textContent(),/east|case-101/);
+  await f.main.locator('summary').click();
+  assert.match(await f.main.locator('details').innerText(),/войти/);
+  f.api.errors['cluster/resources']={status:401,body:'fixture'};
+  await f.main.locator('[data-mobile-refresh]').click();await f.state('denied');
+  delete f.api.errors['cluster/resources'];f.api.replies['cluster/resources']=[];
+  await f.main.getByRole('button',{name:/EN/}).click();await f.state('fresh');
+  assert.match(await f.main.locator('details').textContent(),/Add to Home Screen/);
+  await f.open();
+  assert.match(await f.main.innerText(),/No visible guests/);
+  assert.deepEqual(f.api.native,[]);
+  assert.equal(await f.dialog.count(),0);
+  await clean(f.page);
+});
+
+test('standalone mobile sources have no credential, mutation or offline cache mechanism',()=>{
+  for(const file of ['mobile.js','mobile-guest.js']){
+    const source=fs.readFileSync(path.join(__dirname,'../src',file),'utf8');
+    assert.doesNotMatch(source,/\b(POST|PUT|PATCH|DELETE|CSRFPreventionToken|PVEAuthCookie|localStorage|sessionStorage|serviceWorker|indexedDB|caches|sendBeacon|XMLHttpRequest|WebSocket)\b|\.cookie\b/);
+  }
 });

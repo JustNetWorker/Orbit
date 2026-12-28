@@ -56,3 +56,8 @@ select.om-select{
 .om-button.om-primary{color:#10233b;background:#b8d9ff;border-color:#accbff;font-weight:650}
 .om-choices:empty{display:none}
 @media(max-height:420px){.om-dialog-body{gap:6px;padding:13px}.om-dialog h2{font-size:18px}}
+.om-help{margin-top:12px;padding-block:5px}
+.om-help summary{min-height:44px;padding:12px 0;cursor:pointer;color:#d9ecff;font-weight:600}
+.om-help summary:focus-visible{outline:2px solid #9cceff;outline-offset:2px}
+.om-help p{margin:0 0 12px;line-height:1.5}
+.om-help .om-button{margin-bottom:12px}

@@ -136,10 +136,31 @@ const OrbitMobile=(()=>{
   const searchField=el('div','om-field'),typeField=el('div','om-field');
   search.type='search';search.id=searchLabel.htmlFor='om-search';select.id=typeLabel.htmlFor='om-type';
   searchField.append(searchLabel,search);typeField.append(typeLabel,select);
-  tools.append(searchField,typeField);guestPane.append(tools,matches,list);
+  const hint=el('p','om-sub');
+  tools.append(searchField,typeField);guestPane.append(tools,matches,hint,list);
   for(const [v,label] of [['',''],['qemu','VM'],['lxc','CT']]){const opt=el('option','',label);opt.value=v;select.append(opt)}
   search.oninput=()=>{filter=search.value;drawGuests()};select.onchange=()=>{type=select.value;drawGuests()};
-  main.append(top,heading,picker,content,guestPane,nav);
+  const help=el('details','om-card om-help'),summary=el('summary'),guide=el('p'),network=el('p','om-sub');
+  const ready=el('p','om-state');ready.setAttribute('role','status');
+  const pin=btn('',()=>{
+   try{
+    history.replaceState(null,'','?view=mobile');
+    paintHelp();summary.focus();
+   }catch{location.replace('?view=mobile')}
+  });
+  help.append(summary,ready,pin,guide,network);
+  function paintHelp(){
+   help.hidden=tab!=='overview';
+   summary.textContent=tr('iPhone · На экран «Домой»','iPhone · Add to Home Screen');
+   pin.hidden=globalThis.location?.search==='?view=mobile'&&!location.hash;
+   pin.textContent=tr('Подготовить адрес','Prepare address');
+   ready.textContent=pin.hidden
+    ? tr('Адрес готов. Ярлык откроет мобильный вид в любой ориентации.','Address ready. The shortcut opens the mobile view in either orientation.')
+    : tr('Сначала подготовьте адрес, чтобы ярлык открывал мобильный вид в любой ориентации.','First prepare the address to open the mobile view in either orientation.');
+   guide.textContent=tr('В Safari выберите Поделиться → На экран «Домой» → Добавить.','In Safari, choose Share → Add to Home Screen → Add.');
+   network.textContent=tr('Нужны HTTPS и сеть. Возможно, придётся заново войти в Proxmox.','Requires HTTPS and a network connection. You may need to sign in to Proxmox again.');
+  }
+  main.append(top,heading,picker,content,guestPane,help,nav);
   // Browser focus scrolling does not always account for the fixed bottom bar.
   let flow=null;
   function revealFocus(){
@@ -248,7 +269,7 @@ const OrbitMobile=(()=>{
    if(!op)return;
    op.comparing=true;
    inspect(op,read=>OrbitMobileGuest.readback(g,job,read,resources),result=>{
-    const summary=tr('Задача PVE · OK. Сейчас гость','PVE task · OK. Guest now')+' · '+statusLabel(result.status)+'. ';
+    const summary=tr('Задача PVE · OK. Состояние гостя','PVE task · OK. Current guest status')+' · '+statusLabel(result.status)+'. ';
     const note=result.consistent
      ? tr('Состояние согласуется с задачей.','The observation is consistent with the task.')
      : tr('Исход не подтверждён. Перед повтором проверьте Proxmox.','Outcome unverified. Check Proxmox before retrying.');
@@ -269,7 +290,7 @@ const OrbitMobile=(()=>{
      const pick=btn(names[action],()=>{
       if(!active(op)||!pick.isConnected)return;
       op.choices.replaceChildren();
-      const warning=g.type==='lxc'&&action==='reboot'?tr(' По тайм-ауту PVE может принудительно остановить контейнер.',' PVE may force-stop the container on timeout.'):'';
+      const warning=g.type==='lxc'&&action==='reboot'?tr(' При тайм-ауте PVE может принудительно остановить контейнер.',' PVE may force-stop the container on timeout.'):'';
       const advice=action==='shutdown'?tr(' Выберите Shutdown без принудительной остановки.',' Choose Shutdown without force stop.'):action==='start'?tr(' В PVE запуск может быть немедленным.',' Start in PVE may be immediate.'):'';
       op.message.textContent=tr('Orbit не отправляет команду. В Proxmox ещё раз сверьте учётную запись и гостя.','Orbit sends no command. Check the account and guest again in Proxmox.')+advice+warning;
       const go=btn(tr('Подтвердить переход в Proxmox','Confirm and open Proxmox'),()=>{
@@ -291,7 +312,9 @@ const OrbitMobile=(()=>{
    dismiss(false);
    list.replaceChildren();if(!view||tab!=='guests')return;
    if(!stillFresh()){blank('expired');return}
-   for(const g of view.guests.filter(g=>(!type||g.type===type)&&(!filter||(g.name+' '+g.vmid).toLowerCase().includes(filter.toLowerCase())))){
+   const shown=view.guests.filter(g=>(!type||g.type===type)&&(!filter||(g.name+' '+g.vmid).toLowerCase().includes(filter.toLowerCase())));
+   hint.hidden=!shown.some(g=>!g.target);
+   for(const g of shown){
     const x=el('article','om-card om-guest');x.dataset.mobileGuest=g.id;
     const top=el('div','om-row'),usage=el('p','om-sub');
     top.append(el('h2','',g.name),el('span','om-pill',g.isTemplate?tr('Шаблон','Template'):g.runningUnconfirmed?tr('Работает по данным PVE, не подтверждено','Running reported by PVE, unconfirmed'):statusLabel(g.status)));
@@ -336,6 +359,9 @@ const OrbitMobile=(()=>{
    return taskRows?.length?tr('Видимых записей архива: ','Visible archive entries: ')+taskRows.length:tr('Нет видимых записей архива','No visible archive entries');
   }
   function paint(){
+   paintHelp();
+   hint.hidden=true;
+   hint.textContent=tr('Без подтверждённой регистрации, доступного узла или при блокировке гостя используйте Proxmox ↗.','For missing registration, an unavailable node or a locked guest, use Proxmox ↗.');
    lang.textContent=tr('EN','RU');lang.setAttribute('aria-label',tr('EN · Переключить на английский','RU · Switch to Russian'));
    refreshButton.setAttribute('aria-label',tr('Обновить','Refresh'));link.textContent=tr('Proxmox ↗','Proxmox ↗');link.setAttribute('aria-label',tr('Открыть Proxmox отдельно для входа и управления','Open Proxmox separately to sign in and manage'));
    guestPane.hidden=tab!=='guests';content.hidden=tab==='guests';

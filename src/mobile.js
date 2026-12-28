@@ -85,7 +85,11 @@ const OrbitMobile=(()=>{
    reader=r.body.getReader();const decoder=new TextDecoder('utf-8',{fatal:true});let raw='',total=0;
    for(;;){const {done,value}=await reader.read();if(done)break;
     if(Object.prototype.toString.call(value)!=='[object Uint8Array]')invalid();total+=value.byteLength;if(total>BODY_LIMIT)invalid();raw+=decoder.decode(value,{stream:true});}
-   raw+=decoder.decode();return JSON.parse(raw).data;
+   raw+=decoder.decode();
+   const reply=JSON.parse(raw);
+   if(!reply||!Object.hasOwn(reply,'data')||Object.hasOwn(reply,'errors')||
+      (Object.hasOwn(reply,'success')&&![1,true].includes(reply.success)))invalid();
+   return reply.data;
   }catch{try{if(reader)await reader.cancel();else await r.body?.cancel()}catch{}invalid();}
   finally{try{reader?.releaseLock()}catch{}}
  }
@@ -126,9 +130,10 @@ const OrbitMobile=(()=>{
   search.oninput=()=>{filter=search.value;drawGuests()};select.onchange=()=>{type=select.value;drawGuests()};
   main.append(top,heading,picker,content,guestPane,nav);
   // Browser focus scrolling does not always account for the fixed bottom bar.
+  let flow=null;
   function revealFocus(){
    const target=d.activeElement;
-   if(!target||!main.contains(target)||nav.contains(target))return;
+   if(!target||!main.contains(target)||nav.contains(target)||flow?.dialog.contains(target))return;
    const r=target.getBoundingClientRect(),viewport=globalThis.visualViewport;
    const bottom=Math.min(nav.getBoundingClientRect().top,viewport?viewport.offsetTop+viewport.height:innerHeight);
    if(r.bottom+5>bottom)globalThis.scrollBy(0,Math.ceil(r.bottom+5-bottom));
@@ -142,8 +147,12 @@ const OrbitMobile=(()=>{
    revealFocus();
   }).observe(nav);
   function blank(next){
+   const hadDialog=!!flow;
+   dismiss(false);
    epoch++;controller?.abort();controller=null;clearTimeout(timer);clearTimeout(expiry);timer=expiry=null;
-   view=null;taskRows=null;taskState='not-requested';updated=acceptedMono=acceptedWall=0;state=next;filter=type='';if(next!=='loading')node='';content.replaceChildren();list.replaceChildren();matches.textContent='';search.value=select.value='';paint();return epoch;
+   view=null;taskRows=null;taskState='not-requested';updated=acceptedMono=acceptedWall=0;state=next;filter=type='';if(next!=='loading')node='';content.replaceChildren();list.replaceChildren();matches.textContent='';search.value=select.value='';paint();
+   if(hadDialog&&!d.hidden)refreshButton.focus();
+   return epoch;
   }
   function statusLabel(v){return ({online:tr('В сети','Online'),offline:tr('Недоступен','Offline'),running:tr('Работает','Running'),stopped:tr('Выключена','Stopped'),paused:tr('Пауза','Paused'),suspended:tr('Приостановлена','Suspended')})[v]||tr('Неизвестно','Unknown')}
   const pct=x=>x===null?'—':Math.round(x*100)+'%';
@@ -155,7 +164,102 @@ const OrbitMobile=(()=>{
   }
   function card(label,value,attr){const x=el('article','om-card'),n=el('strong','om-value');n.append(metric(value));if(attr)n.dataset[attr]='';x.append(el('span','om-sub',label),n);return x}
   function stillFresh(){return state==='fresh'&&performance.now()>=acceptedMono&&performance.now()-acceptedMono<16000&&Date.now()>=acceptedWall&&Date.now()-acceptedWall<16000}
+  function dismiss(restore=true){
+   const op=flow;if(!op)return;
+   flow=null;clearTimeout(op.timer);op.pending?.abort();
+   op.dialog.close();op.dialog.remove();
+   if(restore&&!d.hidden)(op.trigger.isConnected?op.trigger:refreshButton).focus();
+  }
+  function active(op){
+   if(flow!==op||op.epoch!==epoch)return false;
+   if(d.hidden||!op.dialog.open||!op.trigger.isConnected){blank('idle');return false}
+   if(!stillFresh()){blank('expired');return false}
+   return true;
+  }
+  function panel(trigger,g,label){
+   if(flow||!trigger.isConnected||d.hidden)return;
+   if(!stillFresh()){blank('expired');return}
+   const dialog=el('dialog','om-dialog'),body=el('div','om-dialog-body');
+   const cancel=btn(tr('Отмена','Cancel'),()=>{if(flow===op)dismiss()});
+   const title=el('h2','',label),identity=el('p','om-identity',g.type.toUpperCase()+' · VMID '+g.vmid+' · '+g.name);
+   const site=el('p','om-sub',tr('Узел ','Node ')+g.node+' · '+location.host);
+   const message=el('p','om-message'),choices=el('div','om-choices');
+   const op=flow={epoch,trigger,dialog,cancel,choices,message};
+   title.id='om-dialog-title';identity.id='om-identity';site.id='om-site';
+   dialog.setAttribute('aria-labelledby',title.id);
+   dialog.setAttribute('aria-describedby',identity.id+' '+site.id);
+   message.setAttribute('role','status');
+   cancel.dataset.guestCancel='';cancel.autofocus=true;
+   const heading=el('div','om-dialog-head');
+   heading.append(title,cancel);
+   body.append(heading,identity,site,message,choices);
+   dialog.append(body);main.append(dialog);
+   dialog.addEventListener('cancel',e=>{e.preventDefault();if(flow===op)dismiss()});
+   dialog.addEventListener('close',()=>{if(flow===op)dismiss()});
+   // Cycling past the last button can otherwise move focus into browser
+   // chrome. A genuine window blur must still invalidate this selection.
+   dialog.addEventListener('keydown',e=>{
+    if(e.key!=='Tab'||e.altKey||e.ctrlKey||e.metaKey||flow!==op)return;
+    e.preventDefault();
+    const order=[cancel,...choices.querySelectorAll('button')];
+    const i=order.indexOf(d.activeElement);
+    order[(i+(e.shiftKey?-1:1)+order.length)%order.length].focus();
+   });
+   dialog.showModal();cancel.focus();
+   return op;
+  }
+  // A check is scoped to one open dialog. Aborting alone cannot invalidate
+  // a late response, so check the operation and both clocks after every read.
+  async function inspect(op,work,show){
+   if(!active(op)||op.pending)return;
+   const c=op.pending=new AbortController(),start=performance.now(),wall=Date.now();
+   op.cancel.focus();op.choices.replaceChildren();op.message.textContent=tr('Проверяю данные в Proxmox…','Checking Proxmox…');
+   op.timer=setTimeout(()=>{if(flow===op&&op.pending===c)blank('error')},9000);
+   function guard(){
+    if(!active(op)||op.pending!==c||c.signal.aborted)throw Error('idle');
+    const elapsed=performance.now()-start,age=Date.now()-wall;
+    if(elapsed<0||age<0)throw Error('expired');
+    if(elapsed>=9000||age>=9000)throw Error('error');
+   }
+   try{
+    const result=await work(async path=>{guard();const data=await get(path,c,true);guard();return data});
+    guard();clearTimeout(op.timer);op.pending=null;show(result);
+   }catch(e){
+    if(flow!==op||!active(op))return;
+    const reason=e?.message;
+    blank(reason==='session'?'denied':['denied','changed','expired','invalid'].includes(reason)?reason:'error');
+   }
+  }
+  function prepare(trigger,g){
+   const op=panel(trigger,g,tr('Управление в Proxmox','Manage in Proxmox'));
+   if(!op)return;
+   const names={start:tr('Запуск','Start'),shutdown:tr('Штатное выключение','Graceful shutdown'),reboot:tr('Перезагрузка','Reboot')};
+   inspect(op,read=>OrbitMobileGuest.check(g,read,resources),proof=>{
+    op.message.textContent=tr('Выберите действие для проверки. Команду можно отправить только в Proxmox.','Choose an action to review. Only Proxmox can send the command.');
+    for(const action of proof.actions){
+     const pick=btn(names[action],()=>{
+      if(!active(op)||!pick.isConnected)return;
+      op.choices.replaceChildren();
+      const warning=g.type==='lxc'&&action==='reboot'?tr(' По тайм-ауту PVE может принудительно остановить контейнер.',' PVE may force-stop the container on timeout.'):'';
+      const advice=action==='shutdown'?tr(' Выберите Shutdown без принудительной остановки.',' Choose Shutdown without force stop.'):action==='start'?tr(' В PVE запуск может быть немедленным.',' Start in PVE may be immediate.'):'';
+      op.message.textContent=tr('Orbit не отправляет команду. В Proxmox ещё раз сверьте учётную запись и гостя.','Orbit sends no command. Check the account and guest again in Proxmox.')+advice+warning;
+      const go=btn(tr('Подтвердить переход в Proxmox','Confirm and open Proxmox'),()=>{
+       if(!go.isConnected)return;
+       inspect(op,read=>OrbitMobileGuest.confirm(g,proof,action,read,resources),url=>{
+        blank('idle');location.assign(url);
+       });
+      });
+      go.dataset.guestConfirm='';go.classList.add('om-primary');
+      go.setAttribute('aria-label',go.textContent+' · '+names[action]+' · '+g.type.toUpperCase()+' · VMID '+g.vmid+' · '+g.node);
+      op.choices.append(el('p','om-intent',names[action]),go);
+      op.cancel.focus();op.dialog.scrollTop=0;
+     });
+     pick.dataset.intent=action;op.choices.append(pick);
+    }
+   });
+  }
   function drawGuests(){
+   dismiss(false);
    list.replaceChildren();if(!view||tab!=='guests')return;
    if(!stillFresh()){blank('expired');return}
    for(const g of view.guests.filter(g=>(!type||g.type===type)&&(!filter||(g.name+' '+g.vmid).toLowerCase().includes(filter.toLowerCase())))){
@@ -163,7 +267,14 @@ const OrbitMobile=(()=>{
     const top=el('div','om-row'),usage=el('p','om-sub');
     top.append(el('h2','',g.name),el('span','om-pill',g.isTemplate?tr('Шаблон','Template'):g.runningUnconfirmed?tr('Работает по данным PVE, не подтверждено','Running reported by PVE, unconfirmed'):statusLabel(g.status)));
     usage.append(el('span','','CPU '),metric(pct(g.cpu)),el('span','',' · RAM '),metric(ram(g)));
-    x.append(top,el('p','om-sub',(g.type==='qemu'?'VM':'CT')+' '+g.vmid+' · '+g.node+(g.nodeVisible?'':tr(' (узел не виден)',' (node not visible)'))),usage);list.append(x);
+    x.append(top,el('p','om-sub',(g.type==='qemu'?'VM':'CT')+' '+g.vmid+' · '+g.node+(g.nodeVisible?'':tr(' (узел не виден)',' (node not visible)'))),usage);
+    if(g.target&&typeof HTMLDialogElement!=='undefined'&&HTMLDialogElement.prototype.showModal){
+     const check=btn(tr('Проверить действия','Check actions'),()=>prepare(check,g.target));
+     check.dataset.guestCheck='';
+     check.setAttribute('aria-label',check.textContent+' · '+g.type.toUpperCase()+' · VMID '+g.vmid+' · '+g.node);
+     x.append(check);
+    }
+    list.append(x);
    }
    const count=list.children.length;
    const result=!view.guests.length?tr('Нет видимых гостей','No visible guests'):!count?tr('Нет видимых совпадений','No visible matches'):tr('Видимых совпадений: ','Visible matches: ')+count;
@@ -214,6 +325,7 @@ const OrbitMobile=(()=>{
     loading:tr('Читаю Proxmox…','Reading Proxmox…'),
     fresh:tr('Снимок: ','Snapshot: ')+new Date(updated).toLocaleTimeString(language.value)+(detail?' · '+detail:''),
     denied:tr('Нет доступного сеанса или прав. Войдите штатно в Proxmox и обновите.','No available session or permission. Sign in through Proxmox, then refresh.'),
+    changed:tr('Не удалось подтвердить гостя или его состояние. Обновите данные и сверьте их в Proxmox.','Guest or state unverified. Refresh and check the guest in Proxmox.'),
     invalid:tr('Некорректный ответ API. Данные не показаны.','Invalid API response. Data not displayed.'),
     error:tr('Данные недоступны. Обновите позже.','Data unavailable. Refresh later.'),
     expired:tr('Снимок истёк. Обновите данные.','Snapshot expired. Refresh data.')
@@ -237,10 +349,13 @@ const OrbitMobile=(()=>{
    }
    revealFocus();
   }
-  async function get(path,c){
-   // The only dynamic endpoint is constructed by taskPath() from visible validated nodes.
-   const r=await fetch('/api2/json/'+path,{method:'GET',mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'error',signal:c.signal});
-   if(!r.ok){try{await r.body?.cancel()}catch{}throw Error(r.status===401?'session':r.status===403?'denied':'error')}
+  async function get(path,c,strict=false){
+   // Paths are derived from validated visible rows, never from form text.
+   const r=await fetch('/api2/json/'+path,{method:'GET',mode:'same-origin',credentials:'same-origin',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal:c.signal});
+   if(r.status!==200||r.redirected||(strict&&!/^application\/json(?:\s*;|$)/i.test(r.headers.get('content-type')||''))){
+    try{await r.body?.cancel()}catch{}
+    throw Error(r.status===401?'session':r.status===403?'denied':'error')
+   }
    return readJSONResponse(r);
   }
   async function refresh(){
@@ -265,6 +380,7 @@ const OrbitMobile=(()=>{
   }
   // No polling while hidden; visibility return does not silently retain a possibly different account's data.
   d.addEventListener('visibilitychange',()=>{if(d.hidden)blank('idle');else refresh()});
+  addEventListener('blur',()=>{if(state==='loading'||state==='fresh')blank('idle')});
   addEventListener('pagehide',()=>blank('idle'));addEventListener('pageshow',e=>{if(e.persisted)refresh()});addEventListener('focus',()=>{if(state==='fresh'&&!stillFresh())blank('expired')});
   refresh();
  }

@@ -32,3 +32,27 @@ select.om-select{
 @media(pointer:coarse) and (orientation:landscape) and (prefers-color-scheme:light){
  #fallback{--blue:#095bc2}
 }
+
+/* The dialog owns its scroll area, including in a short landscape viewport. */
+.om-button[data-guest-check]{width:100%;margin-top:13px;color:#cbe6ff}
+.om-dialog{
+ --side:max(12px,env(safe-area-inset-left),env(safe-area-inset-right));
+ --end:max(12px,env(safe-area-inset-top),env(safe-area-inset-bottom));
+ position:fixed;inset:0;margin:auto;padding:0;width:min(420px,100% - 2 * var(--side));
+ max-width:none;max-height:calc(100vh - 2 * var(--end));max-height:calc(100dvh - 2 * var(--end));
+ overflow:auto;overscroll-behavior:contain;scroll-padding:10px;
+ color:#eff4ff;background:#18263b;border:1px solid #7897be;border-radius:20px;
+ box-shadow:0 14px 48px #0006;font:inherit;overflow-wrap:anywhere;
+}
+.om-dialog::backdrop{background:#030916bb}
+.om-dialog-body,.om-choices{display:grid;grid-template-columns:minmax(0,1fr);gap:9px}
+.om-dialog-body{padding:18px}
+.om-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.om-dialog-head h2{flex:1 1 135px;min-width:0}
+.om-dialog h2{margin:0 0 5px;font-size:21px;letter-spacing:-.4px}
+.om-dialog .om-message{line-height:1.45;margin:6px 0}
+.om-dialog .om-identity,.om-intent{color:#bfddff;font-weight:650}
+.om-dialog .om-intent{padding:7px 0}
+.om-button.om-primary{color:#10233b;background:#b8d9ff;border-color:#accbff;font-weight:650}
+.om-choices:empty{display:none}
+@media(max-height:420px){.om-dialog-body{gap:6px;padding:13px}.om-dialog h2{font-size:18px}}

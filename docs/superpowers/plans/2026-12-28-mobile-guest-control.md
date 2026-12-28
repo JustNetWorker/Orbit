@@ -36,9 +36,9 @@ PVE 9, no new dependencies, GET only, bounded responses, 16 s freshness from req
 
 ## Task 3 — Prepare and confirm a native handoff
 
-- [ ] Add `tests/mobile-guest-browser.cjs` to `package.json`. Observe missing controls from the ordinary installed URL. Test all six combinations, permission revocation, replacement, single-use confirmation, cancellation, focus, expiry, re-entry and narrow screens.
-- [ ] In `src/mobile.js` and `src/mobile.css` add the bilingual dialog, single-flight checks, focus handling and native navigation. Check authorization and the original identity twice. Purge data on failure.
-- [ ] Rebuild, run the browser fixture on Chromium and with `ORBIT_MOBILE_BROWSER=webkit`, run `npm test` and commit.
+- [x] Add `tests/mobile-guest-browser.cjs` to `package.json`. Observe missing controls from the ordinary installed URL. Test all six combinations, permission revocation, replacement, single-use confirmation, cancellation, focus, expiry, re-entry and narrow screens.
+- [x] In `src/mobile.js` and `src/mobile.css` add the bilingual dialog, single-flight checks, focus handling and native navigation. Check authorization and the original identity twice. Purge data on failure.
+- [x] Rebuild, run the browser fixture on Chromium and with `ORBIT_MOBILE_BROWSER=webkit`, run `npm test` and commit.
 
 ## Task 4 — Compare a task with current state
 

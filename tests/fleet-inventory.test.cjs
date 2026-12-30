@@ -448,6 +448,82 @@ test('a valid creation survives refresh and keeps its readback once the new VMID
  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
 });
 
+async function handoffFixture(){
+ const b=browser();await b.tick();
+ const native=['backup','console','storage'].map(action=>({action}));
+ b.routes['/api/v1/actions']=()=>({native});
+ await b.get('refresh').handlers.click();
+ b.get('handoffGuest').value='qemu/100';
+ const reply={mode:'native',siteId:'alpha',action:'backup',type:'qemu',vmid:100,node:'Alpha-n1',checklist:{en:['Fixture backup']}};
+ b.routes['/api/v1/handoff']=()=>reply;
+ const open=(index=0)=>b.walk(b.get('supportItems'),e=>e.tagName==='button')[index].handlers.click();
+ return {b,open,reply,native,detail:b.get('handoffDetail')};
+}
+test('only the latest native handoff can publish a checklist or an error',async()=>{
+ for(const fail of [false,true]){
+  const {b,open,reply,detail}=await handoffFixture(),held=heldReply();
+  b.routes['/api/v1/handoff']=held.route;
+  const pending=open();await held.waiting;
+  assert.deepEqual(JSON.parse(b.calls.at(-1).body),{siteId:'alpha',action:'backup',type:'qemu',vmid:100});
+  b.routes['/api/v1/handoff']=()=>({...reply,action:'console',checklist:{en:['Fixture console']}});
+  await open(1);assert.match(detail.textContent,/Fixture console/);
+  held.release(fail?null:reply);await pending;
+  assert.match(detail.textContent,/Fixture console/);
+ }
+});
+test('native handoff is cleared on site or guest change, even after switching back',async()=>{
+ for(const [id,value] of [['handoffSite','beta'],['handoffGuest','qemu/999']]){
+  const {b,open,reply,detail}=await handoffFixture(),held=heldReply();
+  await open();assert.match(detail.textContent,/Fixture backup/);
+  b.change(id,value);assert.equal(detail.textContent,'');
+  b.change('handoffSite','alpha');b.change('handoffGuest','qemu/100');
+  b.routes['/api/v1/handoff']=held.route;
+  const pending=open();await held.waiting;
+  b.change(id,value);b.change('handoffSite','alpha');b.change('handoffGuest','qemu/100');
+  held.release(reply);await pending;
+  assert.equal(detail.textContent,'');
+ }
+});
+test('native handoff must still match the selected site, guest, node and offered action',async()=>{
+ for(const lost of ['site','guest','node','action','snapshot']){
+  const {b,open,native,detail}=await handoffFixture(),site=b.snapshot.sites[0];
+  await open();await b.get('refresh').handlers.click();
+  assert.match(detail.textContent,/Fixture backup/);
+  if(lost==='site')site.state='stale';
+  if(lost==='guest')site.guests=[];
+  if(lost==='node')site.guests.find(g=>g.vmid===100).node='other';
+  if(lost==='action')native.shift();
+  if(lost==='snapshot')b.routes['/api/v1/snapshot']=()=>null;
+  await b.get('refresh').handlers.click();
+  assert.equal(detail.textContent,'',lost);
+ }
+});
+test('a late native handoff cannot revive after an unavailable snapshot recovers',async()=>{
+ const {b,open,reply,detail}=await handoffFixture(),held=heldReply();
+ b.routes['/api/v1/handoff']=held.route;
+ const pending=open();await held.waiting;
+ b.routes['/api/v1/snapshot']=()=>null;await b.get('refresh').handlers.click();
+ delete b.routes['/api/v1/snapshot'];await b.get('refresh').handlers.click();
+ held.release(reply);await pending;
+ assert.equal(detail.textContent,'');
+});
+test('a native handoff never displays a conflicting response',async()=>{
+ const {open,reply,detail}=await handoffFixture();
+ for(const [field,value] of Object.entries({siteId:'beta',type:'lxc',vmid:999,action:'console',node:'other'})){
+  const original=reply[field];reply[field]=value;await open();reply[field]=original;
+  assert.doesNotMatch(detail.textContent,/Fixture backup/,field);
+ }
+});
+test('site-level native handoff works without guests but guest actions require a visible guest',async()=>{
+ const {b,open,detail}=await handoffFixture();
+ b.change('handoffSite','empty');
+ b.routes['/api/v1/handoff']=()=>({siteId:'empty',action:'storage',mode:'native',checklist:{en:['Fixture storage']}});
+ await open(2);assert.match(detail.textContent,/Fixture storage/);
+ await open();
+ assert.equal(detail.textContent,'');
+ assert.deepEqual(b.calls.filter(c=>c.url==='/api/v1/handoff').map(c=>JSON.parse(c.body)),[{siteId:'empty',action:'storage'}]);
+});
+
 test('empty authorized view is not represented as a proven empty Proxmox',async()=>{
  const b=browser();await b.tick();
  const empty={schema:1,mode:'live',generatedAt:'2000-01-01T12:00:00Z',sites:[

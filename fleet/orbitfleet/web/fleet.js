@@ -3,6 +3,7 @@ const $=id=>document.getElementById(id);
 let lang='en',session=null,snap=null,caps={},plan=null,active=null,dispatching=false,recent=[];
 let authEpoch=0,refreshing=null,authChanging=false,logoutLocked=false,logoutNotice='';
 const inspectionChoices=new Map();
+let currentHandoff=null;
 let currentInspection=null,planEpoch=0,planSubmitted=false,planTarget=null;
 let guestBookmark=null,bookmarkFeedback='';
 let reportReady=false,reportPreview=null;
@@ -41,10 +42,10 @@ function labels(){
  $('lang').textContent=lang==='en'?'RU':'EN';$('typeFilter').options[0].textContent=t('allTypes');$('statusFilter').options[0].textContent=t('allStatuses');for(const opt of $('statusFilter').options)if(opt.value)opt.textContent=t(opt.value);
  for(const opt of $('sortGuests').options)opt.textContent=t(opt.value==='name'?'sortGuestName':'sortGuestId');
 }
-const nativeActions=['create','clone','config','snapshot','backup','restore','migration','network','storage','node-health','node-services','node-updates','node-reboot','delete','console'];
+const nativeActions=['create','clone','config','snapshot','backup','restore','migration','network','storage','node-health','node-services','node-updates','node-reboot','delete','console'].map(action=>({action,reason:'native_required'}));
 function support(){
  const box=$('supportItems');box.replaceChildren();
- const native=caps.native||nativeActions.map(action=>({action,reason:'native_required'}));
+ const native=caps.native||nativeActions;
  for(const a of ['power','snapshot-create','config-update','create-vm','ct-create','clone-vm','ct-clone','migration-vm','network-stage']){const row=el('div','','support-row');row.append(el('span',t(a)),el('span',t('directMode'),'badge'));box.append(row);}
  const inv=el('div','','support-row');inv.append(el('span',t('nodeInventory')),el('span',t('readScope'),'badge'));box.append(inv);
  const sel=$('handoffSite'),guestSel=$('handoffGuest'),prev=sel.value,prevGuest=guestSel.value;
@@ -54,6 +55,7 @@ function support(){
  for(const site of snap.sites||[]){const o=el('option',siteDisplayLabel(site));o.value=site.id;sel.append(o);}
  if(Array.from(sel.options).some(o=>o.value===prev))sel.value=prev;
  populateGuest(prevGuest);
+ if(currentHandoff&&!handoffVisible(currentHandoff))clearHandoff();
  for (const item of native) {
    const label=item.action==='network'?'nativeNetwork':item.action==='storage'?'nativeStorage':item.action;
    const row=el('div','','support-row');row.append(el('span',t(label)));
@@ -67,18 +69,37 @@ function populateGuest(previous=''){
  for(const g of source?.guests||[]){const o=el('option',g.type+'/'+g.vmid+' · '+g.name);o.value=g.type+'/'+g.vmid;gs.append(o);}
  if(Array.from(gs.options).some(o=>o.value===previous))gs.value=previous;
 }
-async function handoff(action){
- if(!session?.authenticated||session.mode!=='managed')return;const epoch=authEpoch;
- const body={siteId:$('handoffSite').value,action};
+function clearHandoff(){
+ currentHandoff=null;$('handoffDetail').replaceChildren();
+}
+function handoffTarget(action){
+ const site=snap?.sites?.find(s=>s.id===$('handoffSite').value&&s.state==='fresh');
+ if(!site||!(caps.native||nativeActions).some(item=>item.action===action))return;
+ const target={siteId:site.id,action};
  if(['clone','config','snapshot','backup','migration','delete','console'].includes(action)){
-  const [type,vmid]=$('handoffGuest').value.split('/');body.type=type;body.vmid=Number(vmid);
+  const guest=site.guests?.find(g=>g.type+'/'+g.vmid===$('handoffGuest').value);
+  if(!guest?.node||!Number.isSafeInteger(guest.vmid))return;
+  Object.assign(target,{type:guest.type,vmid:guest.vmid,node:guest.node});
  }
+ return target;
+}
+function handoffVisible(target){
+ const selected=handoffTarget(target.action);
+ return selected&&Object.keys(target).every(k=>target[k]===selected[k]);
+}
+async function handoff(action){
+ if(!session?.authenticated||session.mode!=='managed')return;
+ const epoch=authEpoch,selected=currentHandoff=handoffTarget(action);
+ if(!selected){clearHandoff();return;}
+ const {node,...body}=selected; // Node binds the selection locally. The collector resolves it independently.
  const detail=$('handoffDetail');detail.replaceChildren(el('p',t('wait')));
  try{
-  const result=await request('/api/v1/handoff',body);if(epoch!==authEpoch)return;
+  const result=await request('/api/v1/handoff',body);
+  if(epoch!==authEpoch||currentHandoff!==selected)return;
+  if(!handoffVisible(selected)||['siteId','action','type','vmid','node'].some(k=>k in result&&result[k]!==selected[k])){clearHandoff();return;}
   detail.replaceChildren(el('h3',t('nativeRequired')));for(const line of result.checklist[lang]||[])detail.append(el('p',line));
   detail.scrollIntoView();
- }catch{if(epoch===authEpoch)detail.replaceChildren(el('p',t('error')));}
+ }catch{if(epoch===authEpoch&&currentHandoff===selected)detail.replaceChildren(el('p',t('error')));}
 }
 function clearInspection(){
  currentInspection=null;$('inventory').hidden=true;$('inventoryDetail').textContent='';$('inventoryRows').replaceChildren();
@@ -413,8 +434,8 @@ function render(){
 function discardSession(){
  authEpoch++;session=null;snap=null;caps={};recent=[];dispatching=false;
  $('content').hidden=true;$('logout').hidden=true;
- clearPrivateView();clearPlanner();setReportReady(false);clearInspection();clearPlan();inspectionChoices.clear();
- for(const id of ['sites','metrics','supportItems','recentRows','handoffDetail','handoffSite','handoffGuest','siteFilter','createType','createSite','createNode','createStorage','createId','createTemplate'])$(id).replaceChildren();
+ clearPrivateView();clearPlanner();setReportReady(false);clearInspection();clearHandoff();clearPlan();inspectionChoices.clear();
+ for(const id of ['sites','metrics','supportItems','recentRows','handoffSite','handoffGuest','siteFilter','createType','createSite','createNode','createStorage','createId','createTemplate'])$(id).replaceChildren();
  for(const id of ['matchCount','planDetail','confirmationText','actionResult'])$(id).textContent='';
  for(const id of ['recent','handoffSelector','createPanel'])$(id).hidden=true;
  $('createName').value='';$('createCores').value='2';$('createMemory').value='2048';$('createDisk').value='16';
@@ -583,7 +604,9 @@ async function pollAction(epoch,id){
 }
 $('createType').addEventListener('change',renderCreateSites);$('createSite').addEventListener('change',renderCreateOptions);$('createForm').addEventListener('submit',createVM);
 $('lang').addEventListener('click',()=>{lang=lang==='en'?'ru':'en';labels();refresh();render();renderComparison();});
-$('refresh').addEventListener('click',refresh);$('siteFilter').addEventListener('change',render);$('typeFilter').addEventListener('change',render);$('statusFilter').addEventListener('change',render);$('sortGuests').addEventListener('change',render);$('clearFilters').addEventListener('click',resetGuestFilters);$('handoffSite').addEventListener('change',()=>populateGuest());$('search').addEventListener('input',render);
+$('refresh').addEventListener('click',refresh);$('siteFilter').addEventListener('change',render);$('typeFilter').addEventListener('change',render);$('statusFilter').addEventListener('change',render);$('sortGuests').addEventListener('change',render);$('clearFilters').addEventListener('click',resetGuestFilters);$('search').addEventListener('input',render);
+$('handoffSite').addEventListener('change',()=>{clearHandoff();populateGuest();});
+$('handoffGuest').addEventListener('change',clearHandoff);
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(authChanging||session?.authenticated)return;
  const password=$('password').value;$('password').value='';authChanging=true;$('loginButton').disabled=true;

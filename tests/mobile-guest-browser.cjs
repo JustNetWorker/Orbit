@@ -150,6 +150,7 @@ for(const [change,mutate,state] of [
   ['restored before checking',a=>a.g.rtime++,'changed'],
   ['restored at confirmation',a=>a.g.uid='d'.repeat(20),'changed'],
   ['configuration changed',a=>a.cfg.digest='e'.repeat(40),'changed'],
+  ['lock visible only in pending',a=>a.replies[a.root+'pending'].push({key:'lock',value:'backup'}),'changed'],
   ['rights revoked',a=>delete a.rights['VM.PowerMgmt'],'denied'],
   ['session lost',a=>a.errors[a.acl]={status:401,body:'LOGIN-DETAIL'},'denied'],
   ['partial HTTP success',a=>a.errors[a.acl]={status:206,json:{data:a.replies[a.acl]}},'error'],
@@ -217,6 +218,47 @@ for(const [event,expected] of [['blur','idle'],['pagehide','idle'],['hidden','id
   await f.state(expected);
   assert.equal(await f.dialog.count(),0);
   assert.deepEqual(f.api.native,[]);
+  assert.doesNotMatch(await f.main.textContent(),/case-101|east|west/);
+});
+
+test('a clock rollback between guest checks blocks confirmation even after snapshot start',async t=>{
+  const f=await visit(t,{clock:true});await f.open();
+  const start=await f.page.evaluate(()=>Date.now());
+  await f.page.clock.fastForward(6000);await f.choose('reboot');
+  await f.page.clock.setSystemTime(new Date(start+1500));
+  const before=f.api.calls.length;
+  await f.confirm.click();
+  assert.equal(f.api.calls.length,before);
+  await f.state('expired');
+  assert.deepEqual(f.api.native,[]);
+  assert.doesNotMatch(await f.main.textContent(),/case-101|east|west/);
+});
+
+for(const [exit,shift] of [['Escape',-22000],['Cancel',22000]])test(exit+' cannot restore an expired guest list',async t=>{
+  const f=await visit(t,{clock:true});await f.open();await f.choose('reboot');
+  const now=await f.page.evaluate(()=>Date.now());
+  await f.page.clock.setSystemTime(new Date(now+shift));
+  if(exit==='Escape')await f.page.keyboard.press('Escape');
+  else await f.cancel.click();
+  await f.dialog.waitFor({state:'detached'});
+  assert.equal(await f.trigger.count(),0);
+  await f.state('expired');
+  assert.ok(await focused(f.main.locator('[data-mobile-refresh]')));
+  assert.doesNotMatch(await f.main.textContent(),/case-101|east|west/);
+});
+
+for(const shift of [8000,10000])test('refresh consumes '+shift+' ms of the original request and snapshot budgets',async t=>{
+  const f=await visit(t,{clock:true});
+  const started=f.hold('cluster/resources');
+  await f.main.locator('[data-mobile-tab="guests"]').click();await started;
+  const now=await f.page.evaluate(()=>Date.now());
+  await f.page.clock.setSystemTime(new Date(now+shift));f.api.release();
+  await f.main.locator('[data-mobile-state="loading"]').waitFor({state:'detached'});
+  if(shift===8000){
+    assert.equal(await f.trigger.count(),1);
+    await f.page.clock.fastForward(8100);
+  }
+  assert.equal(await f.trigger.count(),0);
   assert.doesNotMatch(await f.main.textContent(),/case-101|east|west/);
 });
 

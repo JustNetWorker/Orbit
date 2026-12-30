@@ -44,6 +44,8 @@ const OrbitMobileGuest=(()=>{
    values.set(row.key,row.value);
   }
   requireMatch(values.get(label)===g.name&&values.get('meta')===cfg.meta);
+  // The pending view can already show a lock or conversion missed by the parallel reads.
+  requireMatch(ordinary({lock:values.get('lock'),template:values.get('template')}));
  }
 
  async function observe(target,read,resources){
@@ -53,6 +55,7 @@ const OrbitMobileGuest=(()=>{
    read(base+'config?current=1'),read(base+'status/current'),read(base+'pending')
   ]);
   validateCurrent(g,st);
+  if(st.uptime!==undefined)requireMatch(Number.isSafeInteger(st.uptime)&&st.uptime>=0);
   if(g.status==='stopped')requireMatch(st.uptime===undefined||st.uptime===0);
   validateConfig(g,cfg,changes);
 

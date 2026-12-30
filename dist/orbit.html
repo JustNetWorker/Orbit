@@ -199,6 +199,8 @@ const OrbitMobileGuest=(()=>{
    values.set(row.key,row.value);
   }
   requireMatch(values.get(label)===g.name&&values.get('meta')===cfg.meta);
+  // The pending view can already show a lock or conversion missed by the parallel reads.
+  requireMatch(ordinary({lock:values.get('lock'),template:values.get('template')}));
  }
 
  async function observe(target,read,resources){
@@ -208,6 +210,7 @@ const OrbitMobileGuest=(()=>{
    read(base+'config?current=1'),read(base+'status/current'),read(base+'pending')
   ]);
   validateCurrent(g,st);
+  if(st.uptime!==undefined)requireMatch(Number.isSafeInteger(st.uptime)&&st.uptime>=0);
   if(g.status==='stopped')requireMatch(st.uptime===undefined||st.uptime===0);
   validateConfig(g,cfg,changes);
 
@@ -368,7 +371,19 @@ const OrbitMobile=(()=>{
   }
   out.sort((a,b)=>b.end-a.end);out.ignored=ignored;return out;
  }
- const BODY_LIMIT=2*1024*1024;
+ const BODY_LIMIT=2*1024*1024,READ_MS=9000,SNAPSHOT_MS=16000;
+ // A suspended tab can resume before its timers fire. Compare both clocks with
+ // the last sample as well as the start, including between guest checks.
+ function observationAge(){
+  const start=performance.now(),wall=Date.now();
+  let last=start,lastWall=wall;
+  return ()=>{
+   const now=performance.now(),timestamp=Date.now();
+   if(now<last||timestamp<lastWall)return Infinity;
+   last=now;lastWall=timestamp;
+   return Math.max(now-start,timestamp-wall);
+  };
+ }
  async function readJSONResponse(r){
   let reader=null;
   try{
@@ -391,7 +406,7 @@ const OrbitMobile=(()=>{
   const d=document,el=(tag,cls,value)=>{const x=d.createElement(tag);if(cls)x.className=cls;if(value!==undefined)x.textContent=value;return x};
   const btn=(label,fn)=>{const x=el('button','om-button',label);x.type='button';x.addEventListener('click',fn);return x};
   const main=el('main','om-shell');main.id='orbit-mobile';d.body.classList.add('orbit-mobile-view');d.body.append(main);
-  let tab='overview',node='',filter='',type='',epoch=0,controller=null,timer=null,expiry=null,view=null,taskRows=null,taskState='not-requested',state='idle',updated=0,acceptedMono=0,acceptedWall=0;
+  let tab='overview',node='',filter='',type='',epoch=0,controller=null,timer=null,expiry=null,view=null,taskRows=null,taskState='not-requested',state='idle',updated=0,snapshotAge=null;
   const top=el('header','om-top'),brand=el('div','om-brand'),actions=el('div','om-actions'),lang=btn('EN',()=>{language.toggle();d.documentElement.lang=language.value;refresh()});
   const mark=el('span','','◉ ');mark.setAttribute('aria-hidden','true');brand.append(mark,el('span','','Orbit'));
   const refreshButton=btn('↻',()=>refresh());refreshButton.dataset.mobileRefresh='';const link=el('a','om-link');link.href='/';link.target='_blank';link.rel='noopener noreferrer';
@@ -464,7 +479,7 @@ const OrbitMobile=(()=>{
    const hadDialog=!!flow;
    dismiss(false);
    epoch++;controller?.abort();controller=null;clearTimeout(timer);clearTimeout(expiry);timer=expiry=null;
-   view=null;taskRows=null;taskState='not-requested';updated=acceptedMono=acceptedWall=0;state=next;filter=type='';if(next!=='loading')node='';content.replaceChildren();list.replaceChildren();matches.textContent='';search.value=select.value='';paint();
+   view=null;taskRows=null;taskState='not-requested';updated=0;snapshotAge=null;state=next;filter=type='';if(next!=='loading')node='';content.replaceChildren();list.replaceChildren();matches.textContent='';search.value=select.value='';paint();
    if(hadDialog&&!d.hidden)refreshButton.focus();
    return epoch;
   }
@@ -477,9 +492,10 @@ const OrbitMobile=(()=>{
    missing.append(dash,el('span','om-sr',tr('нет данных','unavailable')));return missing;
   }
   function card(label,value,attr){const x=el('article','om-card'),n=el('strong','om-value');n.append(metric(value));if(attr)n.dataset[attr]='';x.append(el('span','om-sub',label),n);return x}
-  function stillFresh(){return state==='fresh'&&performance.now()>=acceptedMono&&performance.now()-acceptedMono<16000&&Date.now()>=acceptedWall&&Date.now()-acceptedWall<16000}
+  function stillFresh(){return state==='fresh'&&snapshotAge()<SNAPSHOT_MS}
   function dismiss(restore=true){
    const op=flow;if(!op)return;
+   if(restore&&(d.hidden||!stillFresh())){blank(d.hidden?'idle':'expired');return}
    flow=null;clearTimeout(op.timer);op.pending?.abort();
    op.dialog.close();op.dialog.remove();
    if(restore&&!d.hidden)(op.trigger.isConnected?op.trigger:refreshButton).focus();
@@ -541,14 +557,12 @@ const OrbitMobile=(()=>{
   // a late response, so check the operation and both clocks after every read.
   async function inspect(op,work,show){
    if(!active(op)||op.pending)return;
-   const c=op.pending=new AbortController(),start=performance.now(),wall=Date.now();
+   const c=op.pending=new AbortController(),age=observationAge();
    op.cancel.focus();op.choices.replaceChildren();op.message.textContent=tr('Проверяю данные в Proxmox…','Checking Proxmox…');
-   op.timer=setTimeout(()=>{if(flow===op&&op.pending===c)blank(op.comparing?'uncertain':'error')},9000);
+   op.timer=setTimeout(()=>{if(flow===op&&op.pending===c)blank(op.comparing?'uncertain':'error')},READ_MS);
    function guard(){
     if(!active(op)||op.pending!==c||c.signal.aborted)throw Error('idle');
-    const elapsed=performance.now()-start,age=Date.now()-wall;
-    if(elapsed<0||age<0)throw Error('expired');
-    if(elapsed>=9000||age>=9000)throw Error('error');
+    if(age()>=READ_MS)throw Error('error');
    }
    try{
     const result=await work(async path=>{guard();const data=await get(path,c,true);guard();return data});
@@ -724,8 +738,9 @@ const OrbitMobile=(()=>{
   }
   async function refresh(){
    const current=blank('loading');if(d.hidden){blank('idle');return}
-   const c=controller=new AbortController();const began=performance.now(),wall=Date.now();timer=setTimeout(()=>c.abort(),9000);
-   const valid=()=>current===epoch&&!c.signal.aborted&&!d.hidden&&performance.now()>=began&&performance.now()-began<16000&&Date.now()>=wall&&Date.now()-wall<16000;
+   const c=controller=new AbortController(),age=observationAge();
+   timer=setTimeout(()=>{if(controller===c)blank('error')},READ_MS);
+   const valid=()=>current===epoch&&!c.signal.aborted&&!d.hidden&&age()<READ_MS;
    try{
     const r=resources(await get('cluster/resources',c));if(!valid())return;
     const selected=r.nodes.some(n=>n.node===node)?node:(r.nodes[0]?.node||'');
@@ -738,7 +753,8 @@ const OrbitMobile=(()=>{
      t=tasks(raw,selected,until,Math.floor(observedWall/1000));tState='fresh';
     }catch(e){if(['session','clock'].includes(e?.message))throw e;tState='unavailable';}}
     if(!valid())return;
-    view=r;taskRows=t;taskState=tState;node=selected;updated=Date.now();acceptedMono=began;acceptedWall=wall;state='fresh';paint();expiry=setTimeout(()=>{if(current===epoch)blank('expired')},Math.max(1,16000-(performance.now()-began)));
+    view=r;taskRows=t;taskState=tState;node=selected;updated=Date.now();snapshotAge=age;state='fresh';paint();
+    if(current===epoch)expiry=setTimeout(()=>{if(current===epoch)blank('expired')},Math.max(1,SNAPSHOT_MS-age()));
    }catch(e){if(current===epoch)blank(['denied','session'].includes(e?.message)?'denied':e?.message==='invalid'?'invalid':'error')}
    finally{if(current===epoch){clearTimeout(timer);timer=null;controller=null;if(state==='loading')blank('error')}}
   }

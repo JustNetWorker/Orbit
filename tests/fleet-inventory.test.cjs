@@ -367,6 +367,87 @@ test('a late plan response cannot reopen confirmation after a failed refresh',as
  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,0);
 });
 
+async function creationFixture(type){
+ const b=browser();await b.tick();
+ const site=b.snapshot.sites[0],node='Alpha-n1',ct=type==='lxc',action=ct?'ct-create':'create-vm';
+ site.nodes=[{node,status:'online'}];
+ const choices={siteId:'alpha',nodes:[node],storages:['s1'],vmids:[200],templates:['images:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst']};
+ const caps={[ct?'ctCreatable':'creatable']:[choices]};
+ const plan={planId:'p1',siteId:'alpha',type,vmid:200,action,node,before:'absent',after:'stopped',
+  confirmation:action.toUpperCase()+' alpha '+type+'/200',afterConfig:{node,storage:'s1',...(ct?{template:choices.templates[0]}:{})}};
+ b.routes['/api/v1/actions']=()=>caps;
+ b.routes['/api/v1/plan']=()=>plan;
+ b.routes['/api/v1/execute']=()=>({actionId:'fixture-job',state:'accepted'});
+ b.routes['/api/v1/action/status']=()=>({actionId:'fixture-job',state:'succeeded'});
+ await b.get('refresh').handlers.click();
+ for(const [id,value] of Object.entries({createName:'fixture',createCores:'2',createMemory:'2048',createDisk:'16'}))b.get(id).value=value;
+ return {b,site,choices,caps,plan,submit:()=>b.get('createForm').handlers.submit({preventDefault(){}})};
+}
+for(const type of ['qemu','lxc']){
+ test(type+' creation loses confirmation when any selected capability disappears',async()=>{
+  const changes={siteId:'beta',vmids:[201],nodes:['other'],storages:['s2'],...(type==='lxc'?{templates:['other']}: {})};
+  for(const [field,replacement] of Object.entries(changes)){
+   const {b,submit,plan,choices}=await creationFixture(type);
+   await submit();assert.equal(b.get('plan').hidden,false);
+   b.get('confirmation').value=plan.confirmation;
+   choices[field]=replacement;await b.get('refresh').handlers.click();
+   assert.equal(b.get('plan').hidden,true,field);
+   assert.equal(b.get('confirmation').value,'');
+   await b.get('execute').handlers.click();
+   assert.equal(b.calls.some(c=>c.url==='/api/v1/execute'),false);
+  }
+ });
+ test(type+' creation cannot revive a late plan after the site recovers',async()=>{
+  const {b,submit,plan,site}=await creationFixture(type),held=heldReply();
+  b.routes['/api/v1/plan']=held.route;
+  const pending=submit();await held.waiting;
+  site.state='stale';await b.get('refresh').handlers.click();
+  site.state='fresh';await b.get('refresh').handlers.click();
+  held.release(plan);await pending;
+  assert.equal(b.get('plan').hidden,true);
+  assert.equal(b.get('planDetail').textContent,'');
+ });
+}
+test('creation requires an online node and an unused site-wide VMID even with stale capabilities',async()=>{
+ const {b,site,submit,plan}=await creationFixture('qemu');
+ site.nodes[0].status='offline';await submit();
+ assert.equal(b.calls.some(c=>c.url==='/api/v1/plan'),false);
+ site.nodes[0].status='online';await submit();
+ assert.equal(b.get('plan').hidden,false);
+ b.get('confirmation').value=plan.confirmation;
+ site.guests.push({...site.guests[0],type:'lxc',vmid:200});
+ await b.get('execute').handlers.click();
+ assert.equal(b.calls.some(c=>c.url==='/api/v1/execute'),false);
+ assert.equal(b.get('plan').hidden,true);
+});
+test('creation rechecks the exact capability after a reply and never borrows a different type',async()=>{
+ const {b,submit,plan,caps,choices}=await creationFixture('lxc'),held=heldReply();
+ b.routes['/api/v1/plan']=held.route;
+ const pending=submit();await held.waiting;
+ caps.ctCreatable=[];caps.creatable=[choices];
+ held.release(plan);await pending;
+ assert.equal(b.get('plan').hidden,true);
+});
+test('creation rejects a returned plan for a different destination',async()=>{
+ const {b,submit,plan}=await creationFixture('lxc');
+ plan.afterConfig.storage='another-store';await submit();
+ assert.equal(b.get('plan').hidden,true);
+});
+test('a valid creation survives refresh and keeps its readback once the new VMID is in use',async()=>{
+ const {b,site,submit,plan,caps}=await creationFixture('qemu'),held=heldReply();
+ await submit();b.get('confirmation').value=plan.confirmation;
+ await b.get('refresh').handlers.click();
+ assert.equal(b.get('confirmation').value,plan.confirmation);
+ b.routes['/api/v1/action/status']=held.route;
+ const pending=b.get('execute').handlers.click();await held.waiting;
+ site.guests.push({...site.guests[0],vmid:200});caps.creatable=[];
+ await b.get('refresh').handlers.click();
+ held.release({actionId:'fixture-job',state:'succeeded'});await pending;await b.tick();
+ assert.equal(b.get('plan').hidden,false);
+ assert.equal(b.get('actionResult').textContent,'Verified complete');
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+
 test('empty authorized view is not represented as a proven empty Proxmox',async()=>{
  const b=browser();await b.tick();
  const empty={schema:1,mode:'live',generatedAt:'2000-01-01T12:00:00Z',sites:[

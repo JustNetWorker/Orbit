@@ -5,6 +5,7 @@ Fleet is a separate, local multi-site dashboard. Orbit Web 6.9.1 remains indepen
 ## 7.2.0-beta candidate (in development)
 
 - Local VM resource what-if for a visible node, with independent measurement expiry.
+- If a refresh loses the selected site, online node, free VMID, storage or CT template, Fleet drops the unsubmitted VM/CT creation plan. Review a new plan before confirming. Submitted jobs keep their status view.
 - Offline `--check-config` checks local startup files without connecting to PVE, starting a collector or writing an audit journal.
 
 This is a candidate, not an announcement of a published release. Until released, use a verified edition from GitHub Releases.

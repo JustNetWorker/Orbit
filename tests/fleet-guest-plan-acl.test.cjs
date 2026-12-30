@@ -46,6 +46,14 @@ async function fixture(){
 }
 
 function removeGuest(f){f.site.guests=[f.other];f.capabilities.guests=f.capabilities.guests.filter(g=>g.vmid!==100);}
+test('guest plan must echo the exact requested target and a nonempty confirmation',async()=>{
+ for(const update of [{siteId:'b'},{vmid:101},{action:'shutdown'},{node:'other'},{type:'lxc'},{confirmation:' '},{planId:''}]){
+  const f=await fixture();Object.assign(f.candidate,update);
+  await f.prepare();assert.equal(f.byId('plan').hidden,true);
+  f.byId('confirmation').value=f.candidate.confirmation;await f.run('execute()');
+  assert.equal(f.executeCalls(),0);
+ }
+});
 test('refresh clears the visible unsubmitted plan for a removed guest',async()=>{
  const f=await fixture(); await f.prepare();
  assert.equal(f.byId('plan').hidden,false);

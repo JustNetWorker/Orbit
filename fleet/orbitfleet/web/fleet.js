@@ -45,11 +45,11 @@ function labels(){
 const nativeActions=['create','clone','config','snapshot','backup','restore','migration','network','storage','node-health','node-services','node-updates','node-reboot','delete','console'].map(action=>({action,reason:'native_required'}));
 function support(){
  const box=$('supportItems');box.replaceChildren();
- const native=caps.native||nativeActions;
+ const live=session?.mode==='managed';
+ const native=Array.isArray(caps.native)?caps.native:live?[]:nativeActions;
  for(const a of ['power','snapshot-create','config-update','create-vm','ct-create','clone-vm','ct-clone','migration-vm','network-stage']){const row=el('div','','support-row');row.append(el('span',t(a)),el('span',t('directMode'),'badge'));box.append(row);}
  const inv=el('div','','support-row');inv.append(el('span',t('nodeInventory')),el('span',t('readScope'),'badge'));box.append(inv);
  const sel=$('handoffSite'),guestSel=$('handoffGuest'),prev=sel.value,prevGuest=guestSel.value;
- const live=session?.mode==='managed';
  $('handoffSelector').hidden=!live;
  sel.replaceChildren();
  for(const site of snap.sites||[]){const o=el('option',siteDisplayLabel(site));o.value=site.id;sel.append(o);}
@@ -74,7 +74,7 @@ function clearHandoff(){
 }
 function handoffTarget(action){
  const site=snap?.sites?.find(s=>s.id===$('handoffSite').value&&s.state==='fresh');
- if(!site||!(caps.native||nativeActions).some(item=>item.action===action))return;
+ if(!site||!Array.isArray(caps.native)||!caps.native.some(item=>item.action===action))return;
  const target={siteId:site.id,action};
  if(['clone','config','snapshot','backup','migration','delete','console'].includes(action)){
   const guest=site.guests?.find(g=>g.type+'/'+g.vmid===$('handoffGuest').value);
@@ -96,8 +96,11 @@ async function handoff(action){
  try{
   const result=await request('/api/v1/handoff',body);
   if(epoch!==authEpoch||currentHandoff!==selected)return;
-  if(!handoffVisible(selected)||['siteId','action','type','vmid','node'].some(k=>k in result&&result[k]!==selected[k])){clearHandoff();return;}
-  detail.replaceChildren(el('h3',t('nativeRequired')));for(const line of result.checklist[lang]||[])detail.append(el('p',line));
+  if(!handoffVisible(selected)){clearHandoff();return;}
+  const lines=result?.checklist?.[lang];
+  if(result?.mode!=='native'||!matchesTarget(result,selected)||!Array.isArray(lines)||!lines.length||
+     !lines.every(line=>typeof line==='string'&&line.trim()))throw Error('handoff');
+  detail.replaceChildren(el('h3',t('nativeRequired')));for(const line of lines)detail.append(el('p',line));
   detail.scrollIntoView();
  }catch{if(epoch===authEpoch&&currentHandoff===selected)detail.replaceChildren(el('p',t('error')));}
 }
@@ -527,15 +530,22 @@ async function createVM(event){
  const epoch=++planEpoch;planTarget=spec;
  try{
   const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;
-  if(!planVisible(spec)||!matchesCreation(candidate,spec)){clearPlan();return;}
+  if(!planVisible(spec)){clearPlan();return;}
+  if(!matchesPlan(candidate,spec)){clearPlan();$('notice').textContent=t('error');return;}
   plan=candidate;showPlan(siteDisplayLabel(snap.sites.find(s=>s.id===spec.siteId)));
  }catch(err){if(epoch===planEpoch)$('notice').textContent=t(err.identityUnavailable?'identityIncomplete':'error');}
 }
-function matchesCreation(candidate,spec){
- const {node,storage,template}=spec.options,config=candidate?.afterConfig;
- return ['siteId','type','vmid','action'].every(k=>candidate?.[k]===spec[k])&&candidate.node===node
-  && (candidate.storage===undefined||candidate.storage===storage)
-  && (config===undefined||(config?.node===node&&config.storage===storage&&config.template===template));
+function matchesTarget(result,target){
+ return ['siteId','action','type','vmid','node'].every(k=>result?.[k]===target[k]);
+}
+function matchesPlan(candidate,target){
+ const options=target.options;
+ if(!matchesTarget(candidate,options?{...target,node:options.node}:target)||
+    !['planId','confirmation'].every(k=>typeof candidate[k]==='string'&&candidate[k].trim()))return false;
+ if(!options)return true;
+ return Object.keys(candidate.afterConfig||{}).length===Object.keys(options).length
+  && Object.entries(options).every(([k,v])=>candidate.afterConfig[k]===v)
+  && ['storage','diskGiB'].every(k=>candidate[k]===undefined||candidate[k]===options[k]);
 }
 function showPlan(label){
  planSubmitted=false;
@@ -587,6 +597,7 @@ async function prepare(site,guest,action){
  if(action==='config-update'){const cores=prompt(t('cores'));if(cores===null)return;const memory=prompt(t('memory'));if(memory===null)return;spec.options={};if(cores)spec.options.cores=Number(cores);if(memory)spec.options.memory=Number(memory);}
  const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;
  if(!planVisible(target)){clearPlan();return;}
+ if(!matchesPlan(candidate,target)){clearPlan();$('notice').textContent=t('error');return;}
  plan=candidate;
  showPlan(siteDisplayLabel(site));
  }catch(err){if(epoch===planEpoch)$('notice').textContent=t(err.identityUnavailable?'identityIncomplete':'error');}

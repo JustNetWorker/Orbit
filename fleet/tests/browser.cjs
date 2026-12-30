@@ -113,7 +113,7 @@ async function managed(browser){
    case '/api/v1/execute':assert.equal(body.confirmation,'START alpha qemu/100');return send({actionId:'fixture-action',state:'accepted'});
    case '/api/v1/action/status':return send({actionId:'fixture-action',state:'succeeded'});
    case '/api/v1/inspect':return send({mode:'native',dispatchAllowed:false,completeVisibility:false,visibleGuestCounts:{active:1,unknown:0,stopped:0},visibleBlockers:[{type:'qemu',vmid:100,status:'running'}],checklist:['visible_active_guests','incomplete_visibility','confirm_reboot_in_native']});
-   case '/api/v1/handoff':return send({mode:'native',checklist:{en:['Fixture checklist, no changes'],ru:['Демо, изменений нет']}});
+   case '/api/v1/handoff':return send({...body,mode:'native',node:'demo',checklist:{en:['Fixture checklist, no changes'],ru:['Демо, изменений нет']}});
    case '/api/v1/logout':logged=false;return send({authenticated:false});
    default:bad.push(url.pathname);return r.abort();
   }

@@ -16,7 +16,8 @@ after(async()=>{await browser?.close()});
 function data(type,status){
   const node={type:'node',id:'node/east',node:'east',status:'online'};
   const g={node:'east',type,vmid:101,id:type+'/101',name:'case-101',status,uid:'b'.repeat(20),rtime:1700000000000};
-  const key=type==='qemu'?'name':'hostname',meta='uid='+g.uid+',rtime='+g.rtime;
+  const key=type==='qemu'?'name':'hostname';
+  const meta=(type==='qemu'?'creation-qemu=10.1.2,':'')+'ctime=1690000000,rtime='+g.rtime+',uid='+g.uid;
   const root='nodes/east/'+type+'/101/';
   const acl='access/permissions?path=%2Fvms%2F101';
   const rights={'VM.PowerMgmt':0,'VM.Audit':1};
@@ -104,7 +105,7 @@ async function clean(page){
   for(const options of result.requests)assert.deepEqual(options,['GET','same-origin','same-origin','no-store','error',false,false]);
 }
 for(const type of ['qemu','lxc'])for(const action of ['start','shutdown','reboot']){
-  test(type+' '+action+' checks twice and opens exactly the named PVE guest without an action',async t=>{
+  test('PVE 9.3+ identity: '+type+' '+action+' checks twice and opens exactly the named PVE guest without an action',async t=>{
     const f=await visit(t,{type,status:action==='start'?'stopped':'running'});
     const {api,page,main,open,dialog,trigger,cancel,confirm,intent}=f;
     await open();
@@ -146,6 +147,29 @@ test('a browser without modal dialogs explains the native fallback for eligible 
   assert.ok(f.api.calls.every(path=>path==='cluster/resources'));
 });
 
+for(const type of ['qemu','lxc']){
+  test('PVE 9.2.x or untouched '+type+' without identity keeps inventory and opens only the native root',async t=>{
+    const f=await visit(t,{type,setup:api=>{
+      for(const row of api.rows)if(row.vmid){delete row.uid;delete row.rtime;}
+    }});
+    await f.open();
+    assert.equal(await f.main.locator('[data-mobile-guest]').count(),2);
+    assert.equal(await f.main.locator('[data-guest-check]').count(),0);
+    const native=f.context.waitForEvent('page',{timeout:3500});
+    await f.main.getByRole('link').click();
+    const popup=await native;await popup.waitForURL(origin+'/');
+    assert.deepEqual(f.api.native,['']);
+    assert.deepEqual(f.api.calls,['cluster/resources','cluster/resources']);
+  });
+  test('PVE 9.3+ '+type+' with missing rtime cannot borrow another visible registration',async t=>{
+    const f=await visit(t,{type,setup:api=>{delete api.g.rtime;}});
+    await f.open();
+    assert.equal(await f.trigger.count(),0);
+    assert.equal(await f.main.locator('[data-guest-check]').count(),1);
+    assert.match(await f.main.innerText(),/Без подтверждённой регистрации/);
+    assert.deepEqual(f.api.calls,['cluster/resources','cluster/resources']);
+  });
+}
 test('omitted registration stays readable without speculative permissions or guessed links', async t=>{
   const {api,main,open}=await visit(t,{setup:api=>api.rows.filter(r=>r.vmid).forEach(r=>delete r.uid)});
   await open();

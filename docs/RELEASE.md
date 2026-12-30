@@ -6,6 +6,19 @@
 
 The installed mobile page makes only authorized same-origin GET requests. It checks the selected registration against inventory, current configuration, pending changes, current status and exact guest permissions before showing intents and again on confirmation. The destination is the [PVE 9 mobile guest page](https://git.proxmox.com/?p=ui/pve-yew-mobile-gui.git;a=blob;f=src/main.rs;hb=0889b25b46b2a9a5d883f7550dfb9748767a58f0#l54). Its fragment contains only the guest type, node and VMID. Review the target and account there before selecting a command. Older installations and guests missing registration metadata retain ordinary reads and the general Proxmox link.
 
+### Guest identity matrix
+
+[Guest identity in Proxmox VE](https://github.com/proxmox/pve-docs/blob/master/vzdump.adoc#guest-identity) starts with 9.3. Existing guests acquire `uid` and `rtime` on the first configuration write by a 9.3+ node. The version alone does not qualify a guest. Orbit checks the evidence on each read and never requests a configuration change.
+
+| Synthetic QEMU and LXC fixtures | Expected result at the installed mobile URL |
+| --- | --- |
+| PVE 9.2.x or any guest missing either `uid` or `rtime` | Read-only visible inventory and the native root link `/`. No inferred guest target or speculative permission request. |
+| PVE 9.3+ with matching `uid` and `rtime`, complete state and exact ACL grants | Two successful checks open `/?mobile=1#/resources/<type>/<node>/<vmid>` for the selected guest. |
+
+Both rows require zero mobile Orbit power POSTs. A successful fixture redirect verifies only the destination URL. Keep live PVE validation and physical iPhone Safari, Home Screen and VoiceOver checks separate.
+
+### Native execution and task evidence
+
 The standalone page has no trusted login generation or native CSRF context. The [QEMU](https://git.proxmox.com/?p=qemu-server.git;a=blob;f=src/PVE/API2/Qemu.pm;hb=f3896e47bef4c01587ecd38656f1ef22d4d40e3e#l3752) and [LXC](https://git.proxmox.com/?p=pve-container.git;a=blob;f=src/PVE/API2/LXC/Status.pm;hb=045dd6d6a753f58cd5467d2be84f5d72325fdb78#l126) power methods accept no expected registration. A replacement could reuse the VMID after the last read. For these reasons mobile Orbit has no power request path. All authentication, CSRF, final authorization and execution stay in Proxmox. [Native LXC reboot](https://git.proxmox.com/?p=pve-container.git;a=blob;f=src/PVE/LXC.pm;hb=045dd6d6a753f58cd5467d2be84f5d72325fdb78#l3420) can force a stop on timeout.
 
 Task comparison is a separate read on user request. It uses a visible, complete non-token archive entry, the [task status endpoint](https://git.proxmox.com/?p=pve-manager.git;a=blob;f=PVE/API2/Tasks.pm;hb=ca3bcb0f76d464d365294baa4e571388a6f21912#l454) and a new guest observation. The API path necessarily includes the encoded UPID and its owner. Orbit excludes these from display, saved preferences and the handoff. A task exit of OK and matching observed state cannot establish causality, reboot or session continuity. Verify ambiguous results in PVE before taking any further action.

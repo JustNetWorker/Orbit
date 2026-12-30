@@ -103,6 +103,15 @@ This does not remove a restored 6.10.0. The manager changes only `/usr/share/pve
 
 Open `/pve2/js/orbit-public.html?view=mobile` at your PVE HTTPS origin. Use `?view=desktop` for the existing desktop. Mobile uses the current browser's read access. Sign in through Proxmox.
 
+**Mobile compatibility.** [Proxmox introduced guest identity in PVE 9.3](https://github.com/proxmox/pve-docs/blob/master/vzdump.adoc#guest-identity). Existing guests receive `uid` and `rtime` the first time a 9.3+ node writes their configuration. Orbit checks the returned fields per guest and never writes configuration to obtain them.
+
+| Guest data | Mobile Orbit behavior |
+| --- | --- |
+| PVE 9.2.x, or any QEMU/LXC guest missing `uid` or `rtime` | Read-only inventory within your permissions. **Proxmox ↗** opens the native root. No checked guest link. |
+| PVE 9.3+ with matching `uid` and `rtime` | Eligible QEMU and LXC guests can open their native guest page after two successful state and permission checks. |
+
+Both cases use synthetic browser fixtures with zero Orbit power POSTs. Live PVE and physical iPhone Safari, Home Screen and VoiceOver checks are pending.
+
 1. In **Guests**, select **Check actions**. The check requires an online visible node, a unique registration UID and time, verified state, VM.Audit and VM.PowerMgmt. Use **Proxmox ↗** directly if evidence is missing or inconsistent, or for HA, locked guests or pending changes. Observations expire within 16 seconds. Refresh after leaving the window.
 2. Choose **Start** for a stopped guest or **Graceful shutdown** or **Reboot** for a running guest. Review the origin, node, QEMU or LXC, VMID, name and action. Confirmation checks again and opens the guest page in the same tab. Orbit sends no command.
 3. Check the account and guest again in PVE. Sign-in can take you to the dashboard. Start in PVE can be immediate. Use Shutdown with force stop off for graceful shutdown. Native LXC reboot can force-stop a container on timeout.

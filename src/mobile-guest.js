@@ -109,15 +109,20 @@ const OrbitMobileGuest=(()=>{
   const result=await read(root+'tasks/'+encodeURIComponent(job.upid)+'/status');
   const parts=job.upid.split(':');
   requireMatch(record(result)&&result.status==='stopped'&&result.exitstatus==='OK'&&result.tokenid==null&&
+   (result.endtime===undefined||result.endtime===job.endtime)&&
    result.pid===parseInt(parts[2],16)&&result.pstart===parseInt(parts[3],16)&&
    ['upid','node','type','id','user','starttime'].every(k=>result[k]===job[k]));
+  // The guest may have been sampled anywhere inside this request. A delayed
+  // response must not shift a previous boot into the task's time window.
+  const requested=Math.floor(Date.now()/1000);
   const st=await read(root+g.type+'/'+g.vmid+'/status/current');
   validateCurrent(g,st);
   const observed=Math.floor(Date.now()/1000);
+  requireMatch(observed>=requested);
   const consistent=job.type.endsWith('shutdown')
    ? st.status==='stopped'&&(st.uptime===undefined||st.uptime===0)
    : st.status==='running'&&Number.isSafeInteger(st.uptime)&&st.uptime>0&&
-     observed-st.uptime>=job.starttime&&observed-st.uptime<=job.endtime;
+     requested-st.uptime>=job.starttime&&observed-st.uptime<=job.endtime;
   // This is a comparison, never attribution of a prior request to this login.
   return {status:st.status,consistent};
  }

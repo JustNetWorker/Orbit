@@ -264,15 +264,20 @@ const OrbitMobileGuest=(()=>{
   const result=await read(root+'tasks/'+encodeURIComponent(job.upid)+'/status');
   const parts=job.upid.split(':');
   requireMatch(record(result)&&result.status==='stopped'&&result.exitstatus==='OK'&&result.tokenid==null&&
+   (result.endtime===undefined||result.endtime===job.endtime)&&
    result.pid===parseInt(parts[2],16)&&result.pstart===parseInt(parts[3],16)&&
    ['upid','node','type','id','user','starttime'].every(k=>result[k]===job[k]));
+  // The guest may have been sampled anywhere inside this request. A delayed
+  // response must not shift a previous boot into the task's time window.
+  const requested=Math.floor(Date.now()/1000);
   const st=await read(root+g.type+'/'+g.vmid+'/status/current');
   validateCurrent(g,st);
   const observed=Math.floor(Date.now()/1000);
+  requireMatch(observed>=requested);
   const consistent=job.type.endsWith('shutdown')
    ? st.status==='stopped'&&(st.uptime===undefined||st.uptime===0)
    : st.status==='running'&&Number.isSafeInteger(st.uptime)&&st.uptime>0&&
-     observed-st.uptime>=job.starttime&&observed-st.uptime<=job.endtime;
+     requested-st.uptime>=job.starttime&&observed-st.uptime<=job.endtime;
   // This is a comparison, never attribution of a prior request to this login.
   return {status:st.status,consistent};
  }
@@ -345,18 +350,25 @@ const OrbitMobile=(()=>{
  // No owner or UPID in a serialized row, DOM attribute or saved preference.
  // References disappear with the corresponding ephemeral archive rows.
  const powerJobs=new WeakMap();
+ function taskOutcome(status){
+  if(status==='OK')return 'ok';
+  if(/^WARNINGS: [0-9]+$/.test(status))return 'warning';
+  if(/^(?:TASK )?ERROR(?:: |$)/.test(status))return 'error';
+  return 'unknown';
+ }
  function tasks(raw,node,until,observed){
   if(!Array.isArray(raw)||raw.length>50||!int(until,86400)||!int(observed,until)||typeof node!=='string'||!NODE.test(node))invalid();
   const seen=new Set(),out=[];let ignored=0;
   for(const r of raw){
    if(!r||typeof r!=='object'||Array.isArray(r)||r.node!==node||!text(r.type,80)||!int(r.starttime,until-86400,until)||r.status!=null&&!text(r.status,512)||!text(r.upid,512))invalid();
    const match=/^UPID:([^:\s/]+):[0-9a-f]{8}:[0-9a-f]{8,9}:([0-9a-f]{8}):([a-z0-9_-]+):([^:\s/]*):([^:\s/]+):$/i.exec(r.upid);
+   if(r.id!=null&&typeof r.id!=='string'&&!int(r.id))invalid();
    let owner=r.user;
    if(r.tokenid!=null){if(!text(owner,256)||!/^[^\s:/!@]+@[A-Za-z0-9_.-]+$/.test(owner)||!text(r.tokenid,128)||!/^[A-Za-z0-9_.-]+$/.test(r.tokenid))invalid();owner+='!'+r.tokenid;}
    if(!match||match[1]!==node||parseInt(match[2],16)!==r.starttime||match[3]!==r.type||String(r.id??'')!==match[4]||(owner!==undefined&&owner!==match[5])||seen.has(r.upid))invalid();seen.add(r.upid);
    // Missing completion time is unsupported rather than invented. No raw owner/UPID in returned task.
    if(r.endtime==null){ignored++;continue;}if(!int(r.endtime,r.starttime,observed))invalid();
-   const entry={type:r.type,start:r.starttime,end:r.endtime,outcome:r.status==='OK'?'ok':typeof r.status==='string'&&/^WARNINGS: [0-9]+$/.test(r.status)?'warning':'unknown'};
+   const entry={type:r.type,start:r.starttime,end:r.endtime,outcome:taskOutcome(r.status)};
    const [, ,pid,pstart]=r.upid.split(':');
    if((r.pid!==undefined&&r.pid!==parseInt(pid,16))||
       (r.pstart!==undefined&&r.pstart!==parseInt(pstart,16)))entry.outcome='unknown';
@@ -403,6 +415,7 @@ const OrbitMobile=(()=>{
  }
  function mount({language}){
   const tr=(ru,en)=>language.value==='en'?en:ru;
+  const dialogs=typeof globalThis.HTMLDialogElement?.prototype.showModal==='function';
   const d=document,el=(tag,cls,value)=>{const x=d.createElement(tag);if(cls)x.className=cls;if(value!==undefined)x.textContent=value;return x};
   const btn=(label,fn)=>{const x=el('button','om-button',label);x.type='button';x.addEventListener('click',fn);return x};
   const main=el('main','om-shell');main.id='orbit-mobile';d.body.classList.add('orbit-mobile-view');d.body.append(main);
@@ -581,9 +594,12 @@ const OrbitMobile=(()=>{
    op.comparing=true;
    inspect(op,read=>OrbitMobileGuest.readback(g,job,read,sameInventory),result=>{
     const summary=tr('Задача PVE · OK. Состояние гостя','PVE task · OK. Current guest status')+' · '+statusLabel(result.status)+'. ';
+    const timing=result.status==='running'&&!job.type.endsWith('shutdown');
     const note=result.consistent
      ? tr('Состояние согласуется с задачей.','The observation is consistent with the task.')
-     : tr('Исход не подтверждён. Перед повтором проверьте Proxmox.','Outcome unverified. Check Proxmox before retrying.');
+     : tr('Исход не подтверждён. ','Outcome unverified. ')+
+       (timing?tr('Не удалось сопоставить время запуска с задачей. ','Could not match the boot time to the task window. '):'')+
+       tr('Перед повтором проверьте Proxmox.','Check Proxmox before retrying.');
     const caveat=job.type.endsWith('reboot')
      ? tr(' Это не доказывает перезагрузку или связь с вашим сеансом.',' This cannot prove a reboot or link it to your session.')
      : tr(' Связь с вашим сеансом не подтверждена.',' A link to your session is unverified.');
@@ -624,14 +640,14 @@ const OrbitMobile=(()=>{
    list.replaceChildren();if(!view||tab!=='guests')return;
    if(!stillFresh()){blank('expired');return}
    const shown=view.guests.filter(g=>(!type||g.type===type)&&(!filter||(g.name+' '+g.vmid).toLowerCase().includes(filter.toLowerCase())));
-   hint.hidden=!shown.some(g=>!g.target);
+   hint.hidden=!shown.some(g=>!g.target||!dialogs);
    for(const g of shown){
     const x=el('article','om-card om-guest');x.dataset.mobileGuest=g.id;
     const top=el('div','om-row'),usage=el('p','om-sub');
     top.append(el('h2','',g.name),el('span','om-pill',g.isTemplate?tr('Шаблон','Template'):g.runningUnconfirmed?tr('Работает по данным PVE, не подтверждено','Running reported by PVE, unconfirmed'):statusLabel(g.status)));
     usage.append(el('span','','CPU '),metric(pct(g.cpu)),el('span','',' · RAM '),metric(ram(g)));
     x.append(top,el('p','om-sub',(g.type==='qemu'?'VM':'CT')+' '+g.vmid+' · '+g.node+(g.nodeVisible?'':tr(' (узел не виден)',' (node not visible)'))),usage);
-    if(g.target&&typeof HTMLDialogElement!=='undefined'&&HTMLDialogElement.prototype.showModal){
+    if(g.target&&dialogs){
      const check=btn(tr('Проверить действия','Check actions'),()=>prepare(check,g.target));
      check.dataset.guestCheck='';
      check.setAttribute('aria-label',check.textContent+' · '+g.type.toUpperCase()+' · VMID '+g.vmid+' · '+g.node);
@@ -665,14 +681,22 @@ const OrbitMobile=(()=>{
    if(tab==='overview'&&!view.nodes.length)return view.guests.length?tr('Нет видимых узлов.','No visible nodes.'):tr('Нет видимых узлов и гостей.','No visible nodes or guests.');
    if(tab!=='tasks')return '';
    if(taskState==='not-requested')return tr('Нет видимого узла. Архив не запрашивался.','No visible node. Archive not requested.');
-   if(taskState==='unavailable')return tr('Архив задач недоступен.','Task archive unavailable.')+(view.nodes.length>1?tr(' Выберите другой видимый узел.',' Select another visible node.'):'');
-   if(taskRows?.ignored)return tr('Неполных записей без результата: ','Unsupported incomplete entries: ')+taskRows.ignored;
-   return taskRows?.length?tr('Видимых записей архива: ','Visible archive entries: ')+taskRows.length:tr('Нет видимых записей архива','No visible archive entries');
+   if(taskState!=='fresh'){
+    const reason=taskState==='denied'?tr('Доступ запрещён.','Access denied.'):
+     taskState==='invalid'?tr('Некорректный ответ API.','Invalid API response.'):tr('Обновите позже.','Refresh later.');
+    return tr('Архив задач недоступен. ','Task archive unavailable. ')+reason+
+     (view.nodes.length>1?tr(' Выберите другой видимый узел.',' Select another visible node.'):'');
+   }
+   if(!taskRows.length&&!taskRows.ignored)return tr('Нет видимых записей архива','No visible archive entries');
+   const count=tr('Видимых записей архива: ','Visible archive entries: ')+taskRows.length;
+   return taskRows.ignored?count+tr(' · Неполных записей без результата: ',' · Skipped incomplete entries: ')+taskRows.ignored:count;
   }
   function paint(){
    paintHelp();
    hint.hidden=true;
-   hint.textContent=tr('Без подтверждённой регистрации, доступного узла или при блокировке гостя используйте Proxmox ↗.','For missing registration, an unavailable node or a locked guest, use Proxmox ↗.');
+   hint.textContent=dialogs
+    ? tr('Без подтверждённой регистрации, доступного узла или при блокировке гостя используйте Proxmox ↗.','For missing registration, an unavailable node or a locked guest, use Proxmox ↗.')
+    : tr('Браузер не поддерживает диалог проверки. Используйте Proxmox ↗.','This browser cannot open the review dialog. Use Proxmox ↗.');
    lang.textContent=tr('EN','RU');lang.setAttribute('aria-label',tr('EN · Переключить на английский','RU · Switch to Russian'));
    refreshButton.setAttribute('aria-label',tr('Обновить','Refresh'));link.textContent=tr('Proxmox ↗','Proxmox ↗');link.setAttribute('aria-label',tr('Открыть Proxmox отдельно для входа и управления','Open Proxmox separately to sign in and manage'));
    guestPane.hidden=tab!=='guests';content.hidden=tab==='guests';
@@ -711,11 +735,12 @@ const OrbitMobile=(()=>{
     for(const t of taskRows||[]){
      const c=el('article','om-card'),row=el('div','om-row');
      const ok=t.power?tr('Задача PVE · OK','PVE task · OK'):tr('Успешно','Succeeded');
-     row.append(el('h2','',t.type),el('span','om-pill',t.outcome==='ok'?ok:t.outcome==='warning'?tr('Предупреждения','Warnings'):tr('Исход неизвестен','Unknown outcome')));
+     const outcome={ok,warning:tr('Предупреждения','Warnings'),error:tr('Ошибка задачи','Task error'),unknown:tr('Исход неизвестен','Unknown outcome')};
+     row.append(el('h2','',t.type),el('span','om-pill',outcome[t.outcome]));
      const time=new Date(t.end*1000).toLocaleString(language.value);
-     c.append(row,el('p','om-sub',time));
+     c.append(row,el('p','om-sub',time),el('p','om-sub',tr('Длительность: ','Duration: ')+(t.end-t.start)+tr(' с',' s')));
      const job=powerJobs.get(t),g=job&&view.guests.find(x=>String(x.vmid)===job.id)?.target;
-     if(g&&typeof HTMLDialogElement!=='undefined'&&HTMLDialogElement.prototype.showModal&&OrbitMobileGuest.matchesTask(g,job)){
+     if(g&&dialogs&&OrbitMobileGuest.matchesTask(g,job)){
       const identity=g.type.toUpperCase()+' · VMID '+g.vmid+' · '+g.node;
       const check=btn(tr('Сверить с гостем','Compare with guest'),()=>compareTask(check,g,job));
       check.dataset.taskCompare='';
@@ -751,7 +776,10 @@ const OrbitMobile=(()=>{
      const raw=await get(taskPath(r,selected,until),c),observedWall=Date.now();
      if(observedWall<requestedWall)throw Error('clock');
      t=tasks(raw,selected,until,Math.floor(observedWall/1000));tState='fresh';
-    }catch(e){if(['session','clock'].includes(e?.message))throw e;tState='unavailable';}}
+    }catch(e){
+     if(['session','clock'].includes(e?.message))throw e;
+     tState=['denied','invalid'].includes(e?.message)?e.message:'unavailable';
+    }}
     if(!valid())return;
     view=r;taskRows=t;taskState=tState;node=selected;updated=Date.now();snapshotAge=age;state='fresh';paint();
     if(current===epoch)expiry=setTimeout(()=>{if(current===epoch)blank('expired')},Math.max(1,SNAPSHOT_MS-age()));

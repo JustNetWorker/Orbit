@@ -10,7 +10,11 @@ The standalone page has no trusted login generation or native CSRF context. The 
 
 Task comparison is a separate read on user request. It uses a visible, complete non-token archive entry, the [task status endpoint](https://git.proxmox.com/?p=pve-manager.git;a=blob;f=PVE/API2/Tasks.pm;hb=ca3bcb0f76d464d365294baa4e571388a6f21912#l454) and a new guest observation. The API path necessarily includes the encoded UPID and its owner. Orbit excludes these from display, saved preferences and the handoff. A task exit of OK and matching observed state cannot establish causality, reboot or session continuity. Verify ambiguous results in PVE before taking any further action.
 
-The iPhone instructions on Overview prepare a clean `?view=mobile` shortcut. Real iOS Home Screen behavior, VoiceOver and live PVE are outstanding checks. Mobile changes leave the existing desktop controls and Fleet independent.
+Mobile checks enforce a 9-second request budget and a 16-second snapshot lifetime from the start of the inventory request. A backwards clock reading invalidates the observation. Closing a dialog cannot restore an expired list. A current lock or template reported only in the pending view still blocks the handoff.
+
+Elapsed time on a task card comes from the archive timestamps. Only explicit `ERROR` and `TASK ERROR` markers identify errors. Other unrecognized text stays unclassified and private. A supplied terminal completion time must agree with the archive. For a start or reboot, the estimated boot time must fit the task window at both ends of the status request. Ambiguous results require a native check.
+
+The iPhone instructions on Overview prepare a clean `?view=mobile` shortcut. Real iOS Home Screen behavior, VoiceOver and live PVE are outstanding checks. The Web package does not update Fleet or change the desktop controls.
 
 ## Supported migration
 

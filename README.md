@@ -108,6 +108,8 @@ Open `/pve2/js/orbit-public.html?view=mobile` at your PVE HTTPS origin. Use `?vi
 3. Check the account and guest again in PVE. Sign-in can take you to the dashboard. Start in PVE can be immediate. Use Shutdown with force stop off for graceful shutdown. Native LXC reboot can force-stop a container on timeout.
 4. If the result is uncertain, inspect PVE tasks before retrying. In Orbit, use **Tasks → Compare with guest** on an eligible archived job to check the exact UPID and current state. Even a match cannot prove a reboot or attribute the task to your session. The archive covers up to 50 entries in the last day on the selected node.
 
+**Reading task results.** Cards show the end time and duration in seconds. **Task error** means the archive explicitly reported an error. **Unknown outcome** means Orbit could not classify the result. Check details in Proxmox before retrying. Incomplete entries are counted separately. If the archive denies access, select another visible node if available. A lost session clears the view. Sign in through **Proxmox ↗** and refresh.
+
 **iPhone.** Expand the iPhone help on **Overview**. Select **Prepare address** if it appears to keep mobile mode in landscape. In Safari, use [Share → Add to Home Screen → Add](https://support.apple.com/guide/iphone/iphea86e5236/ios). The shortcut needs a network connection and HTTPS. Sign-in may be required again. Orbit does not save your session or install a service worker.
 
 ## What Orbit can do

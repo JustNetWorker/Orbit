@@ -136,6 +136,16 @@ for(const type of ['qemu','lxc'])for(const action of ['start','shutdown','reboot
   });
 }
 
+test('a browser without modal dialogs explains the native fallback for eligible guests',async t=>{
+  const f=await visit(t);
+  await f.page.addInitScript(()=>Object.defineProperty(window,'HTMLDialogElement',{value:undefined}));
+  await f.page.reload();await f.state('fresh');await f.open();
+  assert.equal(await f.main.locator('[data-guest-check]').count(),0);
+  assert.match(await f.main.innerText(),/браузер.*Proxmox ↗/i);
+  assert.equal(await f.main.getByRole('link').getAttribute('href'),'/');
+  assert.ok(f.api.calls.every(path=>path==='cluster/resources'));
+});
+
 test('omitted registration stays readable without speculative permissions or guessed links', async t=>{
   const {api,main,open}=await visit(t,{setup:api=>api.rows.filter(r=>r.vmid).forEach(r=>delete r.uid)});
   await open();
@@ -317,6 +327,49 @@ test('task comparison is opt-in, checks the exact UPID, and never attributes a r
   await dialog.getByText(/не подтверждён/).waitFor();
   assert.doesNotMatch(await dialog.innerText(),/Успешно/);
   assert.deepEqual(api.native,[]);
+});
+
+test('a late status reply cannot move a previous boot into a reboot window',async t=>{
+  const f=await visit(t,{clock:true,setup:attachTask});await f.tab('tasks');
+  f.api.current.uptime=33;
+  const held=f.hold(f.api.root+'status/current');
+  await f.main.locator('[data-task-compare]').click();await held;
+  await f.page.clock.fastForward(5000);f.api.release();
+  await f.dialog.getByText(/Задача PVE · OK/).waitFor();
+  assert.doesNotMatch(await f.dialog.innerText(),/Состояние согласуется/);
+  assert.match(await f.dialog.innerText(),/время запуска/i);
+  assert.deepEqual(f.api.native,[]);
+});
+
+test('mixed archive announces skipped records and explains explicit errors without disclosing details',async t=>{
+  const f=await visit(t,{setup:attachTask,width:320});
+  const row=f.api.archive[0];
+  row.status='ERROR: PRIVATE-TASK-TEXT';
+  f.api.archive.push({...row,pid:11,upid:row.upid.replace('0000000A','0000000B'),endtime:undefined});
+  await f.tab('tasks');
+  const summary=f.main.locator('[data-mobile-state="fresh"]');
+  assert.match(await summary.textContent(),/Видимых записей архива: 1.*без результата: 1/);
+  assert.match(await f.main.innerText(),/Ошибка задачи/);
+  assert.match(await f.main.innerText(),/Длительность: 15 с/);
+  await f.main.getByRole('button',{name:/EN/}).click();await f.state('fresh');
+  assert.match(await summary.textContent(),/Visible archive entries: 1.*incomplete entries: 1/);
+  assert.match(await f.main.innerText(),/Task error/);
+  assert.match(await f.main.innerText(),/Duration: 15 s/);
+  assert.doesNotMatch(await f.main.textContent(),/PRIVATE|VMID 101|fixture@|UPID/);
+  assert.equal(await f.main.locator('[data-task-compare]').count(),0);
+  assert.equal(await f.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await clean(f.page);
+});
+
+test('malformed archive identity removes old tasks and announces an invalid response',async t=>{
+  const f=await visit(t,{setup:attachTask});await f.tab('tasks');
+  assert.equal(await f.main.locator('[data-task-compare]').count(),1);
+  f.api.archive[0].id=['101'];
+  await f.tab('tasks');
+  assert.equal(await f.main.locator('[data-task-compare]').count(),0);
+  assert.match(await f.main.locator('[data-mobile-state]').textContent(),/Некорректный ответ/);
+  assert.doesNotMatch(await f.main.textContent(),/qmreboot|UPID|fixture@/);
+  assert.equal(await f.main.getByRole('combobox').count(),1);
 });
 
 test('a task endpoint with another actor is inconclusive and old private rows are purged',async t=>{

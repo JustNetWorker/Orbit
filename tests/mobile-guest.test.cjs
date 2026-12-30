@@ -193,6 +193,33 @@ test('a matching terminal UPID and a fresh guest observation are separate eviden
   }
 });
 
+test('terminal completion time, when present, must match the selected archive entry',async()=>{
+  const f=archive();
+  for(const time of [f.job.starttime-1,f.job.endtime+1,null,String(f.job.endtime)]){
+    f.terminal.endtime=time;
+    await assert.rejects(f.compare(),/changed/);
+    assert.equal(f.requests.at(-1),f.statusPath);
+  }
+  delete f.terminal.endtime;
+  assert.equal((await f.compare()).consistent,true);
+});
+
+test('archive IDs reject object coercion and still accept numeric VMIDs',()=>{
+  const {job}=archive(),parse=change=>ctx.OrbitMobile.tasks([{...job,...change}],job.node,job.endtime,job.endtime)[0];
+  for(const id of [['101'],[101],{value:'101'}])assert.throws(()=>parse({id}),/invalid/);
+  assert.equal(parse({id:101}).outcome,'ok');
+});
+
+test('only explicit task error markers count as errors and raw details stay private',()=>{
+  const {job}=archive();
+  for(const [status,outcome] of [['ERROR','error'],['ERROR: PRIVATE','error'],['TASK ERROR: PRIVATE','error'],
+    ['WARNINGS: 2','warning'],['PRIVATE','unknown'],['NOT AN ERROR: PRIVATE','unknown']]){
+    const [row]=ctx.OrbitMobile.tasks([{...job,status}],job.node,job.endtime,job.endtime);
+    assert.equal(row.outcome,outcome);
+    assert.doesNotMatch(JSON.stringify(row),/PRIVATE|fixture@|UPID/);
+  }
+});
+
 test('running alone is inconclusive for a reboot or start',async()=>{
   for(const uptime of [undefined,-2,1e6,0,'2',null,1.1]){
     const f=archive();

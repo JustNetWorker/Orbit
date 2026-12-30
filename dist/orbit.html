@@ -509,6 +509,7 @@ const OrbitMobile=(()=>{
   function dismiss(restore=true){
    const op=flow;if(!op)return;
    if(restore&&(d.hidden||!stillFresh())){blank(d.hidden?'idle':'expired');return}
+   if(restore&&op.pending&&op.readAge()>=READ_MS){blank(op.comparing?'uncertain':'error');return}
    flow=null;clearTimeout(op.timer);op.pending?.abort();
    op.dialog.close();op.dialog.remove();
    if(restore&&!d.hidden)(op.trigger.isConnected?op.trigger:refreshButton).focus();
@@ -570,12 +571,12 @@ const OrbitMobile=(()=>{
   // a late response, so check the operation and both clocks after every read.
   async function inspect(op,work,show){
    if(!active(op)||op.pending)return;
-   const c=op.pending=new AbortController(),age=observationAge();
+   const c=op.pending=new AbortController();op.readAge=observationAge();
    op.cancel.focus();op.choices.replaceChildren();op.message.textContent=tr('Проверяю данные в Proxmox…','Checking Proxmox…');
    op.timer=setTimeout(()=>{if(flow===op&&op.pending===c)blank(op.comparing?'uncertain':'error')},READ_MS);
    function guard(){
     if(!active(op)||op.pending!==c||c.signal.aborted)throw Error('idle');
-    if(age()>=READ_MS)throw Error('error');
+    if(op.readAge()>=READ_MS)throw Error('error');
    }
    try{
     const result=await work(async path=>{guard();const data=await get(path,c,true);guard();return data});

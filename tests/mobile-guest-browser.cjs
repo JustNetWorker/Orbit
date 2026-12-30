@@ -255,6 +255,22 @@ for(const [event,expected] of [['blur','idle'],['pagehide','idle'],['hidden','id
   assert.doesNotMatch(await f.main.textContent(),/case-101|east|west/);
 });
 
+for(const comparing of [false,true])test('delayed timer cannot restore a timed-out '+(comparing?'task':'guest')+' read on cancel',async t=>{
+  const f=await visit(t,{clock:true,setup:attachTask});
+  await f.tab(comparing?'tasks':'guests');
+  if(!comparing)await f.choose('reboot');
+  const held=f.hold(comparing?f.api.statusPath:f.api.acl);
+  await (comparing?f.main.locator('[data-task-compare]'):f.confirm).click();await held;
+  const now=await f.page.evaluate(()=>Date.now());
+  await f.page.clock.setSystemTime(new Date(now+10000));
+  if(comparing)await f.page.keyboard.press('Escape');else await f.cancel.click();
+  f.api.release();await f.dialog.waitFor({state:'detached'});
+  assert.equal(await f.main.locator('[data-mobile-state]').getAttribute('data-mobile-state'),comparing?'uncertain':'error');
+  assert.doesNotMatch(await f.main.textContent(),/case-101|east|west|qmreboot/);
+  assert.ok(await focused(f.main.locator('[data-mobile-refresh]')));
+  assert.deepEqual(f.api.native,[]);
+});
+
 test('a clock rollback between guest checks blocks confirmation even after snapshot start',async t=>{
   const f=await visit(t,{clock:true});await f.open();
   const start=await f.page.evaluate(()=>Date.now());

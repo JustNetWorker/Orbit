@@ -41,12 +41,12 @@ function browser({clipboard,inspectReply,initialAuth=true}={}){
  const ctx=vm.createContext({
   navigator:{clipboard:clipboard==='absent'?undefined:{writeText:async text=>{if(clipboard==='reject')throw Error('denied');copies.push(text);}}},
   document:{getElementById:id=>elements.get(id),documentElement:{},createElement:tag=>new Element(tag),addEventListener:(name,fn)=>{events[name]=fn;}},
-  addEventListener:(name,fn)=>{events[name]=fn;},performance:{now:()=>mono},Date:FixtureDate,
+  addEventListener:(name,fn)=>{events[name]=fn;},performance:{now:()=>mono},Date:FixtureDate,AbortController,
   fetch:async (url,opts)=>{
-   calls.push({url,method:opts.method,body:opts.body,headers:opts.headers});
+   calls.push({url,method:opts.method,body:opts.body,headers:opts.headers,signal:opts.signal});
    if(url==='/api/v1/logout'&&!Object.hasOwn(routes,url)){authenticated=false;return {ok:true,json:async()=>({authenticated:false})};}
    if(url==='/api/v1/inspect'&&inspectReply)return {ok:inspectReply.status===200,status:inspectReply.status,json:async()=>inspectReply.body};
-   const data=Object.hasOwn(routes,url)?await routes[url]():{'/api/v1/session':{mode:'managed',authenticated,csrf:'test-csrf'},'/api/v1/snapshot':snapshot,'/api/v1/actions':actions,'/api/v1/recent':[],'/api/v1/plan':{planId:'test-plan',action:'start',type:'qemu',vmid:100,node:'Alpha-n1',confirmation:'START alpha qemu/100',before:'stopped',after:'running'}}[url];
+   const data=Object.hasOwn(routes,url)?await routes[url]():{'/api/v1/session':{mode:'managed',authenticated,csrf:'test-csrf'},'/api/v1/snapshot':snapshot,'/api/v1/actions':actions,'/api/v1/recent':[],'/api/v1/plan':{planId:'test-plan',siteId:'alpha',action:'start',type:'qemu',vmid:100,node:'Alpha-n1',confirmation:'START alpha qemu/100',before:'stopped',after:'running'}}[url];
    assert.ok(data!==undefined,'unexpected fetch: '+url);
    const status=data?.mockHttpStatus??(data===null?503:200);
    return {ok:status<300,status,json:async()=>data};
@@ -146,6 +146,39 @@ test('failed collector refresh cannot leave a searchable inventory marked fresh'
  assert.equal(b.rows('Alpha').length,3);
  assert.equal(b.get('sortGuests').value,'name');
  assert.equal(b.get('siteFilter').value,'alpha');
+});
+
+test('one deadline covers all refresh reads, including suspension or a clock rollback',async()=>{
+ for(const [mono,wall] of [[10000,0],[0,10000],[0,-1]]){
+  const b=browser();await b.tick();
+  const held=heldReply();
+  b.routes['/api/v1/snapshot']=()=>{b.advance(10000);return b.snapshot;};
+  b.routes['/api/v1/actions']=held.route;
+  const pending=b.get('refresh').handlers.click();await held.waiting;
+  b.advance(mono,wall);held.release({guests:[capability('Alpha',100,['start'])]});await pending;
+  assert.match(b.card('Alpha').textContent,/Current inventory unavailable/);
+  assert.equal(b.rows('Alpha').length,0);
+  assert.equal(b.calls.at(-1).url,'/api/v1/actions');
+ }
+});
+
+test('an unanswered refresh aborts, permits retry and ignores even a late successful reply',async()=>{
+ const b=browser();await b.tick();
+ const held=heldReply();b.routes['/api/v1/actions']=held.route;
+ const refresh=()=>b.get('refresh').handlers.click();
+ const pending=refresh();await held.waiting;
+ const signal=b.calls.at(-1).signal;
+ const expire=b.timeouts.find(fn=>b.timerDelays.get(fn)===20000);
+ assert.ok(expire);b.advance(20000);expire();await b.tick();
+ assert.equal(signal.aborted,true);
+ assert.match(b.get('notice').textContent,/unavailable/i);
+ assert.equal(b.rows('Alpha').length,0);
+ delete b.routes['/api/v1/actions'];await refresh();
+ const starts=()=>b.walk(b.card('Alpha'),n=>n.tagName==='button'&&n.textContent==='Start').length;
+ assert.equal(starts(),1);
+ held.release({guests:[]});await pending;await b.tick();
+ assert.equal(starts(),1);
+ assert.equal(b.timeouts.length,0);
 });
 
 test('sorting during a pending capability refresh cannot mix snapshots and controls',async()=>{
@@ -283,6 +316,9 @@ test('Storage view distinguishes absent visibility from a permission denial',asy
  }
 });
 
+function jobReply(state,{planId='test-plan',siteId='alpha',type='qemu',vmid=100,action='start'}={}){
+ return {actionId:planId,state,siteId,type,vmid,action};
+}
 async function openStartPlan(b){
  const button=b.rows('Alpha').flatMap(e=>b.walk(e,n=>n.tagName==='button')).find(e=>e.textContent==='Start');
  await button.handlers.click();
@@ -303,17 +339,31 @@ for(const httpStatus of [503,401]){
   assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,0);
  });
 }
+for(const stage of ['execute','action/status'])test('incomplete or unrelated '+stage+' receipt stays unverified without redispatch',async()=>{
+ for(const reply of [{},...Object.entries({actionId:'other',vmid:101,type:'lxc',siteId:'beta',action:'reboot',state:'unexpected'}).map(([key,value])=>({...jobReply('succeeded'),[key]:value}))]){
+  const b=browser();await b.tick();await openStartPlan(b);
+  b.routes['/api/v1/execute']=()=>jobReply('accepted');
+  b.routes['/api/v1/action/status']=()=>jobReply('succeeded');
+  b.routes['/api/v1/'+stage]=()=>reply;
+  await b.get('execute').handlers.click();await b.tick();
+  assert.match(b.get('actionResult').textContent,/Unknown outcome/);
+  assert.equal(b.get('execute').hidden,true);
+  await b.get('execute').handlers.click();
+  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+  assert.equal(b.calls.filter(c=>c.url==='/api/v1/action/status').length,stage==='execute'?0:1);
+ }
+});
 test('a refresh failure preserves the accepted action readback',async()=>{
  const b=browser();await b.tick();await openStartPlan(b);
- b.routes['/api/v1/execute']=()=>({actionId:'fixture-job',state:'accepted'});
- b.routes['/api/v1/action/status']=()=>({actionId:'fixture-job',state:'running'});
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/action/status']=()=>jobReply('running');
  await b.get('execute').handlers.click();await b.tick();
  assert.equal(b.timeouts.length,1);
  b.routes['/api/v1/snapshot']=()=>null;
  await b.get('refresh').handlers.click();
  assert.equal(b.get('plan').hidden,false);
  assert.equal(b.get('execute').hidden,true);
- b.routes['/api/v1/action/status']=()=>({actionId:'fixture-job',state:'succeeded'});
+ b.routes['/api/v1/action/status']=()=>jobReply('succeeded');
  await b.timeouts.shift()();
  assert.equal(b.get('actionResult').textContent,'Verified complete');
  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
@@ -330,7 +380,7 @@ test('a refresh failure does not erase the unknown outcome of a submitted reques
 });
 test('a 401 hides the accepted action; its owner journal readback is available after login',async()=>{
  const b=browser();await b.tick();await openStartPlan(b);
- const job={actionId:'fixture-job',state:'running',siteId:'alpha',type:'qemu',vmid:100,action:'start'};
+ const job=jobReply('running');
  b.routes['/api/v1/execute']=()=>({...job,state:'accepted'});
  b.routes['/api/v1/action/status']=()=>job;
  b.routes['/api/v1/recent']=()=>[job];
@@ -361,10 +411,222 @@ test('a late plan response cannot reopen confirmation after a failed refresh',as
  await waiting;
  b.routes['/api/v1/snapshot']=()=>null;
  await b.get('refresh').handlers.click();
- finish({planId:'late-plan',action:'start',type:'qemu',vmid:100,node:'Alpha-n1',confirmation:'START alpha qemu/100',before:'stopped',after:'running'});
+ finish({planId:'late-plan',siteId:'alpha',action:'start',type:'qemu',vmid:100,node:'Alpha-n1',confirmation:'START alpha qemu/100',before:'stopped',after:'running'});
  await preparing;
  assert.equal(b.get('plan').hidden,true);
  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,0);
+});
+
+async function creationFixture(type){
+ const b=browser();await b.tick();
+ const site=b.snapshot.sites[0],node='Alpha-n1',ct=type==='lxc',action=ct?'ct-create':'create-vm';
+ site.nodes=[{node,status:'online'}];
+ const choices={siteId:'alpha',nodes:[node],storages:['s1'],vmids:[200],templates:['images:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst']};
+ const caps={[ct?'ctCreatable':'creatable']:[choices]};
+ const plan={planId:'p1',siteId:'alpha',type,vmid:200,action,node,before:'absent',after:'stopped',
+  storage:'s1',diskGiB:16,confirmation:ct
+   ? 'CT-CREATE alpha lxc/200 cores=2 diskGiB=16 hostname=fixture memory=2048 node=Alpha-n1 storage=s1 template='+choices.templates[0]
+   : 'CREATE-VM alpha qemu/200 cores=2 diskGiB=16 memory=2048 name=fixture node=Alpha-n1 storage=s1',
+  afterConfig:{node,storage:'s1',cores:2,memory:2048,diskGiB:16,...(ct?{template:choices.templates[0],hostname:'fixture'}:{name:'fixture'})}};
+ b.routes['/api/v1/actions']=()=>caps;
+ b.routes['/api/v1/plan']=()=>plan;
+ b.routes['/api/v1/execute']=()=>jobReply('accepted',plan);
+ b.routes['/api/v1/action/status']=()=>jobReply('succeeded',plan);
+ await b.get('refresh').handlers.click();
+ for(const [id,value] of Object.entries({createName:'fixture',createCores:'2',createMemory:'2048',createDisk:'16'}))b.get(id).value=value;
+ return {b,site,choices,caps,plan,submit:()=>b.get('createForm').handlers.submit({preventDefault(){}})};
+}
+for(const type of ['qemu','lxc']){
+ test(type+' creation loses confirmation when any selected capability disappears',async()=>{
+  const changes={siteId:'beta',vmids:[201],nodes:['other'],storages:['s2'],...(type==='lxc'?{templates:['other']}: {})};
+  for(const [field,replacement] of Object.entries(changes)){
+   const {b,submit,plan,choices}=await creationFixture(type);
+   await submit();assert.equal(b.get('plan').hidden,false);
+   b.get('confirmation').value=plan.confirmation;
+   choices[field]=replacement;await b.get('refresh').handlers.click();
+   assert.equal(b.get('plan').hidden,true,field);
+   assert.equal(b.get('confirmation').value,'');
+   await b.get('execute').handlers.click();
+   assert.equal(b.calls.some(c=>c.url==='/api/v1/execute'),false);
+  }
+ });
+ test(type+' creation cannot revive a late plan after the site recovers',async()=>{
+  const {b,submit,plan,site}=await creationFixture(type),held=heldReply();
+  b.routes['/api/v1/plan']=held.route;
+  const pending=submit();await held.waiting;
+  site.state='stale';await b.get('refresh').handlers.click();
+  site.state='fresh';await b.get('refresh').handlers.click();
+  held.release(plan);await pending;
+  assert.equal(b.get('plan').hidden,true);
+  assert.equal(b.get('planDetail').textContent,'');
+ });
+}
+test('partial refresh can revoke existing and pending plans before the remaining reads finish',async()=>{
+ for(const step of ['snapshot','actions'])for(const late of [true,false]){
+  const {b,submit,plan}=await creationFixture('qemu'),reply=heldReply(),pause=heldReply();
+  if(late)b.routes['/api/v1/plan']=reply.route;
+  const preparing=submit();if(late)await reply.waiting;else await preparing;
+  const next=structuredClone(b.snapshot);
+  if(step==='snapshot')next.sites[0].state='stale';
+  b.routes['/api/v1/snapshot']=()=>next;
+  b.routes['/api/v1/actions']=step==='snapshot'?pause.route:()=>({creatable:[]});
+  if(step==='actions')b.routes['/api/v1/recent']=pause.route;
+  const refresh=b.get('refresh').handlers.click();await pause.waiting;
+  reply.release(plan);await preparing;
+  assert.equal(b.get('plan').hidden,true,step);
+  b.get('confirmation').value=plan.confirmation;await b.get('execute').handlers.click();
+  await submit();
+  assert.equal(b.calls.filter(c=>c.url==='/api/v1/plan').length,1);
+  assert.equal(b.calls.some(c=>c.url==='/api/v1/execute'),false);
+  pause.release(step==='snapshot'?{}:[]);await refresh;
+ }
+});
+test('creation requires an online node and an unused site-wide VMID even with stale capabilities',async()=>{
+ const {b,site,submit,plan}=await creationFixture('qemu');
+ site.nodes[0].status='offline';await submit();
+ assert.equal(b.calls.some(c=>c.url==='/api/v1/plan'),false);
+ site.nodes[0].status='online';await submit();
+ assert.equal(b.get('plan').hidden,false);
+ b.get('confirmation').value=plan.confirmation;
+ site.guests.push({...site.guests[0],type:'lxc',vmid:200});
+ await b.get('execute').handlers.click();
+ assert.equal(b.calls.some(c=>c.url==='/api/v1/execute'),false);
+ assert.equal(b.get('plan').hidden,true);
+});
+test('creation rechecks the exact capability after a reply and never borrows a different type',async()=>{
+ const {b,submit,plan,caps,choices}=await creationFixture('lxc'),held=heldReply();
+ b.routes['/api/v1/plan']=held.route;
+ const pending=submit();await held.waiting;
+ caps.ctCreatable=[];caps.creatable=[choices];
+ held.release(plan);await pending;
+ assert.equal(b.get('plan').hidden,true);
+});
+test('creation rejects a returned plan for a different destination',async()=>{
+ const {b,submit,plan}=await creationFixture('lxc');
+ plan.afterConfig.storage='another-store';await submit();
+ assert.equal(b.get('plan').hidden,true);
+});
+test('an incomplete creation plan or a configuration mismatch cannot be confirmed',async()=>{
+ for(const change of [p=>delete p.before,p=>delete p.after,p=>delete p.storage,p=>delete p.diskGiB,
+  p=>p.confirmation='REBOOT other qemu/888',p=>delete p.afterConfig,p=>delete p.afterConfig.template,p=>p.afterConfig.memory=4096,
+  p=>p.afterConfig.hostname='other',p=>p.afterConfig.extra=true,p=>p.diskGiB=100,p=>delete p.planId,p=>p.confirmation='']){
+  const {b,submit,plan}=await creationFixture('lxc');
+  change(plan);await submit();
+  assert.equal(b.get('plan').hidden,true);
+  b.get('confirmation').value=plan.confirmation;await b.get('execute').handlers.click();
+  assert.equal(b.calls.some(c=>c.url==='/api/v1/execute'),false);
+  assert.match(b.get('notice').textContent,/unavailable/);
+ }
+});
+test('a valid creation survives refresh and keeps its readback once the new VMID is in use',async()=>{
+ const {b,site,submit,plan,caps}=await creationFixture('qemu'),held=heldReply();
+ await submit();b.get('confirmation').value=plan.confirmation;
+ await b.get('refresh').handlers.click();
+ assert.equal(b.get('confirmation').value,plan.confirmation);
+ b.routes['/api/v1/action/status']=held.route;
+ const pending=b.get('execute').handlers.click();await held.waiting;
+ site.guests.push({...site.guests[0],vmid:200});caps.creatable=[];
+ await b.get('refresh').handlers.click();
+ held.release(jobReply('succeeded',plan));await pending;await b.tick();
+ assert.equal(b.get('plan').hidden,false);
+ assert.equal(b.get('actionResult').textContent,'Verified complete');
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+
+async function handoffFixture(){
+ const b=browser();await b.tick();
+ const native=['backup','console','storage'].map(action=>({action}));
+ b.routes['/api/v1/actions']=()=>({native});
+ await b.get('refresh').handlers.click();
+ b.get('handoffGuest').value='qemu/100';
+ const reply={mode:'native',siteId:'alpha',action:'backup',type:'qemu',vmid:100,node:'Alpha-n1',checklist:{en:['Fixture backup']}};
+ b.routes['/api/v1/handoff']=()=>reply;
+ const open=(index=0)=>b.walk(b.get('supportItems'),e=>e.tagName==='button')[index].handlers.click();
+ return {b,open,reply,native,detail:b.get('handoffDetail')};
+}
+test('only the latest native handoff can publish a checklist or an error',async()=>{
+ for(const fail of [false,true]){
+  const {b,open,reply,detail}=await handoffFixture(),held=heldReply();
+  b.routes['/api/v1/handoff']=held.route;
+  const pending=open();await held.waiting;
+  assert.deepEqual(JSON.parse(b.calls.at(-1).body),{siteId:'alpha',action:'backup',type:'qemu',vmid:100});
+  b.routes['/api/v1/handoff']=()=>({...reply,action:'console',checklist:{en:['Fixture console']}});
+  await open(1);assert.match(detail.textContent,/Fixture console/);
+  held.release(fail?null:reply);await pending;
+  assert.match(detail.textContent,/Fixture console/);
+ }
+});
+test('native handoff is cleared on site or guest change, even after switching back',async()=>{
+ for(const [id,value] of [['handoffSite','beta'],['handoffGuest','qemu/999']]){
+  const {b,open,reply,detail}=await handoffFixture(),held=heldReply();
+  await open();assert.match(detail.textContent,/Fixture backup/);
+  b.change(id,value);assert.equal(detail.textContent,'');
+  b.change('handoffSite','alpha');b.change('handoffGuest','qemu/100');
+  b.routes['/api/v1/handoff']=held.route;
+  const pending=open();await held.waiting;
+  b.change(id,value);b.change('handoffSite','alpha');b.change('handoffGuest','qemu/100');
+  held.release(reply);await pending;
+  assert.equal(detail.textContent,'');
+ }
+});
+test('native handoff must still match the selected site, guest, node and offered action',async()=>{
+ for(const lost of ['site','guest','node','action','missing','snapshot']){
+  const {b,open,native,detail}=await handoffFixture(),site=b.snapshot.sites[0];
+  await open();await b.get('refresh').handlers.click();
+  assert.match(detail.textContent,/Fixture backup/);
+  if(lost==='site')site.state='stale';
+  if(lost==='guest')site.guests=[];
+  if(lost==='node')site.guests.find(g=>g.vmid===100).node='other';
+  if(lost==='action')native.shift();
+  if(lost==='missing')b.routes['/api/v1/actions']=()=>({});
+  if(lost==='snapshot')b.routes['/api/v1/snapshot']=()=>null;
+  await b.get('refresh').handlers.click();
+  assert.equal(detail.textContent,'',lost);
+ }
+});
+test('a late native handoff cannot revive after an unavailable snapshot recovers',async()=>{
+ const {b,open,reply,detail}=await handoffFixture(),held=heldReply();
+ b.routes['/api/v1/handoff']=held.route;
+ const pending=open();await held.waiting;
+ b.routes['/api/v1/snapshot']=()=>null;await b.get('refresh').handlers.click();
+ delete b.routes['/api/v1/snapshot'];await b.get('refresh').handlers.click();
+ held.release(reply);await pending;
+ assert.equal(detail.textContent,'');
+});
+test('revoked native instructions cannot return while the journal is still loading',async()=>{
+ const {b,open,reply,detail}=await handoffFixture(),held=heldReply(),journal=heldReply();
+ b.routes['/api/v1/handoff']=held.route;
+ const pending=open();await held.waiting;
+ b.routes['/api/v1/actions']=()=>({native:[]});b.routes['/api/v1/recent']=journal.route;
+ const refresh=b.get('refresh').handlers.click();await journal.waiting;
+ held.release(reply);await pending;await open();
+ assert.equal(detail.textContent,'');
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/handoff').length,1);
+ journal.release([]);await refresh;
+});
+test('a native handoff never displays a conflicting response',async()=>{
+ const {open,reply,detail}=await handoffFixture();
+ for(const [field,value] of Object.entries({siteId:'beta',type:'lxc',vmid:999,action:'console',node:'other'})){
+  const original=reply[field];reply[field]=value;await open();reply[field]=original;
+  assert.doesNotMatch(detail.textContent,/Fixture backup/,field);
+ }
+});
+test('native checklist requires a complete, matching response with readable steps',async()=>{
+ for(const key of ['siteId','mode','type','vmid','node','action','checklist']){
+  const {open,reply,detail}=await handoffFixture();
+  delete reply[key];await open();assert.match(detail.textContent,/unavailable/,key);
+ }
+ const {open,reply,detail}=await handoffFixture();
+ reply.checklist.en='bad';await open();assert.match(detail.textContent,/unavailable/);
+});
+test('site-level native handoff works without guests but guest actions require a visible guest',async()=>{
+ const {b,open,detail}=await handoffFixture();
+ b.change('handoffSite','empty');
+ b.routes['/api/v1/handoff']=()=>({siteId:'empty',action:'storage',mode:'native',checklist:{en:['Fixture storage']}});
+ await open(2);assert.match(detail.textContent,/Fixture storage/);
+ await open();
+ assert.equal(detail.textContent,'');
+ assert.deepEqual(b.calls.filter(c=>c.url==='/api/v1/handoff').map(c=>JSON.parse(c.body)),[{siteId:'empty',action:'storage'}]);
 });
 
 test('empty authorized view is not represented as a proven empty Proxmox',async()=>{
@@ -596,7 +858,7 @@ function assertConcealed(b){
 test('logout immediately conceals private content and rejects delayed inventory and details even after new login',async()=>{
  const b=browser();await b.tick();
  b.routes['/api/v1/actions']=()=>({guests:[capability('Alpha',100,['start'])],
-  creatable:[{siteId:'alpha',nodes:['Alpha-n1'],storages:['private-store'],vmids:[10000]}]});
+  native:[{action:'create'}],creatable:[{siteId:'alpha',nodes:['Alpha-n1'],storages:['private-store'],vmids:[10000]}]});
  b.routes['/api/v1/recent']=()=>[{siteId:'alpha',type:'qemu',vmid:100,state:'running',action:'start',actionId:'private-old-id'}];
  await b.get('refresh').handlers.click();
  b.get('createName').value='private-create-name';
@@ -712,8 +974,8 @@ test('obsolete refresh error and in-flight action response cannot overwrite a ne
 
 test('old action status failure or timer cannot mutate or poll a newly signed-in plan',async()=>{
  const b=browser();await b.tick();await openStartPlan(b);
- b.routes['/api/v1/execute']=()=>({actionId:'fixture-job',state:'accepted'});
- b.routes['/api/v1/action/status']=()=>({actionId:'fixture-job',state:'running'});
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/action/status']=()=>jobReply('running');
  await b.get('execute').handlers.click();await b.tick();
  assert.equal(b.timeouts.length,1);
  const firstTimer=b.timeouts.shift(),oldStatus=heldReply();b.routes['/api/v1/action/status']=oldStatus.route;
@@ -723,10 +985,11 @@ test('old action status failure or timer cannot mutate or poll a newly signed-in
  b.routes['/api/v1/session']=()=>({mode:'managed',authenticated:true,csrf:'replacement'});
  await b.get('loginForm').handlers.submit({preventDefault(){}});
  await openStartPlan(b);
- b.routes['/api/v1/execute']=()=>({actionId:'new-job',state:'accepted'});
- b.routes['/api/v1/action/status']=()=>({actionId:'new-job',state:'running'});
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/action/status']=()=>jobReply('running');
  await b.get('execute').handlers.click();await b.tick();
  const previous=b.get('actionResult').textContent;
+ assert.match(previous,/Running/);
  const calls=b.calls.length;
  oldStatus.release(null);await polling;
  assert.equal(b.get('actionResult').textContent,previous);

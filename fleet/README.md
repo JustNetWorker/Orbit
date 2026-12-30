@@ -1,10 +1,14 @@
 # Orbit Fleet · 7.2.0-beta
 
-Fleet is a separate, local multi-site dashboard. Orbit Web 6.9.1 remains independent; installing Fleet does not modify Proxmox or the native panel. The endpoint for each entry is one distinct Proxmox cluster or standalone host, not a second node in the same cluster.
+Fleet is a local multi-site dashboard independent of Orbit Web. Installing Fleet does not modify Proxmox or its native panel. Use one entry per distinct Proxmox cluster or standalone host.
 
 ## 7.2.0-beta candidate (in development)
 
 - Local VM resource what-if for a visible node, with independent measurement expiry.
+- A refresh has one 20-second window for session, inventory, permissions and recent jobs together. A timeout clears stale controls and lets you retry. It never retries a submitted action.
+- If a refresh reveals lost access, Fleet revokes the affected selection immediately, even while the job list is loading. A plan must match the requested target and parameters. A missing or mismatched job receipt gives **Unknown outcome**. Check the journal and Proxmox before retrying.
+- If a refresh loses the selected site, online node, free VMID, storage or CT template, Fleet drops the unsubmitted VM/CT creation plan. Review a new plan before confirming. Submitted jobs keep their status view.
+- Fleet shows only the latest manual Proxmox checklist. Changing the site or guest, or losing current inventory for the target, clears the checklist and discards late replies.
 - Offline `--check-config` checks local startup files without connecting to PVE, starting a collector or writing an audit journal.
 
 This is a candidate, not an announcement of a published release. Until released, use a verified edition from GitHub Releases.
@@ -39,7 +43,9 @@ This is not a placement approval, actual allocatable memory estimate or overcomm
 
 Requirements: Linux, Python 3.11+; for real polling, a maintained system curl 8+. The demo uses fictional resources and no PVE credentials or network requests to PVE.
 
-Obtain the release archive and the independently trusted published checksum. A checksum from the same untrusted download source is not proof of authenticity. In a private download directory:
+From the repository root, run `cd fleet && python3 -m orbitfleet --demo`.
+
+For a packaged release, obtain the archive and the independently trusted published checksum. A checksum from the same untrusted download source is not proof of authenticity. In a private download directory:
 
 ```sh
 grep -E '^[0-9a-f]{64}  Orbit-Fleet-7\.2\.0-beta\.zip$' SHA256SUMS | sha256sum -c
@@ -49,6 +55,8 @@ python3 -I orbit-fleet.pyz --demo
 ```
 
 Open http://127.0.0.1:8766/. Ctrl+C stops the process.
+
+In **VM capacity what-if**, select **Demo Alpha** and **alpha-n1**. Enter 2048 MiB RAM, 2 vCPUs and a 1024 MiB reserve. You should see 5120 MiB remaining. Switch to **Demo Beta** and **beta-n2** to see how Fleet handles missing measurements.
 
 ## Read-only connection
 

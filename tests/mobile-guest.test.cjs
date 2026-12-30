@@ -130,6 +130,33 @@ test('withhold navigation on changed configuration, suspended state, HA or pendi
   }
 });
 
+for(const kind of ['qemu','lxc'])test(kind+' checks current lock and template flags in pending on both reads',async()=>{
+  for(const row of [{key:'lock',value:'backup'},{key:'template',value:1}]){
+    const f=fixture(kind),proof=await f.check();
+    f.pending.push(row);
+    await assert.rejects(f.confirm(proof,'reboot'),/changed/);
+    await assert.rejects(f.check(),/changed/);
+    assert.equal(f.requests.filter(x=>x===f.permission).length,1);
+  }
+  const normal=fixture(kind);
+  normal.pending.push({key:'template',value:0});
+  assert.ok(await normal.check());
+});
+
+test('malformed reported running uptime blocks a handoff without requiring the optional field',async()=>{
+  for(const kind of ['qemu','lxc']){
+    const f=fixture(kind);
+    delete f.current.uptime;
+    const proof=await f.check();
+    f.current.uptime=-1;
+    await assert.rejects(f.confirm(proof,'reboot'),/changed/);
+    for(const value of [null,'30',1.25,Number.MAX_SAFE_INTEGER+1]){
+      f.current.uptime=value;
+      await assert.rejects(f.check(),/changed/);
+    }
+  }
+});
+
 test('refuse forged proofs, changed targets, wrong verbs and concurrent confirmations',async()=>{
   for(const action of ['start','stop','delete','reset','node','constructor','__proto__']){
     const f=fixture(), proof=await f.check();
@@ -163,6 +190,33 @@ test('a matching terminal UPID and a fresh guest observation are separate eviden
     assert.deepEqual({...result},{status:f.g.status,consistent:true});
     assert.deepEqual(f.requests,['cluster/resources',f.statusPath,'nodes/pve-a/'+type+'/101/status/current']);
     assert.doesNotMatch(JSON.stringify(result),/fixture|UPID|success|case-101|uid/);
+  }
+});
+
+test('terminal completion time, when present, must match the selected archive entry',async()=>{
+  const f=archive();
+  for(const time of [f.job.starttime-1,f.job.endtime+1,null,String(f.job.endtime)]){
+    f.terminal.endtime=time;
+    await assert.rejects(f.compare(),/changed/);
+    assert.equal(f.requests.at(-1),f.statusPath);
+  }
+  delete f.terminal.endtime;
+  assert.equal((await f.compare()).consistent,true);
+});
+
+test('archive IDs reject object coercion and still accept numeric VMIDs',()=>{
+  const {job}=archive(),parse=change=>ctx.OrbitMobile.tasks([{...job,...change}],job.node,job.endtime,job.endtime)[0];
+  for(const id of [['101'],[101],{value:'101'}])assert.throws(()=>parse({id}),/invalid/);
+  assert.equal(parse({id:101}).outcome,'ok');
+});
+
+test('only explicit task error markers count as errors and raw details stay private',()=>{
+  const {job}=archive();
+  for(const [status,outcome] of [['ERROR','error'],['ERROR: PRIVATE','error'],['TASK ERROR: PRIVATE','error'],
+    ['WARNINGS: 2','warning'],['PRIVATE','unknown'],['NOT AN ERROR: PRIVATE','unknown']]){
+    const [row]=ctx.OrbitMobile.tasks([{...job,status}],job.node,job.endtime,job.endtime);
+    assert.equal(row.outcome,outcome);
+    assert.doesNotMatch(JSON.stringify(row),/PRIVATE|fixture@|UPID/);
   }
 });
 

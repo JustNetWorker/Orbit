@@ -137,8 +137,14 @@ test('a screen reader can distinguish empty inventory, no matches and filtered r
 test('archive denial, empty archive and no visible node have distinct live messages',async t=>{
  const {api,main,open,refresh,state}=await visit(t);
  await switchEnglish(main);api.rows=[nodes[0]];api.archive=403;await open('tasks');
- assert.match(await live(main),/Task archive unavailable/);
+ assert.match(await live(main),/Task archive unavailable.*Access denied/);
  assert.doesNotMatch(await main.textContent(),/another visible node|No visible archive entries/);
+ api.archive=503;await refresh.click();await state('fresh');
+ assert.match(await live(main),/Task archive unavailable.*Refresh later/);
+ assert.doesNotMatch(await live(main),/Access denied|No visible archive entries/);
+ api.archive=401;await refresh.click();await state('denied');
+ assert.equal(await main.getByRole('combobox').count(),0);
+ assert.doesNotMatch(await main.textContent(),/alpha|beta|First guest/);
  api.archive=200;await refresh.click();await state('fresh');
  assert.match(await live(main),/No visible archive entries/);
  const count=api.requests.length;api.rows=[];await refresh.click();await state('fresh');

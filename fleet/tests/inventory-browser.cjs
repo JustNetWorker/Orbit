@@ -23,7 +23,7 @@ module.exports=async function inventoryBrowser(browser){
      case '/api/v1/snapshot':return r.fulfill({json:snapshot});
      case '/api/v1/actions':return r.fulfill({json:{guests:[capability('Alpha',100,['start']),capability('Beta',100,['shutdown'],'lxc'),capability('Cached',100,['start'])]}});
      case '/api/v1/recent':return r.fulfill({json:[]});
-     case '/api/v1/plan':return r.fulfill({json:{planId:'test-plan',action:'start',type:'qemu',vmid:100,node:'Alpha-n1',confirmation:'START alpha qemu/100',before:'stopped',after:'running'}});
+     case '/api/v1/plan':return r.fulfill({json:{planId:'test-plan',siteId:'alpha',action:'start',type:'qemu',vmid:100,node:'Alpha-n1',confirmation:'START alpha qemu/100',before:'stopped',after:'running'}});
      default:bad.push(url.pathname);return r.abort();
     }
    });

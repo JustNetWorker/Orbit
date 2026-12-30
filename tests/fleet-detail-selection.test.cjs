@@ -26,7 +26,7 @@ async function fixture(){
   api.set('/api/v1/actions',()=>({}));
   api.set('/api/v1/recent',()=>[]);
   const ctx=vm.createContext({document:{getElementById:byId,createElement:()=>new Element(),
-    documentElement:new Element()},window:{},setInterval:()=>{},
+    documentElement:new Element()},window:{},setInterval:()=>{},setTimeout,clearTimeout,performance,AbortController,
     fetch:async route=>{const value=await api.get(route)();return {ok:value!==null,json:async()=>value};}});
   const run=code=>vm.runInContext(code,ctx);
   for(const name of ['locale.js','fleet.js'])run(fs.readFileSync(path.join(assets,name),'utf8'));
@@ -64,3 +64,18 @@ for(const scenario of ['stale','removed']){
    assert.equal(f.byId('inventoryRows').text,'');
  });
 }
+test('a narrowing snapshot revokes details before capabilities arrive',async()=>{
+ const f=await fixture(),held=deferred(),actions=deferred(),seen=deferred();
+ let reads=0;
+ f.api.set('/api/v1/configuration',()=>{reads++;return held.promise;});
+ const pending=f.select('guest');
+ f.api.set('/api/v1/snapshot',()=>({sites:[{...f.site,guests:[]}],totals:{}}));
+ f.api.set('/api/v1/actions',()=>{seen.resolve();return actions.promise;});
+ const refresh=f.refresh();await seen.promise;
+ try{
+  held.resolve({name:'OLD'});await pending;await f.select('guest');
+  assert.equal(reads,1);
+  assert.equal(f.byId('inventory').hidden,true);
+  assert.equal(f.byId('inventoryRows').text,'');
+ }finally{actions.resolve({});await refresh;}
+});

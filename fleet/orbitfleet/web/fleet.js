@@ -3,11 +3,12 @@ const $=id=>document.getElementById(id);
 let lang='en',session=null,snap=null,caps={},plan=null,active=null,dispatching=false,recent=[];
 let authEpoch=0,refreshing=null,authChanging=false,logoutLocked=false,logoutNotice='';
 const inspectionChoices=new Map();
-let currentInspection=null,planEpoch=0,planSubmitted=false,guestPlanTarget=null;
+let currentHandoff=null,pendingScope=null;
+let currentInspection=null,planEpoch=0,planSubmitted=false,planTarget=null;
 let guestBookmark=null,bookmarkFeedback='';
 let reportReady=false,reportPreview=null;
 let capacityTiming=null,capacityTimer=null,capacityRevision=0;
-const capacityFreshnessMs=65000;
+const capacityFreshnessMs=65000,refreshIntervalMs=20000;
 const t=k=>window.fleetWords[lang][k]||String(k);
 function el(tag,txt='',cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=txt;return e;}
 function pct(x){return typeof x==='number'&&Number.isFinite(x)?(x*100).toFixed(1)+'%':'—';}
@@ -17,10 +18,10 @@ function siteDisplayLabel(site){
  if(!site)return '';
  return (snap?.sites||[]).some(s=>s.id!==site.id&&s.label===site.label)?site.label+' · '+site.id:site.label;
 }
-async function request(path,data,auth=session){
+async function request(path,data,auth=session,signal){
  const headers={'X-Orbit-Fleet':'1'};
  if(data!==undefined){headers['Content-Type']='application/json';if(auth?.csrf)headers['X-Orbit-CSRF']=auth.csrf;}
- const r=await fetch(path,{method:data===undefined?'GET':'POST',headers,body:data===undefined?undefined:JSON.stringify(data),credentials:'same-origin',cache:'no-store'});
+ const r=await fetch(path,{method:data===undefined?'GET':'POST',headers,body:data===undefined?undefined:JSON.stringify(data),credentials:'same-origin',cache:'no-store',signal});
  if(!r.ok){
   const error=Object.assign(Error('request'),{status:r.status});
   if(path==='/api/v1/inspect'&&data?.kind==='storage'){
@@ -41,19 +42,20 @@ function labels(){
  $('lang').textContent=lang==='en'?'RU':'EN';$('typeFilter').options[0].textContent=t('allTypes');$('statusFilter').options[0].textContent=t('allStatuses');for(const opt of $('statusFilter').options)if(opt.value)opt.textContent=t(opt.value);
  for(const opt of $('sortGuests').options)opt.textContent=t(opt.value==='name'?'sortGuestName':'sortGuestId');
 }
-const nativeActions=['create','clone','config','snapshot','backup','restore','migration','network','storage','node-health','node-services','node-updates','node-reboot','delete','console'];
+const nativeActions=['create','clone','config','snapshot','backup','restore','migration','network','storage','node-health','node-services','node-updates','node-reboot','delete','console'].map(action=>({action,reason:'native_required'}));
 function support(){
  const box=$('supportItems');box.replaceChildren();
- const native=caps.native||nativeActions.map(action=>({action,reason:'native_required'}));
+ const live=session?.mode==='managed';
+ const native=Array.isArray(caps.native)?caps.native:live?[]:nativeActions;
  for(const a of ['power','snapshot-create','config-update','create-vm','ct-create','clone-vm','ct-clone','migration-vm','network-stage']){const row=el('div','','support-row');row.append(el('span',t(a)),el('span',t('directMode'),'badge'));box.append(row);}
  const inv=el('div','','support-row');inv.append(el('span',t('nodeInventory')),el('span',t('readScope'),'badge'));box.append(inv);
  const sel=$('handoffSite'),guestSel=$('handoffGuest'),prev=sel.value,prevGuest=guestSel.value;
- const live=session?.mode==='managed';
  $('handoffSelector').hidden=!live;
  sel.replaceChildren();
  for(const site of snap.sites||[]){const o=el('option',siteDisplayLabel(site));o.value=site.id;sel.append(o);}
  if(Array.from(sel.options).some(o=>o.value===prev))sel.value=prev;
  populateGuest(prevGuest);
+ if(currentHandoff&&!handoffVisible(currentHandoff))clearHandoff();
  for (const item of native) {
    const label=item.action==='network'?'nativeNetwork':item.action==='storage'?'nativeStorage':item.action;
    const row=el('div','','support-row');row.append(el('span',t(label)));
@@ -67,34 +69,55 @@ function populateGuest(previous=''){
  for(const g of source?.guests||[]){const o=el('option',g.type+'/'+g.vmid+' · '+g.name);o.value=g.type+'/'+g.vmid;gs.append(o);}
  if(Array.from(gs.options).some(o=>o.value===previous))gs.value=previous;
 }
-async function handoff(action){
- if(!session?.authenticated||session.mode!=='managed')return;const epoch=authEpoch;
- const body={siteId:$('handoffSite').value,action};
+function clearHandoff(){
+ currentHandoff=null;$('handoffDetail').replaceChildren();
+}
+function handoffTarget(action,inventory=snap,permissions=caps){
+ const site=inventory?.sites?.find(s=>s.id===$('handoffSite').value&&s.state==='fresh');
+ if(!site||!Array.isArray(permissions.native)||!permissions.native.some(item=>item.action===action))return;
+ const target={siteId:site.id,action};
  if(['clone','config','snapshot','backup','migration','delete','console'].includes(action)){
-  const [type,vmid]=$('handoffGuest').value.split('/');body.type=type;body.vmid=Number(vmid);
+  const guest=site.guests?.find(g=>g.type+'/'+g.vmid===$('handoffGuest').value);
+  if(!guest?.node||!Number.isSafeInteger(guest.vmid))return;
+  Object.assign(target,{type:guest.type,vmid:guest.vmid,node:guest.node});
  }
+ return target;
+}
+function handoffVisible(target){
+ return inScope((inventory,permissions)=>matchesTarget(handoffTarget(target.action,inventory,permissions),target));
+}
+async function handoff(action){
+ if(!session?.authenticated||session.mode!=='managed')return;
+ const epoch=authEpoch,selected=currentHandoff=handoffTarget(action);
+ if(!selected||!handoffVisible(selected)){clearHandoff();return;}
+ const {node,...body}=selected; // Node binds the selection locally. The collector resolves it independently.
  const detail=$('handoffDetail');detail.replaceChildren(el('p',t('wait')));
  try{
-  const result=await request('/api/v1/handoff',body);if(epoch!==authEpoch)return;
-  detail.replaceChildren(el('h3',t('nativeRequired')));for(const line of result.checklist[lang]||[])detail.append(el('p',line));
+  const result=await request('/api/v1/handoff',body);
+  if(epoch!==authEpoch||currentHandoff!==selected)return;
+  if(!handoffVisible(selected)){clearHandoff();return;}
+  const lines=result?.checklist?.[lang];
+  if(result?.mode!=='native'||!matchesTarget(result,selected)||!Array.isArray(lines)||!lines.length||
+     !lines.every(line=>typeof line==='string'&&line.trim()))throw Error('handoff');
+  detail.replaceChildren(el('h3',t('nativeRequired')));for(const line of lines)detail.append(el('p',line));
   detail.scrollIntoView();
- }catch{if(epoch===authEpoch)detail.replaceChildren(el('p',t('error')));}
+ }catch{if(epoch===authEpoch&&currentHandoff===selected)detail.replaceChildren(el('p',t('error')));}
 }
 function clearInspection(){
  currentInspection=null;$('inventory').hidden=true;$('inventoryDetail').textContent='';$('inventoryRows').replaceChildren();
 }
-function reconcileInspection(){
- const selected=currentInspection;
- if(!selected)return;
- const site=snap?.sites?.find(s=>s.id===selected.siteId&&s.state==='fresh');
- const visible=selected.type==='node'
-  ?site?.nodes?.some(n=>n.node===selected.node&&n.status==='online')
-  :site?.guests?.some(g=>g.type===selected.type&&g.vmid===selected.vmid&&g.node===selected.node);
- if(!visible)clearInspection();
+function inspectionVisible(selected){
+ return inScope(inventory=>{
+  const site=inventory?.sites?.find(s=>s.id===selected.siteId&&s.state==='fresh');
+  return selected.type==='node'
+   ?site?.nodes?.some(n=>n.node===selected.node&&n.status==='online')
+   :site?.guests?.some(g=>g.type===selected.type&&g.vmid===selected.vmid&&g.node===selected.node);
+ });
 }
 async function guestConfig(site,guest){
  if(!session?.authenticated||session.mode!=='managed')return;
  const selected=currentInspection={siteId:site.id,node:guest.node,type:guest.type,vmid:guest.vmid};
+ if(!inspectionVisible(selected)){clearInspection();return;}
  const panel=$('inventory'),box=$('inventoryRows');panel.hidden=false;
  $('inventoryDetail').textContent=siteDisplayLabel(site)+' / '+guest.type+'/'+guest.vmid+' • '+t('configRead');box.replaceChildren(el('p',t('wait')));panel.scrollIntoView();
  try{
@@ -114,6 +137,7 @@ async function guestConfig(site,guest){
 async function inspectNode(site,node,kind){
  if(!session?.authenticated||session.mode!=='managed')return;
  const selected=currentInspection={siteId:site.id,node:node.node,type:'node'};
+ if(!inspectionVisible(selected)){clearInspection();return;}
  const panel=$('inventory'),box=$('inventoryRows');panel.hidden=false;
  $('inventoryDetail').textContent=siteDisplayLabel(site)+' / '+node.node+' • '+t(kind);box.replaceChildren(el('p',t('wait')));panel.scrollIntoView();
  try{
@@ -250,7 +274,7 @@ function validCapacityTime(value){
 // Server timestamp age uses the collector's own clock; elapsed request/browser time
 // uses only local clock deltas. A wall delta catches suspension on platforms where
 // performance.now() pauses. Neither clock is ever compared to a foreign clock.
-function capacityClock(){
+function readClock(){
  return {mono:typeof performance==='undefined'?NaN:performance.now(),wall:Date.now()};
 }
 function capacityRemaining(site){
@@ -263,7 +287,7 @@ function capacityRemaining(site){
  // Both ages must be valid; choosing the larger age can only shorten the deadline.
  const monotonicAge=site.observationAgeMs;
  if(!Number.isSafeInteger(monotonicAge)||monotonicAge<0||monotonicAge>capacityFreshnessMs)return null;
- const now=capacityClock(),clock=capacityTiming;
+ const now=readClock(),clock=capacityTiming;
  if(!Number.isFinite(now.mono)||!Number.isFinite(now.wall)||!Number.isFinite(clock.start.mono)||!Number.isFinite(clock.start.wall)||
     now.mono<clock.last.mono||now.wall<clock.last.wall){clock.invalid=true;return null;}
  clock.elapsed=Math.max(clock.elapsed,now.mono-clock.start.mono,now.wall-clock.start.wall);
@@ -411,20 +435,44 @@ function render(){
 }
 // A change of authentication context invalidates pending requests as well as their DOM.
 function discardSession(){
- authEpoch++;session=null;snap=null;caps={};recent=[];dispatching=false;
+ authEpoch++;session=null;snap=null;caps={};recent=[];dispatching=false;pendingScope=null;
  $('content').hidden=true;$('logout').hidden=true;
- clearPrivateView();clearPlanner();setReportReady(false);clearInspection();clearPlan();inspectionChoices.clear();
- for(const id of ['sites','metrics','supportItems','recentRows','handoffDetail','handoffSite','handoffGuest','siteFilter','createType','createSite','createNode','createStorage','createId','createTemplate'])$(id).replaceChildren();
+ clearPrivateView();clearPlanner();setReportReady(false);clearInspection();clearHandoff();clearPlan();inspectionChoices.clear();
+ for(const id of ['sites','metrics','supportItems','recentRows','handoffSite','handoffGuest','siteFilter','createType','createSite','createNode','createStorage','createId','createTemplate'])$(id).replaceChildren();
  for(const id of ['matchCount','planDetail','confirmationText','actionResult'])$(id).textContent='';
  for(const id of ['recent','handoffSelector','createPanel'])$(id).hidden=true;
  $('createName').value='';$('createCores').value='2';$('createMemory').value='2048';$('createDisk').value='16';
  $('cancel').disabled=false;
 }
+// A partial refresh can revoke a selection immediately. Only a complete
+// refresh can publish a new inventory or grant a new control.
+function inScope(check){
+ return check(snap,caps)&&(!pendingScope||check(pendingScope.inventory,pendingScope.permissions));
+}
+function restrictSelections(inventory,permissions){
+ pendingScope={inventory,permissions};
+ if(currentInspection&&!inspectionVisible(currentInspection))clearInspection();
+ if(currentHandoff&&!handoffVisible(currentHandoff))clearHandoff();
+ if(planTarget&&!planSubmitted&&!planVisible(planTarget))clearPlan();
+}
 async function refresh(){
  if(authChanging||logoutLocked||refreshing===authEpoch)return;
  let epoch=authEpoch,previousSnap=snap;refreshing=epoch;
+ // Share one polling interval across the entire read. A suspended tab can
+ // receive a response before its delayed timeout callback runs.
+ const start=readClock(),controller=new AbortController();
+ let last=start,timer;
+ const timeout=new Promise((_,reject)=>{
+  timer=setTimeout(()=>{controller.abort();reject(Error('timeout'));},refreshIntervalMs);
+ });
+ async function read(path){
+  const value=await Promise.race([request(path,undefined,session,controller.signal),timeout]);
+  const now=readClock(),age=Math.max(now.mono-start.mono,now.wall-start.wall);
+  if(!(age<refreshIntervalMs)||now.mono<last.mono||now.wall<last.wall)throw Error('timeout');
+  last=now;return value;
+ }
  try{
-  const nextSession=await request('/api/v1/session');if(epoch!==authEpoch)return;
+  const nextSession=await read('/api/v1/session');if(epoch!==authEpoch)return;
   if(!nextSession.authenticated||(session?.authenticated&&(session.mode!==nextSession.mode||session.csrf!==nextSession.csrf))){
    discardSession();epoch=authEpoch;refreshing=epoch;previousSnap=null;
   }
@@ -432,16 +480,18 @@ async function refresh(){
   $('notice').textContent=t(session.mode==='managed'?'noticeManaged':session.mode==='demo'?'noticeDemo':'noticeRead');
   if(session.authenticated){
    // Publish a coherent UI view only after all collector responses arrive in this auth epoch.
-   const capacityStart=capacityClock();
-   const nextSnap=await request('/api/v1/snapshot');if(epoch!==authEpoch)return;
-   const nextCaps=await request('/api/v1/actions');if(epoch!==authEpoch)return;
-   const nextRecent=session.mode==='managed'?await request('/api/v1/recent'):[];if(epoch!==authEpoch)return;
+   const capacityStart=readClock();
+   const nextSnap=await read('/api/v1/snapshot');if(epoch!==authEpoch)return;
+   restrictSelections(nextSnap,caps);
+   const nextCaps=await read('/api/v1/actions');if(epoch!==authEpoch)return;
+   restrictSelections(nextSnap,nextCaps);
+   const nextRecent=session.mode==='managed'?await read('/api/v1/recent'):[];if(epoch!==authEpoch)return;
    capacityTiming={epoch,start:capacityStart,last:capacityStart,elapsed:0,invalid:false};
-   snap=nextSnap;caps=nextCaps;recent=nextRecent;reconcileInspection();reconcileGuestPlan();render();renderComparison();setReportReady(true);$('content').hidden=false;
+   pendingScope=null;snap=nextSnap;caps=nextCaps;recent=nextRecent;render();renderComparison();setReportReady(true);$('content').hidden=false;
   }
  }catch(err){
   if(epoch!==authEpoch)return;
-  capacityTiming=null;cancelCapacityExpiry();setReportReady(false);clearInspection();
+  pendingScope=null;capacityTiming=null;cancelCapacityExpiry();setReportReady(false);clearInspection();
   if(err.status===401&&session?.mode==='managed'){
    // Session expired. Accepted jobs remain on the collector's owner journal;
    // hide private controls and recover their readback after re-authentication.
@@ -458,7 +508,7 @@ async function refresh(){
    caps={};recent=[];render();renderComparison();$('content').hidden=false;
   }
   $('notice').textContent=t('refreshUnavailable');
- }finally{if(refreshing===epoch)refreshing=null;}
+ }finally{clearTimeout(timer);if(refreshing===epoch)refreshing=null;}
 }
 function setOptions(select,values){
  const prev=select.value;select.replaceChildren();
@@ -473,7 +523,7 @@ function renderCreate(){
  if(panel.hidden)return;
  setOptions($('createType'),types);renderCreateSites();
 }
-function createCapabilities(){return $('createType').value==='lxc'?(caps.ctCreatable||[]):(caps.creatable||[]);}
+function createCapabilities(type=$('createType').value,permissions=caps){return type==='lxc'?(permissions.ctCreatable||[]):(permissions.creatable||[]);}
 function renderCreateSites(){
  const isCt=$('createType').value==='lxc';
  $('createTitle').textContent=t(isCt?'ct-create':'create-vm');$('createHint').textContent=t(isCt?'createCtHint':'createHint');
@@ -489,8 +539,49 @@ async function createVM(event){
  const isCt=$('createType').value==='lxc';
  const spec={siteId:$('createSite').value,type:isCt?'lxc':'qemu',vmid:Number($('createId').value),action:isCt?'ct-create':'create-vm',options:{node:$('createNode').value,storage:$('createStorage').value,cores:Number($('createCores').value),memory:Number($('createMemory').value),diskGiB:Number($('createDisk').value)}};
  if(isCt){spec.options.hostname=$('createName').value;spec.options.template=$('createTemplate').value;}else spec.options.name=$('createName').value;
- const epoch=++planEpoch;guestPlanTarget=null;
- try{const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;plan=candidate;showPlan(siteDisplayLabel(snap.sites.find(s=>s.id===spec.siteId))||spec.siteId);}catch(err){if(epoch===planEpoch)$('notice').textContent=t(err.identityUnavailable?'identityIncomplete':'error');}
+ if(!planVisible(spec))return;
+ const epoch=++planEpoch;planTarget=spec;
+ try{
+  const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;
+  if(!planVisible(spec)){clearPlan();return;}
+  if(!matchesPlan(candidate,spec)){clearPlan();$('notice').textContent=t('error');return;}
+  plan=candidate;showPlan(siteDisplayLabel(snap.sites.find(s=>s.id===spec.siteId)));
+ }catch(err){if(epoch===planEpoch)$('notice').textContent=t(err.identityUnavailable?'identityIncomplete':'error');}
+}
+function matchesTarget(result,target){
+ return ['siteId','action','type','vmid','node'].every(k=>result?.[k]===target[k]);
+}
+// Compare the collector's preview with the original request. Never fill in
+// missing response fields or supply the confirmation on the user's behalf.
+function matchesPlan(candidate,target){
+ const {action,siteId,type,vmid,options}=target,creating=action==='create-vm'||action==='ct-create';
+ const before=creating?'absent':target.status,after=['start','reboot'].includes(action)?'running':'stopped';
+ if(!matchesTarget(candidate,creating?{...target,node:options.node}:target)||
+    typeof candidate.planId!=='string'||!candidate.planId.trim()||candidate.before!==before||candidate.after!==after)return false;
+ let text=action.toUpperCase()+' '+siteId+' '+type+'/'+vmid;
+ if(action==='snapshot-create')text+=' '+options.name;
+ else if(options){
+  for(const key of Object.keys(options).sort()){
+   if(candidate.afterConfig?.[key]!==options[key])return false;
+   text+=' '+key+'='+options[key];
+  }
+  if(action==='network-stage'){
+   if(candidate.bridge!==options.bridge||candidate.afterConfig.linkDown!==true||candidate.afterConfig.firewall!==true)return false;
+   text+=' link_down=1 firewall=1';
+  }
+  if(action==='migration-vm'&&candidate.target!==options.target)return false;
+  if(action==='config-update'&&!['cores','memory'].every(key=>{
+   const previous=candidate.beforeConfig?.[key];
+   return Number.isSafeInteger(previous)&&previous>0&&candidate.afterConfig?.[key]===(options[key]??previous);
+  }))return false;
+  if(action==='clone-vm'||action==='ct-clone'){
+   const dest=candidate.destination;
+   if(dest?.type!==type||dest.vmid!==options.newid||dest.node!==options.node||dest.storage!==options.storage||dest.status!=='stopped')return false;
+  }
+  if(creating&&(candidate.storage!==options.storage||candidate.diskGiB!==options.diskGiB||
+     Object.keys(candidate.afterConfig).length!==Object.keys(options).length))return false;
+ }
+ return candidate.confirmation===text;
 }
 function showPlan(label){
  planSubmitted=false;
@@ -498,20 +589,35 @@ function showPlan(label){
  $('confirmationText').textContent=plan.confirmation;$('confirmation').value='';$('execute').disabled=false;$('execute').hidden=false;$('confirmationText').hidden=false;$('confirmation').hidden=false;$('confirmLabel').hidden=false;$('actionResult').textContent='';
  $('plan').scrollIntoView();$('confirmation').focus();
 }
-// Bind a pending guest plan to the visible source and selected capability.
-function guestPlanVisible(target){
- const site=snap?.sites?.find(s=>s.id===target.siteId&&s.state==='fresh');
- return site?.guests?.some(g=>g.type===target.type&&g.vmid===target.vmid&&g.node===target.node)
-  && caps.guests?.some(g=>g.siteId===target.siteId&&g.type===target.type&&g.vmid===target.vmid&&g.actions?.includes(target.action));
+// Validate the original request, never replacement choices selected by a refresh.
+function planVisible(target){
+ return inScope((inventory,permissions)=>planInScope(target,inventory,permissions));
 }
-function reconcileGuestPlan(){
- if(guestPlanTarget&&!planSubmitted&&!guestPlanVisible(guestPlanTarget))clearPlan();
+function planInScope(target,inventory,permissions){
+ const site=inventory?.sites?.find(s=>s.id===target.siteId&&s.state==='fresh');
+ if(target.action==='create-vm'||target.action==='ct-create'){
+  const {node,storage,template}=target.options||{};
+  const has=(values,value)=>Array.isArray(values)&&values.includes(value);
+  return site?.nodes?.some(n=>n.node===node&&n.status==='online')
+   && Array.isArray(site.guests)&&!site.guests.some(g=>g.vmid===target.vmid)
+   && createCapabilities(target.type,permissions).some(c=>c.siteId===target.siteId&&has(c.vmids,target.vmid)
+    && has(c.nodes,node)&&has(c.storages,storage)&&(target.type!=='lxc'||has(c.templates,template)));
+ }
+ if(target.status!==(['shutdown','reboot'].includes(target.action)?'running':'stopped'))return false;
+ const grant=permissions.guests?.find(g=>g.siteId===target.siteId&&g.type===target.type&&g.vmid===target.vmid);
+ if(!Array.isArray(grant?.actions)||!grant.actions.includes(target.action)||
+    !site?.guests?.some(g=>g.type===target.type&&g.vmid===target.vmid&&g.node===target.node&&g.status===target.status))return false;
+ const options=target.options;
+ if(options&&target.action==='migration-vm')return site.nodes?.some(n=>n.node===options.target&&n.status==='online');
+ if(options&&target.action==='network-stage')return Array.isArray(grant.networkBridges)&&grant.networkBridges.includes(options.bridge);
+ if(options?.newid!==undefined)return !site.guests.some(g=>g.vmid===options.newid);
+ return true;
 }
 async function prepare(site,guest,action){
  if(!session?.authenticated||session.mode!=='managed'||plan||active)return;
- const target={siteId:site.id,type:guest.type,vmid:guest.vmid,node:guest.node,action};
- if(!guestPlanVisible(target))return;
- const epoch=++planEpoch;guestPlanTarget=target;
+ const target={siteId:site.id,type:guest.type,vmid:guest.vmid,node:guest.node,status:guest.status,action};
+ if(!planVisible(target))return;
+ const epoch=++planEpoch;planTarget=target;
  try{
  const spec={siteId:site.id,type:guest.type,vmid:guest.vmid,action};
  if(action==='snapshot-create'){const name=prompt(t('snapshotName'));if(name===null)return;spec.options={name};}
@@ -532,39 +638,52 @@ async function prepare(site,guest,action){
  spec.options={target};
  }
  if(action==='config-update'){const cores=prompt(t('cores'));if(cores===null)return;const memory=prompt(t('memory'));if(memory===null)return;spec.options={};if(cores)spec.options.cores=Number(cores);if(memory)spec.options.memory=Number(memory);}
+ target.options=spec.options;
+ if(!planVisible(target)){clearPlan();return;}
  const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;
- if(!guestPlanVisible(target)){clearPlan();return;}
+ if(!planVisible(target)){clearPlan();return;}
+ if(!matchesPlan(candidate,target)){clearPlan();$('notice').textContent=t('error');return;}
  plan=candidate;
  showPlan(siteDisplayLabel(site));
  }catch(err){if(epoch===planEpoch)$('notice').textContent=t(err.identityUnavailable?'identityIncomplete':'error');}
 }
-function clearPlan(){planEpoch++;planSubmitted=false;guestPlanTarget=null;plan=null;active=null;$('plan').hidden=true;$('confirmation').value='';
+function clearPlan(){planEpoch++;planSubmitted=false;planTarget=null;plan=null;active=null;$('plan').hidden=true;$('confirmation').value='';
  for(const id of ['planDetail','confirmationText','actionResult'])$(id).textContent='';
+}
+function checkedJob(result,submitted){
+ if(result?.actionId!==submitted.planId||!['siteId','type','vmid','action'].every(k=>result[k]===submitted[k])||
+    !['dispatching','accepted','running','succeeded','failed','unknown'].includes(result.state))throw Error('job');
+ return result;
 }
 async function execute(){
  if(!plan||$('confirmation').value!==plan.confirmation||active||dispatching||planSubmitted||!session?.authenticated)return;
- if(guestPlanTarget&&!guestPlanVisible(guestPlanTarget)){clearPlan();return;}
+ if(!planTarget||!planVisible(planTarget)){clearPlan();return;}
  const submittedPlan=plan,epoch=authEpoch;planSubmitted=true;
  $('execute').disabled=true;dispatching=true;$('cancel').disabled=true; $('actionResult').textContent=t('wait');
  try{
   const result=await request('/api/v1/execute',{planId:submittedPlan.planId,confirmation:$('confirmation').value});
-  if(epoch!==authEpoch||plan!==submittedPlan)return;active=result;
+  if(epoch!==authEpoch||plan!==submittedPlan)return;
   $('execute').hidden=true;$('confirmationText').hidden=true;$('confirmation').hidden=true;$('confirmLabel').hidden=true;
-  await pollAction(epoch,active?.actionId);
+  active=checkedJob(result,submittedPlan);
+  await pollAction(epoch,submittedPlan);
  }catch{if(epoch===authEpoch&&plan===submittedPlan){$('actionResult').textContent=t('actionUnknown');$('execute').hidden=true;}}finally{if(epoch===authEpoch){dispatching=false;$('cancel').disabled=false;refresh();}}
 }
-async function pollAction(epoch,id){
- const current=()=>epoch===authEpoch&&session?.authenticated&&active?.actionId===id;
- if(!id||!current())return;
+async function pollAction(epoch,submitted){
+ const id=submitted.planId;
+ const current=()=>epoch===authEpoch&&session?.authenticated&&plan===submitted&&active?.actionId===id;
+ if(!current())return;
  try{
- const result=await request('/api/v1/action/status',{actionId:id});if(!current())return;active=result;
+ const result=await request('/api/v1/action/status',{actionId:id});if(!current())return;
+ active=checkedJob(result,submitted);
  $('actionResult').textContent=t(active.state==='unknown'?'actionUnknown':active.state);
- if(['accepted','running','dispatching'].includes(active.state))setTimeout(()=>pollAction(epoch,id),2000);
+ if(['accepted','running','dispatching'].includes(active.state))setTimeout(()=>pollAction(epoch,submitted),2000);
  }catch{if(current())$('actionResult').textContent=t('actionUnknown');}
 }
 $('createType').addEventListener('change',renderCreateSites);$('createSite').addEventListener('change',renderCreateOptions);$('createForm').addEventListener('submit',createVM);
 $('lang').addEventListener('click',()=>{lang=lang==='en'?'ru':'en';labels();refresh();render();renderComparison();});
-$('refresh').addEventListener('click',refresh);$('siteFilter').addEventListener('change',render);$('typeFilter').addEventListener('change',render);$('statusFilter').addEventListener('change',render);$('sortGuests').addEventListener('change',render);$('clearFilters').addEventListener('click',resetGuestFilters);$('handoffSite').addEventListener('change',()=>populateGuest());$('search').addEventListener('input',render);
+$('refresh').addEventListener('click',refresh);$('siteFilter').addEventListener('change',render);$('typeFilter').addEventListener('change',render);$('statusFilter').addEventListener('change',render);$('sortGuests').addEventListener('change',render);$('clearFilters').addEventListener('click',resetGuestFilters);$('search').addEventListener('input',render);
+$('handoffSite').addEventListener('change',()=>{clearHandoff();populateGuest();});
+$('handoffGuest').addEventListener('change',clearHandoff);
 $('loginForm').addEventListener('submit',async e=>{
  e.preventDefault();if(authChanging||session?.authenticated)return;
  const password=$('password').value;$('password').value='';authChanging=true;$('loginButton').disabled=true;
@@ -599,4 +718,4 @@ for(const id of ['capacityRam','capacityCores','capacityReserve'])$(id).addEvent
 $('siteComparison').addEventListener('toggle',renderComparison);
 $('previewReport').addEventListener('click',previewSummary);$('copyReport').addEventListener('click',copySummary);$('closeReport').addEventListener('click',closeSummary);
 $('execute').addEventListener('click',execute);$('cancel').addEventListener('click',()=>{if(!dispatching){clearPlan();refresh();}});
-labels();refresh();setInterval(refresh,20000);
+labels();refresh();setInterval(refresh,refreshIntervalMs);

@@ -16,7 +16,8 @@ after(async()=>{await browser?.close()});
 function data(type,status){
   const node={type:'node',id:'node/east',node:'east',status:'online'};
   const g={node:'east',type,vmid:101,id:type+'/101',name:'case-101',status,uid:'b'.repeat(20),rtime:1700000000000};
-  const key=type==='qemu'?'name':'hostname',meta='uid='+g.uid+',rtime='+g.rtime;
+  const key=type==='qemu'?'name':'hostname';
+  const meta=(type==='qemu'?'creation-qemu=10.1.2,':'')+'ctime=1690000000,rtime='+g.rtime+',uid='+g.uid;
   const root='nodes/east/'+type+'/101/';
   const acl='access/permissions?path=%2Fvms%2F101';
   const rights={'VM.PowerMgmt':0,'VM.Audit':1};
@@ -104,7 +105,7 @@ async function clean(page){
   for(const options of result.requests)assert.deepEqual(options,['GET','same-origin','same-origin','no-store','error',false,false]);
 }
 for(const type of ['qemu','lxc'])for(const action of ['start','shutdown','reboot']){
-  test(type+' '+action+' checks twice and opens exactly the named PVE guest without an action',async t=>{
+  test('PVE 9.3+ identity: '+type+' '+action+' checks twice and opens exactly the named PVE guest without an action',async t=>{
     const f=await visit(t,{type,status:action==='start'?'stopped':'running'});
     const {api,page,main,open,dialog,trigger,cancel,confirm,intent}=f;
     await open();
@@ -136,6 +137,39 @@ for(const type of ['qemu','lxc'])for(const action of ['start','shutdown','reboot
   });
 }
 
+test('a browser without modal dialogs explains the native fallback for eligible guests',async t=>{
+  const f=await visit(t);
+  await f.page.addInitScript(()=>Object.defineProperty(window,'HTMLDialogElement',{value:undefined}));
+  await f.page.reload();await f.state('fresh');await f.open();
+  assert.equal(await f.main.locator('[data-guest-check]').count(),0);
+  assert.match(await f.main.innerText(),/браузер.*Proxmox ↗/i);
+  assert.equal(await f.main.getByRole('link').getAttribute('href'),'/');
+  assert.ok(f.api.calls.every(path=>path==='cluster/resources'));
+});
+
+for(const type of ['qemu','lxc']){
+  test('PVE 9.2.x or untouched '+type+' without identity keeps inventory and opens only the native root',async t=>{
+    const f=await visit(t,{type,setup:api=>{
+      for(const row of api.rows)if(row.vmid){delete row.uid;delete row.rtime;}
+    }});
+    await f.open();
+    assert.equal(await f.main.locator('[data-mobile-guest]').count(),2);
+    assert.equal(await f.main.locator('[data-guest-check]').count(),0);
+    const native=f.context.waitForEvent('page',{timeout:3500});
+    await f.main.getByRole('link').click();
+    const popup=await native;await popup.waitForURL(origin+'/');
+    assert.deepEqual(f.api.native,['']);
+    assert.deepEqual(f.api.calls,['cluster/resources','cluster/resources']);
+  });
+  test('PVE 9.3+ '+type+' with missing rtime cannot borrow another visible registration',async t=>{
+    const f=await visit(t,{type,setup:api=>{delete api.g.rtime;}});
+    await f.open();
+    assert.equal(await f.trigger.count(),0);
+    assert.equal(await f.main.locator('[data-guest-check]').count(),1);
+    assert.match(await f.main.innerText(),/Без подтверждённой регистрации/);
+    assert.deepEqual(f.api.calls,['cluster/resources','cluster/resources']);
+  });
+}
 test('omitted registration stays readable without speculative permissions or guessed links', async t=>{
   const {api,main,open}=await visit(t,{setup:api=>api.rows.filter(r=>r.vmid).forEach(r=>delete r.uid)});
   await open();
@@ -150,6 +184,7 @@ for(const [change,mutate,state] of [
   ['restored before checking',a=>a.g.rtime++,'changed'],
   ['restored at confirmation',a=>a.g.uid='d'.repeat(20),'changed'],
   ['configuration changed',a=>a.cfg.digest='e'.repeat(40),'changed'],
+  ['lock visible only in pending',a=>a.replies[a.root+'pending'].push({key:'lock',value:'backup'}),'changed'],
   ['rights revoked',a=>delete a.rights['VM.PowerMgmt'],'denied'],
   ['session lost',a=>a.errors[a.acl]={status:401,body:'LOGIN-DETAIL'},'denied'],
   ['partial HTTP success',a=>a.errors[a.acl]={status:206,json:{data:a.replies[a.acl]}},'error'],
@@ -220,6 +255,63 @@ for(const [event,expected] of [['blur','idle'],['pagehide','idle'],['hidden','id
   assert.doesNotMatch(await f.main.textContent(),/case-101|east|west/);
 });
 
+for(const comparing of [false,true])test('delayed timer cannot restore a timed-out '+(comparing?'task':'guest')+' read on cancel',async t=>{
+  const f=await visit(t,{clock:true,setup:attachTask});
+  await f.tab(comparing?'tasks':'guests');
+  if(!comparing)await f.choose('reboot');
+  const held=f.hold(comparing?f.api.statusPath:f.api.acl);
+  await (comparing?f.main.locator('[data-task-compare]'):f.confirm).click();await held;
+  const now=await f.page.evaluate(()=>Date.now());
+  await f.page.clock.setSystemTime(new Date(now+10000));
+  if(comparing)await f.page.keyboard.press('Escape');else await f.cancel.click();
+  f.api.release();await f.dialog.waitFor({state:'detached'});
+  assert.equal(await f.main.locator('[data-mobile-state]').getAttribute('data-mobile-state'),comparing?'uncertain':'error');
+  assert.doesNotMatch(await f.main.textContent(),/case-101|east|west|qmreboot/);
+  assert.ok(await focused(f.main.locator('[data-mobile-refresh]')));
+  assert.deepEqual(f.api.native,[]);
+});
+
+test('a clock rollback between guest checks blocks confirmation even after snapshot start',async t=>{
+  const f=await visit(t,{clock:true});await f.open();
+  const start=await f.page.evaluate(()=>Date.now());
+  await f.page.clock.fastForward(6000);await f.choose('reboot');
+  await f.page.clock.setSystemTime(new Date(start+1500));
+  const before=f.api.calls.length;
+  await f.confirm.click();
+  assert.equal(f.api.calls.length,before);
+  await f.state('expired');
+  assert.deepEqual(f.api.native,[]);
+  assert.doesNotMatch(await f.main.textContent(),/case-101|east|west/);
+});
+
+for(const [exit,shift] of [['Escape',-22000],['Cancel',22000]])test(exit+' cannot restore an expired guest list',async t=>{
+  const f=await visit(t,{clock:true});await f.open();await f.choose('reboot');
+  const now=await f.page.evaluate(()=>Date.now());
+  await f.page.clock.setSystemTime(new Date(now+shift));
+  if(exit==='Escape')await f.page.keyboard.press('Escape');
+  else await f.cancel.click();
+  await f.dialog.waitFor({state:'detached'});
+  assert.equal(await f.trigger.count(),0);
+  await f.state('expired');
+  assert.ok(await focused(f.main.locator('[data-mobile-refresh]')));
+  assert.doesNotMatch(await f.main.textContent(),/case-101|east|west/);
+});
+
+for(const shift of [8000,10000])test('refresh consumes '+shift+' ms of the original request and snapshot budgets',async t=>{
+  const f=await visit(t,{clock:true});
+  const started=f.hold('cluster/resources');
+  await f.main.locator('[data-mobile-tab="guests"]').click();await started;
+  const now=await f.page.evaluate(()=>Date.now());
+  await f.page.clock.setSystemTime(new Date(now+shift));f.api.release();
+  await f.main.locator('[data-mobile-state="loading"]').waitFor({state:'detached'});
+  if(shift===8000){
+    assert.equal(await f.trigger.count(),1);
+    await f.page.clock.fastForward(8100);
+  }
+  assert.equal(await f.trigger.count(),0);
+  assert.doesNotMatch(await f.main.textContent(),/case-101|east|west/);
+});
+
 test('English review is readable and tappable inside a short, rotated safe area',async t=>{
   const {page,context,main,open,dialog,cancel,confirm,choose}=await visit(t,{width:320,height:568});
   await main.getByRole('button',{name:/EN/}).click();
@@ -275,6 +367,49 @@ test('task comparison is opt-in, checks the exact UPID, and never attributes a r
   await dialog.getByText(/не подтверждён/).waitFor();
   assert.doesNotMatch(await dialog.innerText(),/Успешно/);
   assert.deepEqual(api.native,[]);
+});
+
+test('a late status reply cannot move a previous boot into a reboot window',async t=>{
+  const f=await visit(t,{clock:true,setup:attachTask});await f.tab('tasks');
+  f.api.current.uptime=33;
+  const held=f.hold(f.api.root+'status/current');
+  await f.main.locator('[data-task-compare]').click();await held;
+  await f.page.clock.fastForward(5000);f.api.release();
+  await f.dialog.getByText(/Задача PVE · OK/).waitFor();
+  assert.doesNotMatch(await f.dialog.innerText(),/Состояние согласуется/);
+  assert.match(await f.dialog.innerText(),/время запуска/i);
+  assert.deepEqual(f.api.native,[]);
+});
+
+test('mixed archive announces skipped records and explains explicit errors without disclosing details',async t=>{
+  const f=await visit(t,{setup:attachTask,width:320});
+  const row=f.api.archive[0];
+  row.status='ERROR: PRIVATE-TASK-TEXT';
+  f.api.archive.push({...row,pid:11,upid:row.upid.replace('0000000A','0000000B'),endtime:undefined});
+  await f.tab('tasks');
+  const summary=f.main.locator('[data-mobile-state="fresh"]');
+  assert.match(await summary.textContent(),/Видимых записей архива: 1.*без результата: 1/);
+  assert.match(await f.main.innerText(),/Ошибка задачи/);
+  assert.match(await f.main.innerText(),/Длительность: 15 с/);
+  await f.main.getByRole('button',{name:/EN/}).click();await f.state('fresh');
+  assert.match(await summary.textContent(),/Visible archive entries: 1.*incomplete entries: 1/);
+  assert.match(await f.main.innerText(),/Task error/);
+  assert.match(await f.main.innerText(),/Duration: 15 s/);
+  assert.doesNotMatch(await f.main.textContent(),/PRIVATE|VMID 101|fixture@|UPID/);
+  assert.equal(await f.main.locator('[data-task-compare]').count(),0);
+  assert.equal(await f.page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+  await clean(f.page);
+});
+
+test('malformed archive identity removes old tasks and announces an invalid response',async t=>{
+  const f=await visit(t,{setup:attachTask});await f.tab('tasks');
+  assert.equal(await f.main.locator('[data-task-compare]').count(),1);
+  f.api.archive[0].id=['101'];
+  await f.tab('tasks');
+  assert.equal(await f.main.locator('[data-task-compare]').count(),0);
+  assert.match(await f.main.locator('[data-mobile-state]').textContent(),/Некорректный ответ/);
+  assert.doesNotMatch(await f.main.textContent(),/qmreboot|UPID|fixture@/);
+  assert.equal(await f.main.getByRole('combobox').count(),1);
 });
 
 test('a task endpoint with another actor is inconclusive and old private rows are purged',async t=>{

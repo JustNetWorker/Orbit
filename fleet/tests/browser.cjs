@@ -93,6 +93,8 @@ async function managed(browser){
  const origin='https://fleet-fixture.invalid';
  const context=await browser.newContext({viewport:{width:1280,height:900},serviceWorkers:'block'});
  const calls=[],bad=[];
+ const ctConfirmation='CT-CREATE alpha lxc/201 cores=2 diskGiB=16 hostname=ct-fixture memory=2048 node=demo storage=example-store template=template:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst';
+ const job={actionId:'fixture-plan',siteId:'alpha',type:'qemu',vmid:100,action:'start'};
  const snapshot={mode:'live',totals:{freshSites:1,configuredSites:1,runningGuests:0,visibleGuests:1,onlineNodes:1,cpuContributingNodes:1,memoryContributingNodes:1},sites:[{id:'alpha',label:'Fixture Alpha',state:'fresh',guests:[{type:'qemu',vmid:100,node:'demo',status:'stopped',isTemplate:false,name:'Fixture VM'}],nodes:[{node:'demo',status:'online',cpuFraction:.1,cpuThreads:8,memBytes:1024,maxMemBytes:2048}]}]};
  let logged=false;
  await context.route('**/*',async r=>{
@@ -109,11 +111,11 @@ async function managed(browser){
    case '/api/v1/recent':return send([]);
    case '/api/v1/plan':
     assert.ok(logged);assert.equal(q.headers()['x-orbit-csrf'],'fixture-csrf');
-    return send({...body,planId:'fixture-plan',confirmation:body.action==='ct-create'?'CT-CREATE alpha lxc/201':'START alpha qemu/100',node:'demo',before:body.action==='ct-create'?'absent':'stopped',after:body.action==='ct-create'?'stopped':'running',...(body.action==='ct-create'?{afterConfig:body.options}:{})});
-   case '/api/v1/execute':assert.equal(body.confirmation,'START alpha qemu/100');return send({actionId:'fixture-action',state:'accepted'});
-   case '/api/v1/action/status':return send({actionId:'fixture-action',state:'succeeded'});
+    return send({...body,planId:'fixture-plan',confirmation:body.action==='ct-create'?ctConfirmation:'START alpha qemu/100',node:'demo',before:body.action==='ct-create'?'absent':'stopped',after:body.action==='ct-create'?'stopped':'running',...(body.action==='ct-create'?{afterConfig:body.options,storage:body.options.storage,diskGiB:body.options.diskGiB}:{})});
+   case '/api/v1/execute':assert.equal(body.confirmation,'START alpha qemu/100');return send({...job,state:'accepted'});
+   case '/api/v1/action/status':return send({...job,state:'succeeded'});
    case '/api/v1/inspect':return send({mode:'native',dispatchAllowed:false,completeVisibility:false,visibleGuestCounts:{active:1,unknown:0,stopped:0},visibleBlockers:[{type:'qemu',vmid:100,status:'running'}],checklist:['visible_active_guests','incomplete_visibility','confirm_reboot_in_native']});
-   case '/api/v1/handoff':return send({mode:'native',checklist:{en:['Fixture checklist, no changes'],ru:['Демо, изменений нет']}});
+   case '/api/v1/handoff':return send({...body,mode:'native',node:'demo',checklist:{en:['Fixture checklist, no changes'],ru:['Демо, изменений нет']}});
    case '/api/v1/logout':logged=false;return send({authenticated:false});
    default:bad.push(url.pathname);return r.abort();
   }
@@ -139,7 +141,7 @@ async function managed(browser){
  await page.locator('#createName').fill('ct-fixture');
  assert.equal(await page.locator('#createName').evaluate(e=>e.checkValidity()),true);
  await page.locator('#createSubmit').click();
- await page.getByText('CT-CREATE alpha lxc/201',{exact:true}).waitFor();
+ await page.getByText(ctConfirmation,{exact:true}).waitFor();
  const ctPlan=calls.find(x=>x.path==='/api/v1/plan'&&x.body.action==='ct-create');
  assert.equal(ctPlan.body.type,'lxc');assert.equal(ctPlan.body.vmid,201);
  assert.equal(ctPlan.body.options.template,'template:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst');

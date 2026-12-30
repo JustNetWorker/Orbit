@@ -424,7 +424,10 @@ async function creationFixture(type){
  const choices={siteId:'alpha',nodes:[node],storages:['s1'],vmids:[200],templates:['images:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst']};
  const caps={[ct?'ctCreatable':'creatable']:[choices]};
  const plan={planId:'p1',siteId:'alpha',type,vmid:200,action,node,before:'absent',after:'stopped',
-  confirmation:action.toUpperCase()+' alpha '+type+'/200',afterConfig:{node,storage:'s1',cores:2,memory:2048,diskGiB:16,...(ct?{template:choices.templates[0],hostname:'fixture'}:{name:'fixture'})}};
+  storage:'s1',diskGiB:16,confirmation:ct
+   ? 'CT-CREATE alpha lxc/200 cores=2 diskGiB=16 hostname=fixture memory=2048 node=Alpha-n1 storage=s1 template='+choices.templates[0]
+   : 'CREATE-VM alpha qemu/200 cores=2 diskGiB=16 memory=2048 name=fixture node=Alpha-n1 storage=s1',
+  afterConfig:{node,storage:'s1',cores:2,memory:2048,diskGiB:16,...(ct?{template:choices.templates[0],hostname:'fixture'}:{name:'fixture'})}};
  b.routes['/api/v1/actions']=()=>caps;
  b.routes['/api/v1/plan']=()=>plan;
  b.routes['/api/v1/execute']=()=>jobReply('accepted',plan);
@@ -504,7 +507,8 @@ test('creation rejects a returned plan for a different destination',async()=>{
  assert.equal(b.get('plan').hidden,true);
 });
 test('an incomplete creation plan or a configuration mismatch cannot be confirmed',async()=>{
- for(const change of [p=>delete p.afterConfig,p=>delete p.afterConfig.template,p=>p.afterConfig.memory=4096,
+ for(const change of [p=>delete p.before,p=>delete p.after,p=>delete p.storage,p=>delete p.diskGiB,
+  p=>p.confirmation='REBOOT other qemu/888',p=>delete p.afterConfig,p=>delete p.afterConfig.template,p=>p.afterConfig.memory=4096,
   p=>p.afterConfig.hostname='other',p=>p.afterConfig.extra=true,p=>p.diskGiB=100,p=>delete p.planId,p=>p.confirmation='']){
   const {b,submit,plan}=await creationFixture('lxc');
   change(plan);await submit();

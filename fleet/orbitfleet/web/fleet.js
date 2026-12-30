@@ -551,14 +551,37 @@ async function createVM(event){
 function matchesTarget(result,target){
  return ['siteId','action','type','vmid','node'].every(k=>result?.[k]===target[k]);
 }
+// Compare the collector's preview with the original request. Never fill in
+// missing response fields or supply the confirmation on the user's behalf.
 function matchesPlan(candidate,target){
- const options=target.options;
- if(!matchesTarget(candidate,options?{...target,node:options.node}:target)||
-    !['planId','confirmation'].every(k=>typeof candidate[k]==='string'&&candidate[k].trim()))return false;
- if(!options)return true;
- return Object.keys(candidate.afterConfig||{}).length===Object.keys(options).length
-  && Object.entries(options).every(([k,v])=>candidate.afterConfig[k]===v)
-  && ['storage','diskGiB'].every(k=>candidate[k]===undefined||candidate[k]===options[k]);
+ const {action,siteId,type,vmid,options}=target,creating=action==='create-vm'||action==='ct-create';
+ const before=creating?'absent':target.status,after=['start','reboot'].includes(action)?'running':'stopped';
+ if(!matchesTarget(candidate,creating?{...target,node:options.node}:target)||
+    typeof candidate.planId!=='string'||!candidate.planId.trim()||candidate.before!==before||candidate.after!==after)return false;
+ let text=action.toUpperCase()+' '+siteId+' '+type+'/'+vmid;
+ if(action==='snapshot-create')text+=' '+options.name;
+ else if(options){
+  for(const key of Object.keys(options).sort()){
+   if(candidate.afterConfig?.[key]!==options[key])return false;
+   text+=' '+key+'='+options[key];
+  }
+  if(action==='network-stage'){
+   if(candidate.bridge!==options.bridge||candidate.afterConfig.linkDown!==true||candidate.afterConfig.firewall!==true)return false;
+   text+=' link_down=1 firewall=1';
+  }
+  if(action==='migration-vm'&&candidate.target!==options.target)return false;
+  if(action==='config-update'&&!['cores','memory'].every(key=>{
+   const previous=candidate.beforeConfig?.[key];
+   return Number.isSafeInteger(previous)&&previous>0&&candidate.afterConfig?.[key]===(options[key]??previous);
+  }))return false;
+  if(action==='clone-vm'||action==='ct-clone'){
+   const dest=candidate.destination;
+   if(dest?.type!==type||dest.vmid!==options.newid||dest.node!==options.node||dest.storage!==options.storage||dest.status!=='stopped')return false;
+  }
+  if(creating&&(candidate.storage!==options.storage||candidate.diskGiB!==options.diskGiB||
+     Object.keys(candidate.afterConfig).length!==Object.keys(options).length))return false;
+ }
+ return candidate.confirmation===text;
 }
 function showPlan(label){
  planSubmitted=false;
@@ -580,12 +603,19 @@ function planInScope(target,inventory,permissions){
    && createCapabilities(target.type,permissions).some(c=>c.siteId===target.siteId&&has(c.vmids,target.vmid)
     && has(c.nodes,node)&&has(c.storages,storage)&&(target.type!=='lxc'||has(c.templates,template)));
  }
- return site?.guests?.some(g=>g.type===target.type&&g.vmid===target.vmid&&g.node===target.node)
-  && permissions.guests?.some(g=>g.siteId===target.siteId&&g.type===target.type&&g.vmid===target.vmid&&g.actions?.includes(target.action));
+ if(target.status!==(['shutdown','reboot'].includes(target.action)?'running':'stopped'))return false;
+ const grant=permissions.guests?.find(g=>g.siteId===target.siteId&&g.type===target.type&&g.vmid===target.vmid);
+ if(!Array.isArray(grant?.actions)||!grant.actions.includes(target.action)||
+    !site?.guests?.some(g=>g.type===target.type&&g.vmid===target.vmid&&g.node===target.node&&g.status===target.status))return false;
+ const options=target.options;
+ if(options&&target.action==='migration-vm')return site.nodes?.some(n=>n.node===options.target&&n.status==='online');
+ if(options&&target.action==='network-stage')return Array.isArray(grant.networkBridges)&&grant.networkBridges.includes(options.bridge);
+ if(options?.newid!==undefined)return !site.guests.some(g=>g.vmid===options.newid);
+ return true;
 }
 async function prepare(site,guest,action){
  if(!session?.authenticated||session.mode!=='managed'||plan||active)return;
- const target={siteId:site.id,type:guest.type,vmid:guest.vmid,node:guest.node,action};
+ const target={siteId:site.id,type:guest.type,vmid:guest.vmid,node:guest.node,status:guest.status,action};
  if(!planVisible(target))return;
  const epoch=++planEpoch;planTarget=target;
  try{
@@ -608,6 +638,8 @@ async function prepare(site,guest,action){
  spec.options={target};
  }
  if(action==='config-update'){const cores=prompt(t('cores'));if(cores===null)return;const memory=prompt(t('memory'));if(memory===null)return;spec.options={};if(cores)spec.options.cores=Number(cores);if(memory)spec.options.memory=Number(memory);}
+ target.options=spec.options;
+ if(!planVisible(target)){clearPlan();return;}
  const candidate=await request('/api/v1/plan',spec);if(epoch!==planEpoch)return;
  if(!planVisible(target)){clearPlan();return;}
  if(!matchesPlan(candidate,target)){clearPlan();$('notice').textContent=t('error');return;}

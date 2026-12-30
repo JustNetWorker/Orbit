@@ -64,3 +64,18 @@ for(const scenario of ['stale','removed']){
    assert.equal(f.byId('inventoryRows').text,'');
  });
 }
+test('a narrowing snapshot revokes details before capabilities arrive',async()=>{
+ const f=await fixture(),held=deferred(),actions=deferred(),seen=deferred();
+ let reads=0;
+ f.api.set('/api/v1/configuration',()=>{reads++;return held.promise;});
+ const pending=f.select('guest');
+ f.api.set('/api/v1/snapshot',()=>({sites:[{...f.site,guests:[]}],totals:{}}));
+ f.api.set('/api/v1/actions',()=>{seen.resolve();return actions.promise;});
+ const refresh=f.refresh();await seen.promise;
+ try{
+  held.resolve({name:'OLD'});await pending;await f.select('guest');
+  assert.equal(reads,1);
+  assert.equal(f.byId('inventory').hidden,true);
+  assert.equal(f.byId('inventoryRows').text,'');
+ }finally{actions.resolve({});await refresh;}
+});

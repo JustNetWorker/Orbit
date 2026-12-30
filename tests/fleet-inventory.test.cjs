@@ -441,6 +441,26 @@ for(const type of ['qemu','lxc']){
   assert.equal(b.get('planDetail').textContent,'');
  });
 }
+test('partial refresh can revoke existing and pending plans before the remaining reads finish',async()=>{
+ for(const step of ['snapshot','actions'])for(const late of [true,false]){
+  const {b,submit,plan}=await creationFixture('qemu'),reply=heldReply(),pause=heldReply();
+  if(late)b.routes['/api/v1/plan']=reply.route;
+  const preparing=submit();if(late)await reply.waiting;else await preparing;
+  const next=structuredClone(b.snapshot);
+  if(step==='snapshot')next.sites[0].state='stale';
+  b.routes['/api/v1/snapshot']=()=>next;
+  b.routes['/api/v1/actions']=step==='snapshot'?pause.route:()=>({creatable:[]});
+  if(step==='actions')b.routes['/api/v1/recent']=pause.route;
+  const refresh=b.get('refresh').handlers.click();await pause.waiting;
+  reply.release(plan);await preparing;
+  assert.equal(b.get('plan').hidden,true,step);
+  b.get('confirmation').value=plan.confirmation;await b.get('execute').handlers.click();
+  await submit();
+  assert.equal(b.calls.filter(c=>c.url==='/api/v1/plan').length,1);
+  assert.equal(b.calls.some(c=>c.url==='/api/v1/execute'),false);
+  pause.release(step==='snapshot'?{}:[]);await refresh;
+ }
+});
 test('creation requires an online node and an unused site-wide VMID even with stale capabilities',async()=>{
  const {b,site,submit,plan}=await creationFixture('qemu');
  site.nodes[0].status='offline';await submit();
@@ -551,6 +571,17 @@ test('a late native handoff cannot revive after an unavailable snapshot recovers
  delete b.routes['/api/v1/snapshot'];await b.get('refresh').handlers.click();
  held.release(reply);await pending;
  assert.equal(detail.textContent,'');
+});
+test('revoked native instructions cannot return while the journal is still loading',async()=>{
+ const {b,open,reply,detail}=await handoffFixture(),held=heldReply(),journal=heldReply();
+ b.routes['/api/v1/handoff']=held.route;
+ const pending=open();await held.waiting;
+ b.routes['/api/v1/actions']=()=>({native:[]});b.routes['/api/v1/recent']=journal.route;
+ const refresh=b.get('refresh').handlers.click();await journal.waiting;
+ held.release(reply);await pending;await open();
+ assert.equal(detail.textContent,'');
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/handoff').length,1);
+ journal.release([]);await refresh;
 });
 test('a native handoff never displays a conflicting response',async()=>{
  const {open,reply,detail}=await handoffFixture();

@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);
 let lang='en',session=null,snap=null,caps={},plan=null,active=null,dispatching=false,recent=[];
 let authEpoch=0,refreshing=null,authChanging=false,logoutLocked=false,logoutNotice='';
 const inspectionChoices=new Map();
-let currentHandoff=null;
+let currentHandoff=null,pendingScope=null;
 let currentInspection=null,planEpoch=0,planSubmitted=false,planTarget=null;
 let guestBookmark=null,bookmarkFeedback='';
 let reportReady=false,reportPreview=null;
@@ -72,9 +72,9 @@ function populateGuest(previous=''){
 function clearHandoff(){
  currentHandoff=null;$('handoffDetail').replaceChildren();
 }
-function handoffTarget(action){
- const site=snap?.sites?.find(s=>s.id===$('handoffSite').value&&s.state==='fresh');
- if(!site||!Array.isArray(caps.native)||!caps.native.some(item=>item.action===action))return;
+function handoffTarget(action,inventory=snap,permissions=caps){
+ const site=inventory?.sites?.find(s=>s.id===$('handoffSite').value&&s.state==='fresh');
+ if(!site||!Array.isArray(permissions.native)||!permissions.native.some(item=>item.action===action))return;
  const target={siteId:site.id,action};
  if(['clone','config','snapshot','backup','migration','delete','console'].includes(action)){
   const guest=site.guests?.find(g=>g.type+'/'+g.vmid===$('handoffGuest').value);
@@ -84,13 +84,12 @@ function handoffTarget(action){
  return target;
 }
 function handoffVisible(target){
- const selected=handoffTarget(target.action);
- return selected&&Object.keys(target).every(k=>target[k]===selected[k]);
+ return inScope((inventory,permissions)=>matchesTarget(handoffTarget(target.action,inventory,permissions),target));
 }
 async function handoff(action){
  if(!session?.authenticated||session.mode!=='managed')return;
  const epoch=authEpoch,selected=currentHandoff=handoffTarget(action);
- if(!selected){clearHandoff();return;}
+ if(!selected||!handoffVisible(selected)){clearHandoff();return;}
  const {node,...body}=selected; // Node binds the selection locally. The collector resolves it independently.
  const detail=$('handoffDetail');detail.replaceChildren(el('p',t('wait')));
  try{
@@ -107,18 +106,18 @@ async function handoff(action){
 function clearInspection(){
  currentInspection=null;$('inventory').hidden=true;$('inventoryDetail').textContent='';$('inventoryRows').replaceChildren();
 }
-function reconcileInspection(){
- const selected=currentInspection;
- if(!selected)return;
- const site=snap?.sites?.find(s=>s.id===selected.siteId&&s.state==='fresh');
- const visible=selected.type==='node'
-  ?site?.nodes?.some(n=>n.node===selected.node&&n.status==='online')
-  :site?.guests?.some(g=>g.type===selected.type&&g.vmid===selected.vmid&&g.node===selected.node);
- if(!visible)clearInspection();
+function inspectionVisible(selected){
+ return inScope(inventory=>{
+  const site=inventory?.sites?.find(s=>s.id===selected.siteId&&s.state==='fresh');
+  return selected.type==='node'
+   ?site?.nodes?.some(n=>n.node===selected.node&&n.status==='online')
+   :site?.guests?.some(g=>g.type===selected.type&&g.vmid===selected.vmid&&g.node===selected.node);
+ });
 }
 async function guestConfig(site,guest){
  if(!session?.authenticated||session.mode!=='managed')return;
  const selected=currentInspection={siteId:site.id,node:guest.node,type:guest.type,vmid:guest.vmid};
+ if(!inspectionVisible(selected)){clearInspection();return;}
  const panel=$('inventory'),box=$('inventoryRows');panel.hidden=false;
  $('inventoryDetail').textContent=siteDisplayLabel(site)+' / '+guest.type+'/'+guest.vmid+' • '+t('configRead');box.replaceChildren(el('p',t('wait')));panel.scrollIntoView();
  try{
@@ -138,6 +137,7 @@ async function guestConfig(site,guest){
 async function inspectNode(site,node,kind){
  if(!session?.authenticated||session.mode!=='managed')return;
  const selected=currentInspection={siteId:site.id,node:node.node,type:'node'};
+ if(!inspectionVisible(selected)){clearInspection();return;}
  const panel=$('inventory'),box=$('inventoryRows');panel.hidden=false;
  $('inventoryDetail').textContent=siteDisplayLabel(site)+' / '+node.node+' • '+t(kind);box.replaceChildren(el('p',t('wait')));panel.scrollIntoView();
  try{
@@ -435,7 +435,7 @@ function render(){
 }
 // A change of authentication context invalidates pending requests as well as their DOM.
 function discardSession(){
- authEpoch++;session=null;snap=null;caps={};recent=[];dispatching=false;
+ authEpoch++;session=null;snap=null;caps={};recent=[];dispatching=false;pendingScope=null;
  $('content').hidden=true;$('logout').hidden=true;
  clearPrivateView();clearPlanner();setReportReady(false);clearInspection();clearHandoff();clearPlan();inspectionChoices.clear();
  for(const id of ['sites','metrics','supportItems','recentRows','handoffSite','handoffGuest','siteFilter','createType','createSite','createNode','createStorage','createId','createTemplate'])$(id).replaceChildren();
@@ -443,6 +443,17 @@ function discardSession(){
  for(const id of ['recent','handoffSelector','createPanel'])$(id).hidden=true;
  $('createName').value='';$('createCores').value='2';$('createMemory').value='2048';$('createDisk').value='16';
  $('cancel').disabled=false;
+}
+// A partial refresh can revoke a selection immediately. Only a complete
+// refresh can publish a new inventory or grant a new control.
+function inScope(check){
+ return check(snap,caps)&&(!pendingScope||check(pendingScope.inventory,pendingScope.permissions));
+}
+function restrictSelections(inventory,permissions){
+ pendingScope={inventory,permissions};
+ if(currentInspection&&!inspectionVisible(currentInspection))clearInspection();
+ if(currentHandoff&&!handoffVisible(currentHandoff))clearHandoff();
+ if(planTarget&&!planSubmitted&&!planVisible(planTarget))clearPlan();
 }
 async function refresh(){
  if(authChanging||logoutLocked||refreshing===authEpoch)return;
@@ -471,14 +482,16 @@ async function refresh(){
    // Publish a coherent UI view only after all collector responses arrive in this auth epoch.
    const capacityStart=readClock();
    const nextSnap=await read('/api/v1/snapshot');if(epoch!==authEpoch)return;
+   restrictSelections(nextSnap,caps);
    const nextCaps=await read('/api/v1/actions');if(epoch!==authEpoch)return;
+   restrictSelections(nextSnap,nextCaps);
    const nextRecent=session.mode==='managed'?await read('/api/v1/recent'):[];if(epoch!==authEpoch)return;
    capacityTiming={epoch,start:capacityStart,last:capacityStart,elapsed:0,invalid:false};
-   snap=nextSnap;caps=nextCaps;recent=nextRecent;reconcileInspection();reconcilePlan();render();renderComparison();setReportReady(true);$('content').hidden=false;
+   pendingScope=null;snap=nextSnap;caps=nextCaps;recent=nextRecent;render();renderComparison();setReportReady(true);$('content').hidden=false;
   }
  }catch(err){
   if(epoch!==authEpoch)return;
-  capacityTiming=null;cancelCapacityExpiry();setReportReady(false);clearInspection();
+  pendingScope=null;capacityTiming=null;cancelCapacityExpiry();setReportReady(false);clearInspection();
   if(err.status===401&&session?.mode==='managed'){
    // Session expired. Accepted jobs remain on the collector's owner journal;
    // hide private controls and recover their readback after re-authentication.
@@ -510,7 +523,7 @@ function renderCreate(){
  if(panel.hidden)return;
  setOptions($('createType'),types);renderCreateSites();
 }
-function createCapabilities(type=$('createType').value){return type==='lxc'?(caps.ctCreatable||[]):(caps.creatable||[]);}
+function createCapabilities(type=$('createType').value,permissions=caps){return type==='lxc'?(permissions.ctCreatable||[]):(permissions.creatable||[]);}
 function renderCreateSites(){
  const isCt=$('createType').value==='lxc';
  $('createTitle').textContent=t(isCt?'ct-create':'create-vm');$('createHint').textContent=t(isCt?'createCtHint':'createHint');
@@ -555,20 +568,20 @@ function showPlan(label){
 }
 // Validate the original request, never replacement choices selected by a refresh.
 function planVisible(target){
- const site=snap?.sites?.find(s=>s.id===target.siteId&&s.state==='fresh');
+ return inScope((inventory,permissions)=>planInScope(target,inventory,permissions));
+}
+function planInScope(target,inventory,permissions){
+ const site=inventory?.sites?.find(s=>s.id===target.siteId&&s.state==='fresh');
  if(target.action==='create-vm'||target.action==='ct-create'){
   const {node,storage,template}=target.options||{};
   const has=(values,value)=>Array.isArray(values)&&values.includes(value);
   return site?.nodes?.some(n=>n.node===node&&n.status==='online')
    && Array.isArray(site.guests)&&!site.guests.some(g=>g.vmid===target.vmid)
-   && createCapabilities(target.type).some(c=>c.siteId===target.siteId&&has(c.vmids,target.vmid)
+   && createCapabilities(target.type,permissions).some(c=>c.siteId===target.siteId&&has(c.vmids,target.vmid)
     && has(c.nodes,node)&&has(c.storages,storage)&&(target.type!=='lxc'||has(c.templates,template)));
  }
  return site?.guests?.some(g=>g.type===target.type&&g.vmid===target.vmid&&g.node===target.node)
-  && caps.guests?.some(g=>g.siteId===target.siteId&&g.type===target.type&&g.vmid===target.vmid&&g.actions?.includes(target.action));
-}
-function reconcilePlan(){
- if(planTarget&&!planSubmitted&&!planVisible(planTarget))clearPlan();
+  && permissions.guests?.some(g=>g.siteId===target.siteId&&g.type===target.type&&g.vmid===target.vmid&&g.actions?.includes(target.action));
 }
 async function prepare(site,guest,action){
  if(!session?.authenticated||session.mode!=='managed'||plan||active)return;

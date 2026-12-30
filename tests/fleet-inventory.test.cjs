@@ -316,6 +316,9 @@ test('Storage view distinguishes absent visibility from a permission denial',asy
  }
 });
 
+function jobReply(state,{planId='test-plan',siteId='alpha',type='qemu',vmid=100,action='start'}={}){
+ return {actionId:planId,state,siteId,type,vmid,action};
+}
 async function openStartPlan(b){
  const button=b.rows('Alpha').flatMap(e=>b.walk(e,n=>n.tagName==='button')).find(e=>e.textContent==='Start');
  await button.handlers.click();
@@ -336,17 +339,31 @@ for(const httpStatus of [503,401]){
   assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,0);
  });
 }
+for(const stage of ['execute','action/status'])test('incomplete or unrelated '+stage+' receipt stays unverified without redispatch',async()=>{
+ for(const reply of [{},...Object.entries({actionId:'other',vmid:101,type:'lxc',siteId:'beta',action:'reboot',state:'unexpected'}).map(([key,value])=>({...jobReply('succeeded'),[key]:value}))]){
+  const b=browser();await b.tick();await openStartPlan(b);
+  b.routes['/api/v1/execute']=()=>jobReply('accepted');
+  b.routes['/api/v1/action/status']=()=>jobReply('succeeded');
+  b.routes['/api/v1/'+stage]=()=>reply;
+  await b.get('execute').handlers.click();await b.tick();
+  assert.match(b.get('actionResult').textContent,/Unknown outcome/);
+  assert.equal(b.get('execute').hidden,true);
+  await b.get('execute').handlers.click();
+  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+  assert.equal(b.calls.filter(c=>c.url==='/api/v1/action/status').length,stage==='execute'?0:1);
+ }
+});
 test('a refresh failure preserves the accepted action readback',async()=>{
  const b=browser();await b.tick();await openStartPlan(b);
- b.routes['/api/v1/execute']=()=>({actionId:'fixture-job',state:'accepted'});
- b.routes['/api/v1/action/status']=()=>({actionId:'fixture-job',state:'running'});
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/action/status']=()=>jobReply('running');
  await b.get('execute').handlers.click();await b.tick();
  assert.equal(b.timeouts.length,1);
  b.routes['/api/v1/snapshot']=()=>null;
  await b.get('refresh').handlers.click();
  assert.equal(b.get('plan').hidden,false);
  assert.equal(b.get('execute').hidden,true);
- b.routes['/api/v1/action/status']=()=>({actionId:'fixture-job',state:'succeeded'});
+ b.routes['/api/v1/action/status']=()=>jobReply('succeeded');
  await b.timeouts.shift()();
  assert.equal(b.get('actionResult').textContent,'Verified complete');
  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
@@ -363,7 +380,7 @@ test('a refresh failure does not erase the unknown outcome of a submitted reques
 });
 test('a 401 hides the accepted action; its owner journal readback is available after login',async()=>{
  const b=browser();await b.tick();await openStartPlan(b);
- const job={actionId:'fixture-job',state:'running',siteId:'alpha',type:'qemu',vmid:100,action:'start'};
+ const job=jobReply('running');
  b.routes['/api/v1/execute']=()=>({...job,state:'accepted'});
  b.routes['/api/v1/action/status']=()=>job;
  b.routes['/api/v1/recent']=()=>[job];
@@ -410,8 +427,8 @@ async function creationFixture(type){
   confirmation:action.toUpperCase()+' alpha '+type+'/200',afterConfig:{node,storage:'s1',cores:2,memory:2048,diskGiB:16,...(ct?{template:choices.templates[0],hostname:'fixture'}:{name:'fixture'})}};
  b.routes['/api/v1/actions']=()=>caps;
  b.routes['/api/v1/plan']=()=>plan;
- b.routes['/api/v1/execute']=()=>({actionId:'fixture-job',state:'accepted'});
- b.routes['/api/v1/action/status']=()=>({actionId:'fixture-job',state:'succeeded'});
+ b.routes['/api/v1/execute']=()=>jobReply('accepted',plan);
+ b.routes['/api/v1/action/status']=()=>jobReply('succeeded',plan);
  await b.get('refresh').handlers.click();
  for(const [id,value] of Object.entries({createName:'fixture',createCores:'2',createMemory:'2048',createDisk:'16'}))b.get(id).value=value;
  return {b,site,choices,caps,plan,submit:()=>b.get('createForm').handlers.submit({preventDefault(){}})};
@@ -506,7 +523,7 @@ test('a valid creation survives refresh and keeps its readback once the new VMID
  const pending=b.get('execute').handlers.click();await held.waiting;
  site.guests.push({...site.guests[0],vmid:200});caps.creatable=[];
  await b.get('refresh').handlers.click();
- held.release({actionId:'fixture-job',state:'succeeded'});await pending;await b.tick();
+ held.release(jobReply('succeeded',plan));await pending;await b.tick();
  assert.equal(b.get('plan').hidden,false);
  assert.equal(b.get('actionResult').textContent,'Verified complete');
  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
@@ -953,8 +970,8 @@ test('obsolete refresh error and in-flight action response cannot overwrite a ne
 
 test('old action status failure or timer cannot mutate or poll a newly signed-in plan',async()=>{
  const b=browser();await b.tick();await openStartPlan(b);
- b.routes['/api/v1/execute']=()=>({actionId:'fixture-job',state:'accepted'});
- b.routes['/api/v1/action/status']=()=>({actionId:'fixture-job',state:'running'});
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/action/status']=()=>jobReply('running');
  await b.get('execute').handlers.click();await b.tick();
  assert.equal(b.timeouts.length,1);
  const firstTimer=b.timeouts.shift(),oldStatus=heldReply();b.routes['/api/v1/action/status']=oldStatus.route;
@@ -964,10 +981,11 @@ test('old action status failure or timer cannot mutate or poll a newly signed-in
  b.routes['/api/v1/session']=()=>({mode:'managed',authenticated:true,csrf:'replacement'});
  await b.get('loginForm').handlers.submit({preventDefault(){}});
  await openStartPlan(b);
- b.routes['/api/v1/execute']=()=>({actionId:'new-job',state:'accepted'});
- b.routes['/api/v1/action/status']=()=>({actionId:'new-job',state:'running'});
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/action/status']=()=>jobReply('running');
  await b.get('execute').handlers.click();await b.tick();
  const previous=b.get('actionResult').textContent;
+ assert.match(previous,/Running/);
  const calls=b.calls.length;
  oldStatus.release(null);await polling;
  assert.equal(b.get('actionResult').textContent,previous);

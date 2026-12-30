@@ -40,8 +40,9 @@ async function fixture(){
     "inspectNode(snap.sites[0], snap.sites[0].nodes[0], 'health')");
   const candidate={planId:'p1',confirmation:'START qemu/100',siteId:'a',type:'qemu',vmid:100,node:'n',before:'stopped',after:'running',action:'start'};
   api.set('/api/v1/plan',()=>candidate);
-  let executeCalls=0;api.set('/api/v1/execute',()=>{executeCalls++;return {actionId:'task1',state:'accepted'};});
-  api.set('/api/v1/action/status',()=>({actionId:'task1',state:'succeeded'}));
+  const job={actionId:'p1',siteId:'a',type:'qemu',vmid:100,action:'start'};
+  let executeCalls=0;api.set('/api/v1/execute',()=>{executeCalls++;return {...job,state:'accepted'};});
+  api.set('/api/v1/action/status',()=>({...job,state:'succeeded'}));
   return {api,site,guest,other,byId,candidate,capabilities,select,run,prepare:()=>run("prepare(snap.sites[0],snap.sites[0].guests[0],'start')"),refresh:()=>run('refresh()'),executeCalls:()=>executeCalls};
 }
 

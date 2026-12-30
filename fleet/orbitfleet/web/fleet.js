@@ -618,6 +618,11 @@ async function prepare(site,guest,action){
 function clearPlan(){planEpoch++;planSubmitted=false;planTarget=null;plan=null;active=null;$('plan').hidden=true;$('confirmation').value='';
  for(const id of ['planDetail','confirmationText','actionResult'])$(id).textContent='';
 }
+function checkedJob(result,submitted){
+ if(result?.actionId!==submitted.planId||!['siteId','type','vmid','action'].every(k=>result[k]===submitted[k])||
+    !['dispatching','accepted','running','succeeded','failed','unknown'].includes(result.state))throw Error('job');
+ return result;
+}
 async function execute(){
  if(!plan||$('confirmation').value!==plan.confirmation||active||dispatching||planSubmitted||!session?.authenticated)return;
  if(!planTarget||!planVisible(planTarget)){clearPlan();return;}
@@ -625,18 +630,21 @@ async function execute(){
  $('execute').disabled=true;dispatching=true;$('cancel').disabled=true; $('actionResult').textContent=t('wait');
  try{
   const result=await request('/api/v1/execute',{planId:submittedPlan.planId,confirmation:$('confirmation').value});
-  if(epoch!==authEpoch||plan!==submittedPlan)return;active=result;
+  if(epoch!==authEpoch||plan!==submittedPlan)return;
   $('execute').hidden=true;$('confirmationText').hidden=true;$('confirmation').hidden=true;$('confirmLabel').hidden=true;
-  await pollAction(epoch,active?.actionId);
+  active=checkedJob(result,submittedPlan);
+  await pollAction(epoch,submittedPlan);
  }catch{if(epoch===authEpoch&&plan===submittedPlan){$('actionResult').textContent=t('actionUnknown');$('execute').hidden=true;}}finally{if(epoch===authEpoch){dispatching=false;$('cancel').disabled=false;refresh();}}
 }
-async function pollAction(epoch,id){
- const current=()=>epoch===authEpoch&&session?.authenticated&&active?.actionId===id;
- if(!id||!current())return;
+async function pollAction(epoch,submitted){
+ const id=submitted.planId;
+ const current=()=>epoch===authEpoch&&session?.authenticated&&plan===submitted&&active?.actionId===id;
+ if(!current())return;
  try{
- const result=await request('/api/v1/action/status',{actionId:id});if(!current())return;active=result;
+ const result=await request('/api/v1/action/status',{actionId:id});if(!current())return;
+ active=checkedJob(result,submitted);
  $('actionResult').textContent=t(active.state==='unknown'?'actionUnknown':active.state);
- if(['accepted','running','dispatching'].includes(active.state))setTimeout(()=>pollAction(epoch,id),2000);
+ if(['accepted','running','dispatching'].includes(active.state))setTimeout(()=>pollAction(epoch,submitted),2000);
  }catch{if(current())$('actionResult').textContent=t('actionUnknown');}
 }
 $('createType').addEventListener('change',renderCreateSites);$('createSite').addEventListener('change',renderCreateOptions);$('createForm').addEventListener('submit',createVM);

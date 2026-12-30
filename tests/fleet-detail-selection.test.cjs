@@ -26,7 +26,7 @@ async function fixture(){
   api.set('/api/v1/actions',()=>({}));
   api.set('/api/v1/recent',()=>[]);
   const ctx=vm.createContext({document:{getElementById:byId,createElement:()=>new Element(),
-    documentElement:new Element()},window:{},setInterval:()=>{},
+    documentElement:new Element()},window:{},setInterval:()=>{},setTimeout,clearTimeout,performance,AbortController,
     fetch:async route=>{const value=await api.get(route)();return {ok:value!==null,json:async()=>value};}});
   const run=code=>vm.runInContext(code,ctx);
   for(const name of ['locale.js','fleet.js'])run(fs.readFileSync(path.join(assets,name),'utf8'));

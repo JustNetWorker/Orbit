@@ -41,9 +41,9 @@ function browser({clipboard,inspectReply,initialAuth=true}={}){
  const ctx=vm.createContext({
   navigator:{clipboard:clipboard==='absent'?undefined:{writeText:async text=>{if(clipboard==='reject')throw Error('denied');copies.push(text);}}},
   document:{getElementById:id=>elements.get(id),documentElement:{},createElement:tag=>new Element(tag),addEventListener:(name,fn)=>{events[name]=fn;}},
-  addEventListener:(name,fn)=>{events[name]=fn;},performance:{now:()=>mono},Date:FixtureDate,
+  addEventListener:(name,fn)=>{events[name]=fn;},performance:{now:()=>mono},Date:FixtureDate,AbortController,
   fetch:async (url,opts)=>{
-   calls.push({url,method:opts.method,body:opts.body,headers:opts.headers});
+   calls.push({url,method:opts.method,body:opts.body,headers:opts.headers,signal:opts.signal});
    if(url==='/api/v1/logout'&&!Object.hasOwn(routes,url)){authenticated=false;return {ok:true,json:async()=>({authenticated:false})};}
    if(url==='/api/v1/inspect'&&inspectReply)return {ok:inspectReply.status===200,status:inspectReply.status,json:async()=>inspectReply.body};
    const data=Object.hasOwn(routes,url)?await routes[url]():{'/api/v1/session':{mode:'managed',authenticated,csrf:'test-csrf'},'/api/v1/snapshot':snapshot,'/api/v1/actions':actions,'/api/v1/recent':[],'/api/v1/plan':{planId:'test-plan',action:'start',type:'qemu',vmid:100,node:'Alpha-n1',confirmation:'START alpha qemu/100',before:'stopped',after:'running'}}[url];
@@ -146,6 +146,39 @@ test('failed collector refresh cannot leave a searchable inventory marked fresh'
  assert.equal(b.rows('Alpha').length,3);
  assert.equal(b.get('sortGuests').value,'name');
  assert.equal(b.get('siteFilter').value,'alpha');
+});
+
+test('one deadline covers all refresh reads, including suspension or a clock rollback',async()=>{
+ for(const [mono,wall] of [[10000,0],[0,10000],[0,-1]]){
+  const b=browser();await b.tick();
+  const held=heldReply();
+  b.routes['/api/v1/snapshot']=()=>{b.advance(10000);return b.snapshot;};
+  b.routes['/api/v1/actions']=held.route;
+  const pending=b.get('refresh').handlers.click();await held.waiting;
+  b.advance(mono,wall);held.release({guests:[capability('Alpha',100,['start'])]});await pending;
+  assert.match(b.card('Alpha').textContent,/Current inventory unavailable/);
+  assert.equal(b.rows('Alpha').length,0);
+  assert.equal(b.calls.at(-1).url,'/api/v1/actions');
+ }
+});
+
+test('an unanswered refresh aborts, permits retry and ignores even a late successful reply',async()=>{
+ const b=browser();await b.tick();
+ const held=heldReply();b.routes['/api/v1/actions']=held.route;
+ const refresh=()=>b.get('refresh').handlers.click();
+ const pending=refresh();await held.waiting;
+ const signal=b.calls.at(-1).signal;
+ const expire=b.timeouts.find(fn=>b.timerDelays.get(fn)===20000);
+ assert.ok(expire);b.advance(20000);expire();await b.tick();
+ assert.equal(signal.aborted,true);
+ assert.match(b.get('notice').textContent,/unavailable/i);
+ assert.equal(b.rows('Alpha').length,0);
+ delete b.routes['/api/v1/actions'];await refresh();
+ const starts=()=>b.walk(b.card('Alpha'),n=>n.tagName==='button'&&n.textContent==='Start').length;
+ assert.equal(starts(),1);
+ held.release({guests:[]});await pending;await b.tick();
+ assert.equal(starts(),1);
+ assert.equal(b.timeouts.length,0);
 });
 
 test('sorting during a pending capability refresh cannot mix snapshots and controls',async()=>{

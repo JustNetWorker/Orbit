@@ -8,7 +8,7 @@ let currentInspection=null,planEpoch=0,planSubmitted=false,planTarget=null;
 let guestBookmark=null,bookmarkFeedback='';
 let reportReady=false,reportPreview=null;
 let capacityTiming=null,capacityTimer=null,capacityRevision=0;
-const capacityFreshnessMs=65000;
+const capacityFreshnessMs=65000,refreshIntervalMs=20000;
 const t=k=>window.fleetWords[lang][k]||String(k);
 function el(tag,txt='',cls=''){const e=document.createElement(tag);e.className=cls;e.textContent=txt;return e;}
 function pct(x){return typeof x==='number'&&Number.isFinite(x)?(x*100).toFixed(1)+'%':'—';}
@@ -18,10 +18,10 @@ function siteDisplayLabel(site){
  if(!site)return '';
  return (snap?.sites||[]).some(s=>s.id!==site.id&&s.label===site.label)?site.label+' · '+site.id:site.label;
 }
-async function request(path,data,auth=session){
+async function request(path,data,auth=session,signal){
  const headers={'X-Orbit-Fleet':'1'};
  if(data!==undefined){headers['Content-Type']='application/json';if(auth?.csrf)headers['X-Orbit-CSRF']=auth.csrf;}
- const r=await fetch(path,{method:data===undefined?'GET':'POST',headers,body:data===undefined?undefined:JSON.stringify(data),credentials:'same-origin',cache:'no-store'});
+ const r=await fetch(path,{method:data===undefined?'GET':'POST',headers,body:data===undefined?undefined:JSON.stringify(data),credentials:'same-origin',cache:'no-store',signal});
  if(!r.ok){
   const error=Object.assign(Error('request'),{status:r.status});
   if(path==='/api/v1/inspect'&&data?.kind==='storage'){
@@ -271,7 +271,7 @@ function validCapacityTime(value){
 // Server timestamp age uses the collector's own clock; elapsed request/browser time
 // uses only local clock deltas. A wall delta catches suspension on platforms where
 // performance.now() pauses. Neither clock is ever compared to a foreign clock.
-function capacityClock(){
+function readClock(){
  return {mono:typeof performance==='undefined'?NaN:performance.now(),wall:Date.now()};
 }
 function capacityRemaining(site){
@@ -284,7 +284,7 @@ function capacityRemaining(site){
  // Both ages must be valid; choosing the larger age can only shorten the deadline.
  const monotonicAge=site.observationAgeMs;
  if(!Number.isSafeInteger(monotonicAge)||monotonicAge<0||monotonicAge>capacityFreshnessMs)return null;
- const now=capacityClock(),clock=capacityTiming;
+ const now=readClock(),clock=capacityTiming;
  if(!Number.isFinite(now.mono)||!Number.isFinite(now.wall)||!Number.isFinite(clock.start.mono)||!Number.isFinite(clock.start.wall)||
     now.mono<clock.last.mono||now.wall<clock.last.wall){clock.invalid=true;return null;}
  clock.elapsed=Math.max(clock.elapsed,now.mono-clock.start.mono,now.wall-clock.start.wall);
@@ -444,8 +444,21 @@ function discardSession(){
 async function refresh(){
  if(authChanging||logoutLocked||refreshing===authEpoch)return;
  let epoch=authEpoch,previousSnap=snap;refreshing=epoch;
+ // Share one polling interval across the entire read. A suspended tab can
+ // receive a response before its delayed timeout callback runs.
+ const start=readClock(),controller=new AbortController();
+ let last=start,timer;
+ const timeout=new Promise((_,reject)=>{
+  timer=setTimeout(()=>{controller.abort();reject(Error('timeout'));},refreshIntervalMs);
+ });
+ async function read(path){
+  const value=await Promise.race([request(path,undefined,session,controller.signal),timeout]);
+  const now=readClock(),age=Math.max(now.mono-start.mono,now.wall-start.wall);
+  if(!(age<refreshIntervalMs)||now.mono<last.mono||now.wall<last.wall)throw Error('timeout');
+  last=now;return value;
+ }
  try{
-  const nextSession=await request('/api/v1/session');if(epoch!==authEpoch)return;
+  const nextSession=await read('/api/v1/session');if(epoch!==authEpoch)return;
   if(!nextSession.authenticated||(session?.authenticated&&(session.mode!==nextSession.mode||session.csrf!==nextSession.csrf))){
    discardSession();epoch=authEpoch;refreshing=epoch;previousSnap=null;
   }
@@ -453,10 +466,10 @@ async function refresh(){
   $('notice').textContent=t(session.mode==='managed'?'noticeManaged':session.mode==='demo'?'noticeDemo':'noticeRead');
   if(session.authenticated){
    // Publish a coherent UI view only after all collector responses arrive in this auth epoch.
-   const capacityStart=capacityClock();
-   const nextSnap=await request('/api/v1/snapshot');if(epoch!==authEpoch)return;
-   const nextCaps=await request('/api/v1/actions');if(epoch!==authEpoch)return;
-   const nextRecent=session.mode==='managed'?await request('/api/v1/recent'):[];if(epoch!==authEpoch)return;
+   const capacityStart=readClock();
+   const nextSnap=await read('/api/v1/snapshot');if(epoch!==authEpoch)return;
+   const nextCaps=await read('/api/v1/actions');if(epoch!==authEpoch)return;
+   const nextRecent=session.mode==='managed'?await read('/api/v1/recent'):[];if(epoch!==authEpoch)return;
    capacityTiming={epoch,start:capacityStart,last:capacityStart,elapsed:0,invalid:false};
    snap=nextSnap;caps=nextCaps;recent=nextRecent;reconcileInspection();reconcilePlan();render();renderComparison();setReportReady(true);$('content').hidden=false;
   }
@@ -479,7 +492,7 @@ async function refresh(){
    caps={};recent=[];render();renderComparison();$('content').hidden=false;
   }
   $('notice').textContent=t('refreshUnavailable');
- }finally{if(refreshing===epoch)refreshing=null;}
+ }finally{clearTimeout(timer);if(refreshing===epoch)refreshing=null;}
 }
 function setOptions(select,values){
  const prev=select.value;select.replaceChildren();
@@ -641,4 +654,4 @@ for(const id of ['capacityRam','capacityCores','capacityReserve'])$(id).addEvent
 $('siteComparison').addEventListener('toggle',renderComparison);
 $('previewReport').addEventListener('click',previewSummary);$('copyReport').addEventListener('click',copySummary);$('closeReport').addEventListener('click',closeSummary);
 $('execute').addEventListener('click',execute);$('cancel').addEventListener('click',()=>{if(!dispatching){clearPlan();refresh();}});
-labels();refresh();setInterval(refresh,20000);
+labels();refresh();setInterval(refresh,refreshIntervalMs);

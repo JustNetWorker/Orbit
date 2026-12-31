@@ -1,10 +1,10 @@
-# Orbit Web · 6.10.0 Candidate
+# Orbit Web · 6.10.0 public beta
 
 **Mobile beta:** the compact read-only page uses existing same-origin Proxmox access, without a second sign-in or management controls. Open with `?view=mobile` or switch back using `?view=desktop`. Actual iPhone Safari / live PVE are not yet certified.
 
-> **Unpublished candidate.** 6.10.0 must not be announced, installed from an unverified bundle or published until Native 6.9.3 is actually released with the exact predecessor SHA-256 shown below and this candidate passes final review. If the eventual 6.9.3 page differs, stop and review the migration pin and fixture again.
+> **Published pre-release:** [Orbit Web 6.10.0 beta](https://github.com/JustNetWorker/Orbit/releases/tag/v6.10.0-beta) is available. Start with the offline demo or a disposable test node. Do not install unverified files or overwrite an unknown installation. The installation bundle contains the original candidate-era README; use this updated guide together with the release notes.
 
-> **Orbit Web (Native)** runs inside one existing PVE interface. **Orbit Fleet 7.2.0-beta** is a separate local multi-site dashboard and optional authenticated management companion; a Web update does not install or update Fleet. [Fleet user guide and capability matrix](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.md) · [Releases](https://github.com/JustNetWorker/Orbit/releases). The Native 6.10.0 beta is tested on isolated fixtures, not a live PVE installation.
+> **Orbit Web (Native)** runs inside one existing PVE interface. **Orbit Fleet 7.2.0-beta** is a separate local multi-site dashboard and optional authenticated management companion; a Web update does not install or update Fleet. [Fleet user guide and capability matrix](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.md) · [Releases](https://github.com/JustNetWorker/Orbit/releases). The release was tested with isolated fixtures and a limited macOS Safari smoke on disposable PVE 9.2.2 (node CPU/RAM, empty guest inventory and 30 task records; temporary install then removed). Physical iPhone Safari / VoiceOver and full production or security certification remain unverified.
 
 Orbit is a compact operations desk for Proxmox VE: guests, resource history, storage, hardware inventory and native consoles in one self-hosted HTML page. No separate account, hosted service, telemetry or API key. [Руководство на русском](README.ru.md).
 
@@ -12,9 +12,9 @@ Orbit is a compact operations desk for Proxmox VE: guests, resource history, sto
 
 ## Try it without Proxmox
 
-**[Open the interactive Orbit Web demo](https://justnetworker.github.io/Orbit/#en)** · **[Previous offline demo (6.9.1)](https://github.com/JustNetWorker/Orbit/releases/download/v6.9.1-beta/orbit-demo.html)**
+**[Download the 6.10.0 offline demo](https://github.com/JustNetWorker/Orbit/releases/download/v6.10.0-beta/orbit-demo.html)** · **[SHA256SUMS](https://github.com/JustNetWorker/Orbit/releases/download/v6.10.0-beta/SHA256SUMS)** · [Optional hosted preview](https://justnetworker.github.io/Orbit/#en)
 
-The hosted preview runs entirely in your tab using fictional data. No sign-in, PVE connection, or saved preferences. If Pages is unavailable, download the standalone file, verify it against the release’s trusted external `SHA256SUMS`, and open it locally. This previews **Orbit Web**, not Fleet’s authenticated management console.
+Download both files from the same public release and verify the demo against the trusted external checksum list before opening `orbit-demo.html` in a browser. On Linux, run `grep '  orbit-demo.html$' SHA256SUMS | sha256sum -c -`; on macOS, use `grep '  orbit-demo.html$' SHA256SUMS | shasum -a 256 -c -`. The standalone demo uses fictional data, requires no sign-in or PVE connection, and may save local display preferences. This previews **Orbit Web**, not Fleet’s authenticated management console or a live mobile guest/task view.
 
 The downloaded file works without an Internet connection or a web server. Explore fictional VM/LXC guests, CPU/memory/storage/network charts, PCI inventory, themes and **EN / RU**. The demo cannot contact or control a real host.
 
@@ -26,7 +26,7 @@ The downloaded file works without an Internet connection or a web server. Explor
 
 ### 1. Get and verify the release
 
-The following instructions apply only after the release gate above is satisfied. At this candidate stage no published 6.10.0 assets are established. Only then open [GitHub Releases](https://github.com/JustNetWorker/Orbit/releases) and use the exact **Orbit Web** 6.10.0 assets, not a Fleet release. If a verified 6.10.0 bundle and its independent checksums are not available, stop here; do not substitute another release. Download **`Orbit-Web-6.10.0.zip`** and the external **`SHA256SUMS`** into a new private download directory on the test node. This is the prepared installation bundle, **not** GitHub's automatic “Source code (zip)” download. The source archive is for development and does not contain the external release checksum list.
+Use the exact **Orbit Web** [6.10.0-beta release](https://github.com/JustNetWorker/Orbit/releases/tag/v6.10.0-beta), not a Fleet release. If a verified 6.10.0 bundle and its independent checksums are not available, stop here; do not substitute another release. Download **[Orbit-Web-6.10.0.zip](https://github.com/JustNetWorker/Orbit/releases/download/v6.10.0-beta/Orbit-Web-6.10.0.zip)** and the external **[SHA256SUMS](https://github.com/JustNetWorker/Orbit/releases/download/v6.10.0-beta/SHA256SUMS)** into a new private download directory on the test node. This is the prepared installation bundle, **not** GitHub's automatic “Source code (zip)” download. The source archive is for development and does not contain the external release checksum list.
 
 Obtain the checksum list from a trusted source independently of the ZIP. A checksum from the same untrusted ZIP is not proof of authenticity. Inspect the checksum entries before using them. In the download directory, verify the archive before extracting any code:
 

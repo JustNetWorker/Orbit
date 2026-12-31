@@ -316,8 +316,8 @@ test('Storage view distinguishes absent visibility from a permission denial',asy
  }
 });
 
-function jobReply(state,{planId='test-plan',siteId='alpha',type='qemu',vmid=100,action='start'}={}){
- return {actionId:planId,state,siteId,type,vmid,action};
+function jobReply(state,{planId='test-plan',siteId='alpha',type='qemu',vmid=100,action='start',afterConfig}={}){
+ return {actionId:planId,state,siteId,type,vmid,action,snapshotName:afterConfig?.name??null};
 }
 async function openStartPlan(b){
  const button=b.rows('Alpha').flatMap(e=>b.walk(e,n=>n.tagName==='button')).find(e=>e.textContent==='Start');
@@ -1295,4 +1295,87 @@ test('missing or malformed live monotonic age blocks the planner, and age does n
  assert.equal(plannerNumbers(b).length,4);
  b.get('previewReport').handlers.click();
  assert.doesNotMatch(b.get('reportText').value,/observationAgeMs|17321/);
+});
+
+function checkButton(b){
+ return b.walk(b.get('recentRows'),n=>n.tagName==='button').find(e=>e.textContent==='Check task');
+}
+test('successful manual status reconciliation should resolve the same job in the open details',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const job=jobReply('accepted');
+ b.routes['/api/v1/execute']=()=>({...job});
+ b.routes['/api/v1/recent']=()=>[{...job}];
+ b.routes['/api/v1/action/status']=()=>({mockHttpStatus:503});
+ await b.get('execute').handlers.click();await b.tick();
+ assert.match(b.get('actionResult').textContent,/Unknown outcome/);
+ b.routes['/api/v1/action/status']=()=>{job.state='succeeded';return {...job}};
+ const check=checkButton(b);
+ await check.handlers.click();await b.tick();
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+ assert.match(b.get('recentRows').textContent,/Verified complete/);
+ assert.match(b.get('actionResult').textContent,/Verified complete/);
+});
+for(const stage of ['execute','action/status'])test('hung '+stage+' must not permanently lock the open readback',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const waiting=heldReply(),job=jobReply('succeeded');
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/recent']=()=>[{...job}];
+ b.routes['/api/v1/'+stage]=waiting.route;
+ const executing=b.get('execute').handlers.click();await waiting.waiting;
+ b.advance(5*60000);
+ for(const timeout of b.timeouts.slice())if(b.timerDelays.get(timeout)<=5*60000)timeout();
+ await b.tick();await b.get('refresh').handlers.click();
+ assert.match(b.get('recentRows').textContent,/Verified complete/);
+ try{
+  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+  assert.doesNotMatch(b.get('actionResult').textContent,/Working/);
+  assert.equal(b.get('cancel').disabled,false);
+ }finally{waiting.release(job);await executing;await b.tick();}
+});
+
+for(const stage of ['execute','action/status'])test('a suspended tab cannot accept an overdue '+stage+' before its timer fires',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const hold=heldReply();
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/action/status']=()=>jobReply('succeeded');
+ b.routes['/api/v1/'+stage]=hold.route;
+ const pending=b.get('execute').handlers.click();await hold.waiting;
+ b.advance(5,20001);
+ hold.release(jobReply(stage==='execute'?'accepted':'succeeded'));await pending;await b.tick();
+ assert.match(b.get('actionResult').textContent,/Unknown outcome/);
+ assert.equal(b.get('cancel').disabled,false);
+ await b.get('execute').handlers.click();
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+for(const state of ['running','unknown'])test('manual check takes precedence over an earlier '+state+' readback',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const job=jobReply('running');
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/action/status']=()=>({...job});
+ b.routes['/api/v1/recent']=()=>[{...job}];
+ await b.get('execute').handlers.click();await b.tick();
+ const old=heldReply(),timer=b.timeouts.shift();
+ b.routes['/api/v1/action/status']=old.route;
+ const reading=timer();await old.waiting;
+ b.routes['/api/v1/action/status']=()=>{job.state='succeeded';return {...job};};
+ await checkButton(b).handlers.click();await b.tick();
+ assert.match(b.get('actionResult').textContent,/Verified complete/);
+ old.release(jobReply(state));await reading;await b.tick();
+ assert.match(b.get('actionResult').textContent,/Verified complete/);
+ const calls=b.calls.length;await timer();
+ assert.equal(b.calls.length,calls);
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+test('manual reconciliation validates the original job even after a lost execute receipt',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const job=jobReply('accepted');
+ b.routes['/api/v1/execute']=()=>null;
+ b.routes['/api/v1/recent']=()=>[{...job}];
+ await b.get('execute').handlers.click();await b.tick();
+ for(const id of ['unrelated',job.actionId]){
+  b.routes['/api/v1/action/status']=()=>({...job,actionId:id,state:'succeeded'});
+  await checkButton(b).handlers.click();await b.tick();
+  assert.match(b.get('actionResult').textContent,id===job.actionId?/Verified complete/:/Unknown outcome/);
+ }
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
 });

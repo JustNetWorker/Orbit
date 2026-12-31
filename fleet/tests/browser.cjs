@@ -96,7 +96,7 @@ async function managed(browser){
  const ctConfirmation='CT-CREATE alpha lxc/201 cores=2 diskGiB=16 hostname=ct-fixture memory=2048 node=demo storage=example-store template=template:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst';
  const job={actionId:'fixture-plan',siteId:'alpha',type:'qemu',vmid:100,action:'start'};
  const snapshot={mode:'live',totals:{freshSites:1,configuredSites:1,runningGuests:0,visibleGuests:1,onlineNodes:1,cpuContributingNodes:1,memoryContributingNodes:1},sites:[{id:'alpha',label:'Fixture Alpha',state:'fresh',guests:[{type:'qemu',vmid:100,node:'demo',status:'stopped',isTemplate:false,name:'Fixture VM'}],nodes:[{node:'demo',status:'online',cpuFraction:.1,cpuThreads:8,memBytes:1024,maxMemBytes:2048}]}]};
- let logged=false;
+ let logged=false,jobState=null,reads=0;
  await context.route('**/*',async r=>{
   const q=r.request(),url=new URL(q.url());if(url.origin!==origin){bad.push(url.origin);return r.abort();}
   const assets={'/':'index.html','/fleet.js':'fleet.js','/locale.js':'locale.js','/fleet.css':'fleet.css'};
@@ -108,12 +108,15 @@ async function managed(browser){
    case '/api/v1/login':logged=true;return send({authenticated:true,csrf:'fixture-csrf'});
    case '/api/v1/snapshot':assert.ok(logged);return send(snapshot);
    case '/api/v1/actions':return send({guests:[{siteId:'alpha',type:'qemu',vmid:100,actions:['start','snapshot-create','config-update']}],creatable:[{siteId:'alpha',nodes:['demo'],storages:['example-store'],vmids:[200]}],ctCreatable:[{siteId:'alpha',nodes:['demo'],storages:['example-store'],vmids:[201],templates:['template:vztmpl/debian-12-standard_12.7-1_amd64.tar.zst']}],native:[{action:'backup'}]});
-   case '/api/v1/recent':return send([]);
+   case '/api/v1/recent':return send(jobState?[{...job,state:jobState}]:[]);
    case '/api/v1/plan':
     assert.ok(logged);assert.equal(q.headers()['x-orbit-csrf'],'fixture-csrf');
     return send({...body,planId:'fixture-plan',confirmation:body.action==='ct-create'?ctConfirmation:'START alpha qemu/100',node:'demo',before:body.action==='ct-create'?'absent':'stopped',after:body.action==='ct-create'?'stopped':'running',...(body.action==='ct-create'?{afterConfig:body.options,storage:body.options.storage,diskGiB:body.options.diskGiB}:{})});
-   case '/api/v1/execute':assert.equal(body.confirmation,'START alpha qemu/100');return send({...job,state:'accepted'});
-   case '/api/v1/action/status':snapshot.sites[0].guests[0].status='running';return send({...job,state:'succeeded'});
+   case '/api/v1/execute':assert.equal(body.confirmation,'START alpha qemu/100');jobState='accepted';return send({...job,state:jobState});
+   case '/api/v1/action/status':
+    assert.equal(body.actionId,job.actionId);
+    if(++reads===1)return r.fulfill({status:503,json:{}});
+    snapshot.sites[0].guests[0].status='running';jobState='succeeded';return send({...job,state:jobState});
    case '/api/v1/inspect':return send({mode:'native',siteId:'alpha',node:'demo',blockedByVisibleActiveGuests:true,dispatchAllowed:false,completeVisibility:false,visibleGuestCounts:{active:1,unknown:0,stopped:0},visibleBlockers:[{type:'qemu',vmid:100,status:'running'}],checklist:['visible_active_guests','incomplete_visibility','confirm_reboot_in_native']});
    case '/api/v1/handoff':return send({...body,mode:'native',node:'demo',checklist:{en:['Fixture checklist, no changes'],ru:['Демо, изменений нет']}});
    case '/api/v1/logout':logged=false;return send({authenticated:false});
@@ -127,7 +130,11 @@ async function managed(browser){
  await page.locator('#confirmationText').waitFor();await page.locator('#confirmation').fill('WRONG');
  await page.locator('#execute').click();assert.equal(calls.filter(x=>x.path==='/api/v1/execute').length,0);
  await page.locator('#confirmation').fill('START alpha qemu/100');await page.locator('#execute').click();
- await page.getByText('Verified complete',{exact:true}).waitFor();
+ await page.locator('#actionResult').filter({hasText:/Unknown outcome/}).waitFor();
+ await page.locator('#recentRows').getByRole('button',{name:'Check task'}).click();
+ await page.locator('#actionResult').filter({hasText:'Verified complete'}).waitFor();
+ await page.locator('#recentRows').getByText('Verified complete',{exact:true}).waitFor();
+ assert.equal(reads,2);
  assert.equal(calls.filter(x=>x.path==='/api/v1/execute').length,1);
  await page.locator('#cancel').click();
  await page.locator('#supportItems').getByRole('button',{name:'Manual native PVE'}).click();

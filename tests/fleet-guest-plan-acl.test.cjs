@@ -227,3 +227,37 @@ test('guest config should not show a reply from a different node',async()=>{
  await f.select('guest');
  assert.doesNotMatch(f.byId('inventoryRows').text,/Moved/);
 });
+
+for(const [action,invalid] of [['migration-vm',{targetNode:'n3'}],['snapshot-create',{snapshotName:'after'}],['clone-vm',{destinationVmid:201}],['ct-clone',{destinationVmid:201}]]){
+ for(const stage of ['execute','action/status','missing','journal','control'])test(action+' '+stage+' must reconcile exact approved option',async()=>{
+  const f=await planFor(action);
+  if(stage==='journal')f.api.set('/api/v1/recent',()=>[{...f.job,...invalid,state:'succeeded'}]);
+  else if(stage==='missing')f.api.set('/api/v1/action/status',()=>({...f.job,[Object.keys(invalid)[0]]:undefined,state:'succeeded'}));
+  else if(stage!=='control') f.api.set('/api/v1/'+stage,()=>({...f.job,...invalid,state:stage==='execute'?'accepted':'succeeded'}));
+  await f.run('execute()');
+  if(stage==='journal'){
+   await new Promise(resolve=>setImmediate(resolve));
+   assert.doesNotMatch(f.byId('recentRows').text,/Verified complete/);
+   assert.match(f.byId('recentRows').text,/Unknown outcome/);
+   return;
+  }
+  assert.match(f.byId('actionResult').textContent,stage==='control'?/Verified complete/:/Unknown outcome/);
+ });
+}
+
+test('network staging success requires the approved disconnected interface',async()=>{
+ for(const change of [{bridge:'vmbr3'},{linkDown:false},{slot:'net1'},{model:'other'},null,{}]){
+  const f=await fixture(),cap=f.capabilities.guests[0];
+  cap.actions=['network-stage'];cap.networkBridges=['vmbr7'];
+  const confirmation='NETWORK-STAGE a qemu/100 bridge=vmbr7 link_down=1 firewall=1';
+  Object.assign(f.candidate,{action:'network-stage',after:'stopped',bridge:'vmbr7',afterConfig:{bridge:'vmbr7',linkDown:true,firewall:true},confirmation});
+  const job={actionId:'p1',siteId:'a',type:'qemu',vmid:100,action:'network-stage',state:'succeeded',
+   networkStage:change&&{bridge:'vmbr7',model:'virtio',slot:'net0',linkDown:true,...change}};
+  f.api.set('/api/v1/execute',()=>job);
+  f.api.set('/api/v1/action/status',()=>job);
+  await f.run("globalThis.prompt=()=> 'vmbr7';prepare(snap.sites[0],snap.sites[0].guests[0],'network-stage')");
+  assert.equal(f.byId('plan').hidden,false);
+  f.byId('confirmation').value=confirmation;await f.run('execute()');
+  assert.match(f.byId('actionResult').textContent,change&&!Object.keys(change).length?/Verified complete/:/Unknown outcome/);
+ }
+});

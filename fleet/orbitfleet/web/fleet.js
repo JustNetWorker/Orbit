@@ -382,8 +382,29 @@ function renderCapacityEstimate(){
 function renderRecent(){
  const section=$('recent'),box=$('recentRows');section.hidden=session?.mode!=='managed';box.replaceChildren();
  for(const record of recent||[]){
+  const submitted=planSubmitted&&plan?.planId===record.actionId?plan:null;
+  if(submitted){
+   try{checkedJob(record,submitted);}
+   catch{box.append(el('p',t('actionUnknown')));continue;}
+  }
   const row=el('div','','support-row');row.append(el('div',record.siteId+' '+record.type+'/'+record.vmid+' • '+t(record.action)),el('span',t(record.state==='unknown'?'actionUnknown':record.state),'badge'));
-  if(['accepted','running','dispatching','unknown'].includes(record.state)){const b=el('button',t('check')),epoch=authEpoch;b.addEventListener('click',async()=>{if(epoch!==authEpoch||!session?.authenticated)return;try{await request('/api/v1/action/status',{actionId:record.actionId});if(epoch===authEpoch)await refresh();}catch{if(epoch===authEpoch)$('notice').textContent=t('error');}});row.append(b);}
+  if(['accepted','running','dispatching','unknown'].includes(record.state)||(submitted&&(!active||active.state==='unknown'))){
+   const b=el('button',t('check')),epoch=authEpoch;
+   b.addEventListener('click',async()=>{
+    if(epoch!==authEpoch||!session?.authenticated||!recent.includes(record)||b.disabled)return;
+    b.disabled=true;
+    try{
+     if(submitted&&submitted===plan){
+      // A new read supersedes a pending poll and its queued callbacks.
+      active={...record};
+      await pollAction(epoch,submitted,active);
+     }else await actionRequest('/api/v1/action/status',{actionId:record.actionId});
+     if(epoch===authEpoch)await refresh();
+    }catch{if(epoch===authEpoch)$('notice').textContent=t('error');}
+    finally{b.disabled=false;}
+   });
+   row.append(b);
+  }
   box.append(row);
  }
 }
@@ -697,34 +718,56 @@ async function prepare(site,guest,action){
 function clearPlan(){planEpoch++;planSubmitted=false;planTarget=null;plan=null;active=null;$('plan').hidden=true;$('confirmation').value='';
  for(const id of ['planDetail','confirmationText','actionResult'])$(id).textContent='';
 }
-function checkedJob(result,submitted){
+// Bound the wait, never retry a dispatch or assume that a timeout cancelled it.
+async function actionRequest(path,body){
+ const start=readClock();
+ let timer;
+ try{
+  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),refreshIntervalMs);});
+  const result=await Promise.race([request(path,body),timeout]);
+  const now=readClock();
+  if(!['wall','mono'].every(k=>now[k]>=start[k]&&now[k]-start[k]<refreshIntervalMs))throw Error('timeout');
+  return result;
+ }finally{clearTimeout(timer);}
+}
+function checkedJob(result,submitted,options=planTarget?.options){
  if(result?.actionId!==submitted.planId||!['siteId','type','vmid','action'].every(k=>result[k]===submitted[k])||
     !['dispatching','accepted','running','succeeded','failed','unknown'].includes(result.state))throw Error('job');
+ // The existing collector also echoes a new VM's name in snapshotName.
+ for(const [field,key] of [['snapshotName','name'],['destinationVmid','newid'],['targetNode','target']]){
+  if((result[field]??null)!==(options?.[key]??null))throw Error('job target');
+ }
+ if(result.state==='succeeded'&&submitted.action==='network-stage'){
+  const nic=result.networkStage;
+  if(!nic||nic.bridge!==options?.bridge||nic.linkDown!==true||nic.slot!=='net0'||nic.model!=='virtio')throw Error('network');
+ }
  return result;
 }
 async function execute(){
  if(!plan||$('confirmation').value!==plan.confirmation||active||dispatching||planSubmitted||!session?.authenticated)return;
  if(!planTarget||!planVisible(planTarget)){clearPlan();return;}
  const submittedPlan=plan,epoch=authEpoch;planSubmitted=true;
- $('execute').disabled=true;dispatching=true;$('cancel').disabled=true; $('actionResult').textContent=t('wait');
+ $('execute').disabled=true;dispatching=true;$('cancel').disabled=true;$('actionResult').textContent=t('wait');
+ const confirmation=$('confirmation').value;
+ $('execute').hidden=true;$('confirmationText').hidden=true;$('confirmation').hidden=true;$('confirmLabel').hidden=true;
  try{
-  const result=await request('/api/v1/execute',{planId:submittedPlan.planId,confirmation:$('confirmation').value});
-  if(epoch!==authEpoch||plan!==submittedPlan)return;
-  $('execute').hidden=true;$('confirmationText').hidden=true;$('confirmation').hidden=true;$('confirmLabel').hidden=true;
+  const result=await actionRequest('/api/v1/execute',{planId:submittedPlan.planId,confirmation});
+  if(epoch!==authEpoch||plan!==submittedPlan||active)return;
   active=checkedJob(result,submittedPlan);
-  await pollAction(epoch,submittedPlan);
- }catch{if(epoch===authEpoch&&plan===submittedPlan){$('actionResult').textContent=t('actionUnknown');$('execute').hidden=true;}}finally{if(epoch===authEpoch){dispatching=false;$('cancel').disabled=false;refresh();}}
+  await pollAction(epoch,submittedPlan,active);
+ }catch{if(epoch===authEpoch&&plan===submittedPlan&&!active)$('actionResult').textContent=t('actionUnknown');}
+ finally{if(epoch===authEpoch){dispatching=false;$('cancel').disabled=false;refresh();}}
 }
-async function pollAction(epoch,submitted){
+async function pollAction(epoch,submitted,receipt){
  const id=submitted.planId;
- const current=()=>epoch===authEpoch&&session?.authenticated&&plan===submitted&&active?.actionId===id;
+ const current=()=>epoch===authEpoch&&session?.authenticated&&plan===submitted&&active===receipt&&receipt.actionId===id;
  if(!current())return;
  try{
- const result=await request('/api/v1/action/status',{actionId:id});if(!current())return;
- active=checkedJob(result,submitted);
- $('actionResult').textContent=t(active.state==='unknown'?'actionUnknown':active.state);
- if(['accepted','running','dispatching'].includes(active.state))setTimeout(()=>pollAction(epoch,submitted),2000);
- }catch{if(current())$('actionResult').textContent=t('actionUnknown');}
+  const result=await actionRequest('/api/v1/action/status',{actionId:id});if(!current())return;
+  const latest=active=checkedJob(result,submitted);
+  $('actionResult').textContent=t(latest.state==='unknown'?'actionUnknown':latest.state);
+  if(['accepted','running','dispatching'].includes(latest.state))setTimeout(()=>pollAction(epoch,submitted,latest),2000);
+ }catch{if(current()){active={actionId:id,state:'unknown'};$('actionResult').textContent=t('actionUnknown');}}
 }
 $('createType').addEventListener('change',renderCreateSites);$('createSite').addEventListener('change',renderCreateOptions);$('createForm').addEventListener('submit',createVM);
 $('lang').addEventListener('click',()=>{lang=lang==='en'?'ru':'en';labels();refresh();render();renderComparison();});

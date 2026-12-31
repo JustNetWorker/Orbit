@@ -2,6 +2,7 @@
 import base64
 import hashlib
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -56,8 +57,24 @@ class HostedDemo(unittest.TestCase):
             self.assertEqual(generate(link, check=False).returncode, 2)
             self.assertFalse((dest / 'index.html').exists())
 
-    def test_both_languages_link_to_preview_and_stable_offline_asset(self):
+    def test_both_languages_link_to_preview_and_published_beta(self):
+        releases = 'https://github.com/JustNetWorker/Orbit/releases'
         for lang, name in [('ru', 'README.ru.md'), ('en', 'README.md')]:
-            text = (ROOT / name).read_text()
-            self.assertIn(f'https://justnetworker.github.io/Orbit/#{lang}', text)
-            self.assertIn('https://github.com/JustNetWorker/Orbit/releases/download/v6.9.1-beta/orbit-demo.html', text)
+            with self.subTest(guide=name):
+                text = (ROOT / name).read_text()
+                self.assertIn(f'](https://justnetworker.github.io/Orbit/#{lang})', text)
+                self.assertIn(f']({releases}/tag/v6.10.0-beta)', text)
+                for asset in ('orbit-demo.html', 'SHA256SUMS', 'Orbit-Web-6.10.0.zip'):
+                    self.assertIn(f']({releases}/download/v6.10.0-beta/{asset})', text)
+
+    def test_demo_checksum_commands_select_only_the_exact_file(self):
+        line = 'a' * 64 + '  orbit-demo.html'
+        for name in ('README.ru.md', 'README.md'):
+            with self.subTest(guide=name):
+                text = (ROOT / name).read_text()
+                patterns = re.findall(r"grep(?: -E)? '([^']+)' SHA256SUMS [|] (sha256sum|shasum -a 256) -c -", text)
+                self.assertCountEqual([command for _, command in patterns], ['sha256sum', 'shasum -a 256'])
+                for pattern, _ in patterns:
+                    self.assertRegex(line, pattern)
+                    for wrong in (line.replace('.html', 'Xhtml'), line + '.bak', line[1:], 'b' + line):
+                        self.assertNotRegex(wrong, pattern)

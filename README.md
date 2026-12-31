@@ -1,10 +1,10 @@
 # Orbit Web · 6.10.0 public beta
 
-**Mobile beta:** the compact read-only page uses existing same-origin Proxmox access, without a second sign-in or management controls. Open with `?view=mobile` or switch back using `?view=desktop`. Actual iPhone Safari / live PVE are not yet certified.
+**Mobile beta.** Append `?view=mobile` to the installed Orbit URL to open the read-only view. If you need a session, choose **Proxmox ↗**, sign in there and return to Orbit. Press **↻ Refresh** to reload the visible data. Use `?view=desktop` for the Orbit desktop interface.
 
-> **Published pre-release:** [Orbit Web 6.10.0 beta](https://github.com/JustNetWorker/Orbit/releases/tag/v6.10.0-beta) is available. Start with the offline demo or a disposable test node. Do not install unverified files or overwrite an unknown installation. The installation bundle contains the original candidate-era README; use this updated guide together with the release notes.
+> **Published beta.** Start with the offline demo or a disposable test node. The published ZIP still contains the original candidate guides. Use this updated guide and the [Orbit Web 6.10.0 beta release notes](https://github.com/JustNetWorker/Orbit/releases/tag/v6.10.0-beta). Do not install unverified files or overwrite an unknown installation.
 
-> **Orbit Web (Native)** runs inside one existing PVE interface. **Orbit Fleet 7.2.0-beta** is a separate local multi-site dashboard and optional authenticated management companion; a Web update does not install or update Fleet. [Fleet user guide and capability matrix](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.md) · [Releases](https://github.com/JustNetWorker/Orbit/releases). The release was tested with isolated fixtures and a limited macOS Safari smoke on disposable PVE 9.2.2 (node CPU/RAM, empty guest inventory and 30 task records; temporary install then removed). Physical iPhone Safari / VoiceOver and full production or security certification remain unverified.
+> **Orbit Web (Native)** runs inside one existing PVE interface. **Orbit Fleet 7.2.0-beta** is a separate local multi-site dashboard and optional authenticated management companion; a Web update does not install or update Fleet. [Fleet user guide and capability matrix](https://github.com/JustNetWorker/Orbit/blob/main/fleet/README.md) · [Releases](https://github.com/JustNetWorker/Orbit/releases). The release notes record a limited Safari check on macOS with a disposable PVE 9.2.2 node. It showed CPU, RAM, an empty guest list and 30 tasks. The temporary installation was removed. Physical iPhone Safari, VoiceOver and production or security certification remain unverified.
 
 Orbit is a compact operations desk for Proxmox VE: guests, resource history, storage, hardware inventory and native consoles in one self-hosted HTML page. No separate account, hosted service, telemetry or API key. [Руководство на русском](README.ru.md).
 
@@ -14,7 +14,12 @@ Orbit is a compact operations desk for Proxmox VE: guests, resource history, sto
 
 **[Download the 6.10.0 offline demo](https://github.com/JustNetWorker/Orbit/releases/download/v6.10.0-beta/orbit-demo.html)** · **[SHA256SUMS](https://github.com/JustNetWorker/Orbit/releases/download/v6.10.0-beta/SHA256SUMS)** · [Optional hosted preview](https://justnetworker.github.io/Orbit/#en)
 
-Download both files from the same public release and verify the demo against the trusted external checksum list before opening `orbit-demo.html` in a browser. On Linux, run `grep '  orbit-demo.html$' SHA256SUMS | sha256sum -c -`; on macOS, use `grep '  orbit-demo.html$' SHA256SUMS | shasum -a 256 -c -`. The standalone demo uses fictional data, requires no sign-in or PVE connection, and may save local display preferences. This previews **Orbit Web**, not Fleet’s authenticated management console or a live mobile guest/task view.
+Download the demo and its trusted external checksum list from the same release into a new folder. Run the command for your system in that folder.
+
+- Linux — `grep -E '^[0-9a-f]{64}  orbit-demo\.html$' SHA256SUMS | sha256sum -c -`
+- macOS — `grep -E '^[0-9a-f]{64}  orbit-demo\.html$' SHA256SUMS | shasum -a 256 -c -`
+
+Open `orbit-demo.html` only if the command succeeds and prints `orbit-demo.html: OK`. The demo uses fictional data and may save display preferences locally. It needs no sign-in or PVE connection. It previews Orbit Web. Fleet management and live mobile guest and task views are separate.
 
 The downloaded file works without an Internet connection or a web server. Explore fictional VM/LXC guests, CPU/memory/storage/network charts, PCI inventory, themes and **EN / RU**. The demo cannot contact or control a real host.
 
@@ -103,7 +108,7 @@ This does not remove a restored 6.9.3. The manager changes only `/usr/share/pve-
 
 - View guests across a cluster; select an operations node, search, filter and star resources for the current session.
 - The Native guest overview can combine an exact node, an exact tag (or **No tags reported**), type, status and text. Counts describe only guests visible to your account. If a selected node or tag disappears, the list stays narrowed until you choose another value or **Reset filters**. A temporary permission denial also clears its label but keeps the corresponding filter narrowed when inventory returns. These filters use the current list, make no requests and are not saved.
-- Source preview: open **Maintenance worksheet** to compare up to three filtered, visible VM/LXC guests. The comparison uses reported vCPU/RAM allocations, total disk capacity, state and tags; it is not a backup or readiness test. When registration UID/time are missing, the selection is explicitly a snapshot, retained only while reported fields stay unchanged and for at most 16 seconds from capture. The worksheet clears on stale data, denied access, hiding or leaving it; selections are never saved.
+- Open **Maintenance worksheet** to compare up to three filtered, visible VM/LXC guests. The comparison uses reported vCPU/RAM allocations, total disk capacity, state and tags; it is not a backup or readiness test. When registration UID/time are missing, the selection is explicitly a snapshot, retained only while reported fields stay unchanged and for at most 16 seconds from capture. The worksheet clears on stale data, denied access, hiding or leaving it; selections are never saved.
 - Compare CPU, memory, storage and traffic over time using native PVE data. The resource planner simulates allocations; it does not provision guests. Job history does **not** prove backup restorability.
 - Use Theme Studio to adjust light and dark palettes, text, surfaces, borders, brand/status colours, charts and gradients; preview, reset, export or import validated JSON. The native Proxmox view keeps its own theme.
 - Driver Center reads kernel and PCI inventory only. Driver and IOMMU group information depends on the PVE API. “Not reported” does not mean “driver missing”; VFIO binding does not prove guest assignment. No shell, probing, DKMS rebuild or driver installation.
@@ -132,7 +137,7 @@ npm run test:browser
 
 If compatible Chromium is already installed, you can skip the download and set `CHROMIUM_EXECUTABLE` to its path. Optional: `ORBIT_SMOKE_SCREENSHOT=1 npm run test:browser` refreshes the synthetic screenshots. CI builds the files twice, verifies checksums, and runs both unit and browser tests with read-only repository permissions. Browser tests never require an actual Proxmox login.
 
-For maintainers: after reviewing the source, running tests and collecting the synthetic screenshots, run `python3 release.py` to produce the installation ZIP, standalone HTML assets and external `SHA256SUMS` in `release/`. Run `python3 release.py --check` to verify files match reviewed inputs. Neither command publishes anything. [Release notes](docs/RELEASE.md).
+For a local build, `python3 release.py` generates the ZIP, standalone HTML files and external `SHA256SUMS` under `release/`. Use `python3 release.py --check` to verify that they match your checkout. This does not publish files. The published ZIP includes the guides from the original tag, so later documentation edits change the local ZIP digest. [Published release notes](https://github.com/JustNetWorker/Orbit/releases/tag/v6.10.0-beta).
 
 ## Boundaries and licence
 

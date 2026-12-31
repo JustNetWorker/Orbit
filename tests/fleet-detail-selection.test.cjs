@@ -43,7 +43,7 @@ for(const [older,failed] of [['node',false],['guest',true]]){
    const f=await fixture(), held=deferred();
    const guest=older==='guest';
    f.api.set('/api/v1/'+(guest?'configuration':'inspect'),()=>held.promise);
-   f.api.set('/api/v1/'+(guest?'inspect':'configuration'),()=>guest?{rows:[{marker:'CURRENT'}]}:{name:'CURRENT'});
+   f.api.set('/api/v1/'+(guest?'inspect':'configuration'),()=>guest?{siteId:'a',node:'n',kind:'health',rows:[{marker:'CURRENT'}]}:{siteId:'a',node:'n',type:'qemu',vmid:100,name:'CURRENT'});
    const previous=f.select(older);
    await f.select(guest?'node':'guest');
    assert.match(f.byId('inventoryRows').text,/CURRENT/);

@@ -113,8 +113,8 @@ async function managed(browser){
     assert.ok(logged);assert.equal(q.headers()['x-orbit-csrf'],'fixture-csrf');
     return send({...body,planId:'fixture-plan',confirmation:body.action==='ct-create'?ctConfirmation:'START alpha qemu/100',node:'demo',before:body.action==='ct-create'?'absent':'stopped',after:body.action==='ct-create'?'stopped':'running',...(body.action==='ct-create'?{afterConfig:body.options,storage:body.options.storage,diskGiB:body.options.diskGiB}:{})});
    case '/api/v1/execute':assert.equal(body.confirmation,'START alpha qemu/100');return send({...job,state:'accepted'});
-   case '/api/v1/action/status':return send({...job,state:'succeeded'});
-   case '/api/v1/inspect':return send({mode:'native',dispatchAllowed:false,completeVisibility:false,visibleGuestCounts:{active:1,unknown:0,stopped:0},visibleBlockers:[{type:'qemu',vmid:100,status:'running'}],checklist:['visible_active_guests','incomplete_visibility','confirm_reboot_in_native']});
+   case '/api/v1/action/status':snapshot.sites[0].guests[0].status='running';return send({...job,state:'succeeded'});
+   case '/api/v1/inspect':return send({mode:'native',siteId:'alpha',node:'demo',blockedByVisibleActiveGuests:true,dispatchAllowed:false,completeVisibility:false,visibleGuestCounts:{active:1,unknown:0,stopped:0},visibleBlockers:[{type:'qemu',vmid:100,status:'running'}],checklist:['visible_active_guests','incomplete_visibility','confirm_reboot_in_native']});
    case '/api/v1/handoff':return send({...body,mode:'native',node:'demo',checklist:{en:['Fixture checklist, no changes'],ru:['Демо, изменений нет']}});
    case '/api/v1/logout':logged=false;return send({authenticated:false});
    default:bad.push(url.pathname);return r.abort();
@@ -151,6 +151,11 @@ async function managed(browser){
  await page.locator('#sites').getByRole('button',{name:'Inspect',exact:true}).click();
  await page.getByText('Manual Proxmox maintenance only — Fleet cannot prove the node is empty or reboot it safely.',{exact:true}).waitFor({timeout:8000});
  assert.equal(calls.filter(x=>x.path==='/api/v1/execute').length,1);
+ assert.match(await page.locator('#inventoryRows').textContent(),/qemu\/100/);
+ snapshot.sites[0].guests=[];
+ await page.locator('#refresh').click();
+ await page.locator('#inventory').waitFor({state:'hidden',timeout:3000});
+ assert.equal(await page.locator('#inventoryRows').textContent(),'');
  assert.deepEqual(bad,[]);
  await context.close();console.log('Fleet managed UI synthetic action/handoff PASS');
 }

@@ -106,12 +106,49 @@ async function handoff(action){
 function clearInspection(){
  currentInspection=null;$('inventory').hidden=true;$('inventoryDetail').textContent='';$('inventoryRows').replaceChildren();
 }
+// A node can remain visible after a guest moves or its ACL is revoked.
+// Bind the checklist to just this node's visible guests, independent of row order.
+function maintenanceScope(site,node){
+ if(!Array.isArray(site?.guests))return null;
+ const scope=new Map();
+ for(const g of site.guests){
+  if(g.node!==node)continue;
+  if(!['qemu','lxc'].includes(g.type)||!Number.isSafeInteger(g.vmid)||scope.has(g.vmid))return null;
+  scope.set(g.vmid,{type:g.type,status:g.status});
+ }
+ return scope;
+}
+function matchesMaintenance(result,scope){
+ if(result.mode!=='native'||result.dispatchAllowed!==false||result.completeVisibility!==false||
+    !Array.isArray(result.visibleBlockers)||!Array.isArray(result.checklist)||
+    !result.checklist.includes('incomplete_visibility')||!result.checklist.includes('confirm_reboot_in_native'))return false;
+ const counts={active:0,unknown:0,stopped:0},blockers=new Map();
+ for(const [vmid,g] of scope){
+  if(g.status==='stopped'){counts.stopped++;continue;}
+  const active=['running','paused','suspended'].includes(g.status);
+  counts[active?'active':'unknown']++;
+  blockers.set(vmid,{type:g.type,status:active?g.status:'unknown'});
+ }
+ return Object.keys(counts).every(k=>counts[k]===result.visibleGuestCounts?.[k])&&
+  result.blockedByVisibleActiveGuests===(counts.active>0)&&
+  result.visibleBlockers.every(g=>{
+   const expected=blockers.get(g.vmid);
+   return expected&&expected.type===g.type&&expected.status===g.status&&blockers.delete(g.vmid);
+  })&&blockers.size===0;
+}
 function inspectionVisible(selected){
  return inScope(inventory=>{
   const site=inventory?.sites?.find(s=>s.id===selected.siteId&&s.state==='fresh');
-  return selected.type==='node'
-   ?site?.nodes?.some(n=>n.node===selected.node&&n.status==='online')
-   :site?.guests?.some(g=>g.type===selected.type&&g.vmid===selected.vmid&&g.node===selected.node);
+  if(selected.type!=='node')return site?.guests?.some(g=>g.type===selected.type&&g.vmid===selected.vmid&&g.node===selected.node);
+  if(!site?.nodes?.some(n=>n.node===selected.node&&n.status==='online'))return false;
+  if(selected.kind!=='maintenance')return true;
+  const current=maintenanceScope(site,selected.node);
+  if(!current||!selected.scope||current.size!==selected.scope.size)return false;
+  for(const [vmid,g] of current){
+   const original=selected.scope.get(vmid);
+   if(!original||original.type!==g.type||original.status!==g.status)return false;
+  }
+  return true;
  });
 }
 async function guestConfig(site,guest){
@@ -123,6 +160,8 @@ async function guestConfig(site,guest){
  try{
  const result=await request('/api/v1/configuration',{siteId:site.id,type:guest.type,vmid:guest.vmid});
  if(currentInspection!==selected)return;
+ if(!inspectionVisible(selected)){clearInspection();return;}
+ if(!matchesTarget(result,selected))throw Error('configuration');
  const rec=el('dl','','inventory-row');
  for(const [k,v] of Object.entries(result)){
   if(k==='identityEvidence')continue;
@@ -136,21 +175,26 @@ async function guestConfig(site,guest){
 }
 async function inspectNode(site,node,kind){
  if(!session?.authenticated||session.mode!=='managed')return;
- const selected=currentInspection={siteId:site.id,node:node.node,type:'node'};
+ const selected=currentInspection={siteId:site.id,node:node.node,type:'node',kind};
+ if(kind==='maintenance')selected.scope=maintenanceScope(site,node.node);
  if(!inspectionVisible(selected)){clearInspection();return;}
  const panel=$('inventory'),box=$('inventoryRows');panel.hidden=false;
  $('inventoryDetail').textContent=siteDisplayLabel(site)+' / '+node.node+' • '+t(kind);box.replaceChildren(el('p',t('wait')));panel.scrollIntoView();
  try{
   const result=await request('/api/v1/inspect',{siteId:site.id,node:node.node,kind});
   if(currentInspection!==selected)return;
+  if(!inspectionVisible(selected)){clearInspection();return;}
+  if(result?.siteId!==selected.siteId||result.node!==selected.node)throw Error('inspect');
   box.replaceChildren();
-  if(result.mode==='native'&&kind==='maintenance'){
+  if(kind==='maintenance'){
+   if(!matchesMaintenance(result,selected.scope))throw Error('maintenance');
    box.append(el('h3',t('maintenanceNative')),el('p',t('visibleGuestCounts')+(result.visibleObservedAt?' • '+result.visibleObservedAt:'')));
    const counts=result.visibleGuestCounts||{};box.append(el('p',t('activeGuests')+': '+count(counts.active)+' • '+t('unknownGuests')+': '+count(counts.unknown)+' • '+t('stoppedGuests')+': '+count(counts.stopped)));
    for(const g of result.visibleBlockers||[])box.append(el('p',g.type+'/'+g.vmid+' • '+t(g.status)));
    for(const code of result.checklist||[])box.append(el('p',t(code)));
    return;
   }
+  if(result.kind!==kind||!Array.isArray(result.rows))throw Error('inspect');
   if(kind==='storage')box.append(el('p',t('backupEvidence'),'guest-state'));
   if(!result.rows.length)box.append(el('p',t(kind==='storage'?'noVisibleStorage':'empty')));
   for(const row of result.rows){
@@ -595,22 +639,25 @@ function planVisible(target){
 }
 function planInScope(target,inventory,permissions){
  const site=inventory?.sites?.find(s=>s.id===target.siteId&&s.state==='fresh');
- if(target.action==='create-vm'||target.action==='ct-create'){
+ function allocationVisible(vmid,ctCreate){
   const {node,storage,template}=target.options||{};
   const has=(values,value)=>Array.isArray(values)&&values.includes(value);
+  // Both clone types use the allocation pool. Only a new CT needs a template.
+  const pool=ctCreate?permissions.ctCreatable:permissions.creatable;
   return site?.nodes?.some(n=>n.node===node&&n.status==='online')
-   && Array.isArray(site.guests)&&!site.guests.some(g=>g.vmid===target.vmid)
-   && createCapabilities(target.type,permissions).some(c=>c.siteId===target.siteId&&has(c.vmids,target.vmid)
-    && has(c.nodes,node)&&has(c.storages,storage)&&(target.type!=='lxc'||has(c.templates,template)));
+   && Array.isArray(site.guests)&&!site.guests.some(g=>g.vmid===vmid)
+   && Array.isArray(pool)&&pool.some(c=>c.siteId===target.siteId&&has(c.vmids,vmid)
+    && has(c.nodes,node)&&has(c.storages,storage)&&(!ctCreate||has(c.templates,template)));
  }
+ if(target.action==='create-vm'||target.action==='ct-create')return allocationVisible(target.vmid,target.action==='ct-create');
  if(target.status!==(['shutdown','reboot'].includes(target.action)?'running':'stopped'))return false;
  const grant=permissions.guests?.find(g=>g.siteId===target.siteId&&g.type===target.type&&g.vmid===target.vmid);
  if(!Array.isArray(grant?.actions)||!grant.actions.includes(target.action)||
-    !site?.guests?.some(g=>g.type===target.type&&g.vmid===target.vmid&&g.node===target.node&&g.status===target.status))return false;
+    !site?.guests?.some(g=>g.type===target.type&&g.vmid===target.vmid&&g.node===target.node&&g.status===target.status&&g.isTemplate!==true))return false;
  const options=target.options;
  if(options&&target.action==='migration-vm')return site.nodes?.some(n=>n.node===options.target&&n.status==='online');
  if(options&&target.action==='network-stage')return Array.isArray(grant.networkBridges)&&grant.networkBridges.includes(options.bridge);
- if(options?.newid!==undefined)return !site.guests.some(g=>g.vmid===options.newid);
+ if(options&&(target.action==='clone-vm'||target.action==='ct-clone'))return allocationVisible(options.newid,false);
  return true;
 }
 async function prepare(site,guest,action){

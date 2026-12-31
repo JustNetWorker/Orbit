@@ -18,7 +18,7 @@ Check for contradictory pending values, revoked guest visibility during a delaye
 ## Steps
 
 - [x] Add failing Fleet action tests for contradictory status and pending evidence, then guard the common preflight in `fleet/orbitfleet/actions.py`. Run `python3 -m unittest discover -s fleet/tests`.
-- [ ] Reproduce stale maintenance, configuration and clone choices in the Fleet DOM tests. In `fleet/orbitfleet/web/fleet.js` check scope at request, refresh and display. Run `node --test tests/fleet-*.test.cjs`.
+- [x] Reproduce stale maintenance, configuration and clone choices in the Fleet DOM tests. In `fleet/orbitfleet/web/fleet.js` check scope at request, refresh and display. Run `node --test tests/fleet-*.test.cjs`.
 - [ ] Test mismatched receipts, suspended requests and manual status checks before fixing readback. Run `node fleet/tests/browser.cjs` with local fixtures.
 - [ ] Add two-engine mobile regressions for focus and changed neighboring rows. Update `src/mobile.js`, preserving inventory reordering and live metric changes.
 - [ ] Test the actual mobile entry at 320 px with long names, missing data, language changes and expiry. Add the selected-node summary to Overview and Tasks. Run `python3 build.py` and `npm run test:mobile` in each engine.

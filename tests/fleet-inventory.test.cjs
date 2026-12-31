@@ -307,7 +307,7 @@ test('Storage view reports backup content support, not archive or restore eviden
 });
 
 test('Storage view distinguishes absent visibility from a permission denial',async()=>{
- for(const reply of [{status:403,body:{error:'forbidden'}},{status:409,body:{error:'forbidden'}},{status:200,body:{rows:[]}}]){
+ for(const reply of [{status:403,body:{error:'forbidden'}},{status:409,body:{error:'forbidden'}},{status:200,body:{siteId:'alpha',node:'Alpha-n1',kind:'storage',rows:[]}}]){
   const b=browser({inspectReply:reply});
   const text=await storage(b);
   assert.match(text,reply.status===200?/No storage visible/:/Storage access denied/);
@@ -712,7 +712,7 @@ test('QEMU configuration displays memory in MiB and honestly flags incomplete id
 
 test('native readback identity fields do not imply management validation',async()=>{
  const b=browser();await b.tick();
- b.routes['/api/v1/configuration']=()=>({memory:128,cores:1,identityEvidence:'not_verified'});
+ b.routes['/api/v1/configuration']=()=>({siteId:'alpha',type:'qemu',vmid:100,node:'Alpha-n1',memory:128,cores:1,identityEvidence:'not_verified'});
  const button=b.rows('Alpha').flatMap(e=>b.walk(e,n=>n.tagName==='button')).find(e=>e.textContent==='Read guest configuration');
  await button.handlers.click();
  assert.match(b.get('inventoryRows').textContent,/Direct management has not been verified/);

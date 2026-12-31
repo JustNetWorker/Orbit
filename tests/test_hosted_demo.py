@@ -72,7 +72,7 @@ class HostedDemo(unittest.TestCase):
         for name in ('README.ru.md', 'README.md'):
             with self.subTest(guide=name):
                 text = (ROOT / name).read_text()
-                patterns = re.findall(r"grep(?: -E)? '([^']+)' SHA256SUMS [|] (sha256sum|shasum -a 256) -c -", text)
+                patterns = re.findall(r"grep -E '([^']+)' SHA256SUMS [|] (sha256sum|shasum -a 256) -c -", text)
                 self.assertCountEqual([command for _, command in patterns], ['sha256sum', 'shasum -a 256'])
                 for pattern, _ in patterns:
                     self.assertRegex(line, pattern)

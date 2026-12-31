@@ -85,6 +85,30 @@ class Tests(unittest.TestCase):
         self.api.uid='c'*32
         with self.assertRaises(ActionError):self.engine.execute('session',p['planId'],p['confirmation'])
         self.assertFalse(any(m=='POST' for _,m,*_ in self.api.calls))
+    def test_conflicting_current_or_pending_evidence_blocks_plan_and_dispatch(self):
+        meta=f'uid={uid},rtime={rt}'
+        current={'vmid':100,'rtime':rt,'template':0}
+        def read(site,method,path,**kwargs):
+            result=self.api(site,method,path,**kwargs)
+            return {**result,**current} if path.endswith('/status/current') else result
+        self.engine.request=read
+        self.api.pending=[{'key':'meta','value':meta},{'key':'template','value':0}]
+        plan=self.prepare()
+        for key,value in [('lock','backup'),('template',1),('vmid',101),('rtime',rt+1)]:
+            with self.subTest(source='status',key=key):
+                original=dict(current)
+                current[key]=value
+                with self.assertRaises(ActionError):self.prepare()
+                current.clear()
+                current.update(original)
+        for key,value in [('lock','backup'),('template',1),('meta',meta+'0')]:
+            with self.subTest(source='pending',key=key):
+                self.api.pending=[{'key':key,'value':value}]
+                with self.assertRaises(ActionError):self.prepare()
+        self.api.pending=[{'key':'lock','value':'backup'}]
+        with self.assertRaises(ActionError):
+            self.engine.execute('session',plan['planId'],plan['confirmation'])
+        self.assertTrue(all(method=='GET' for _,method,*_ in self.api.calls))
     def test_guest_disappearing_from_action_token_scope_prevents_dispatch(self):
         plan=self.prepare()
         self.api.visible=False

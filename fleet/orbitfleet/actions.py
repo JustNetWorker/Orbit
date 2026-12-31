@@ -430,6 +430,11 @@ class ActionEngine:
         validate(isinstance(meta,str),'identity')
         pairs=[tuple(pair.split('=',1)) for pair in meta.split(',') if '=' in pair]
         validate([v for k,v in pairs if k=='uid']==[e['uid']] and [v for k,v in pairs if k=='rtime']==[str(e['rtime'])] and status.get('uid')==e['uid'],'identity')
+        # A newer status or pending read can contradict the inventory or current config.
+        for key in ('vmid','rtime'):
+            if key in status:
+                validate(type(status[key]) is int and status[key]==e[key],'identity')
+        validate(not status.get('lock') and not status.get('template'))
         validate(not config.get('lock') and not config.get('template'))
         ha=status.get('ha')
         validate(isinstance(ha,dict) and ha.get('managed') in (False,0) and not isinstance(ha.get('managed'),str))
@@ -437,7 +442,12 @@ class ActionEngine:
         validate(state in ('running','stopped') and state==r.get('status'))
         if e['type']=='qemu':
             validate(status.get('qmpstatus')==state)
-        validate(all(isinstance(x,dict) and x.get('pending') is None and not x.get('delete') for x in pending))
+        for row in pending:
+            validate(isinstance(row,dict) and row.get('pending') is None and not row.get('delete'))
+            if row.get('key') in ('lock','template'):
+                validate(not row.get('value'))
+            if row.get('key')=='meta':
+                validate(row.get('value')==meta,'identity')
         digest=config.get('digest')
         validate(isinstance(digest,str) and DIGEST.fullmatch(digest))
         uptime=status.get('uptime')

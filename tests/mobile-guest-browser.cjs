@@ -545,3 +545,35 @@ test('inventory order and metric changes alone preserve the selected registratio
   assert.ok(await focused(f.trigger));
   assert.deepEqual(f.api.native,[]);
 });
+
+for(const section of ['guests','tasks'])test('expiry moves focus from a removed '+section+' action to Refresh',async t=>{
+  const f=await visit(t,{clock:true,setup:attachTask});
+  await f.tab(section);
+  const trigger=section==='guests'?f.trigger:f.main.locator('[data-task-compare]');
+  await trigger.focus();assert.ok(await focused(trigger));
+  await f.page.clock.fastForward(16001);await f.state('expired');
+  assert.equal(await trigger.count(),0);
+  assert.ok(await focused(f.main.locator('[data-mobile-refresh]')));
+});
+
+for(const change of ['guest','template','node'])test('a contradictory neighboring '+change+' invalidates the old cards behind the review',async t=>{
+  const f=await visit(t,{setup:api=>{
+    const other=api.rows[2];
+    if(change!=='guest'){delete other.uid;delete other.rtime;}
+    Object.assign(other,{cpu:.45,mem:25,maxmem:100});
+  }});
+  await f.open();
+  const other=f.main.locator('[data-mobile-guest="qemu/102"]');
+  assert.match(await other.innerText(),/Работает/);
+  assert.match(await other.innerText(),/45%/);
+  if(change==='node')f.api.rows[3].status='offline';
+  else if(change==='template')f.api.rows[2].template=1;
+  else f.api.rows[2].status='stopped';
+  await f.trigger.click();
+  await f.page.waitForFunction(()=>!!document.querySelector('[data-intent]')||!document.querySelector('dialog'));
+  if(await f.cancel.count())await f.cancel.click();
+  assert.equal(await other.count(),0);
+  await f.state('changed');
+  assert.equal(f.api.calls.at(-1),'cluster/resources');
+  assert.deepEqual(f.api.native,[]);
+});

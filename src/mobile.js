@@ -202,11 +202,11 @@ const OrbitMobile=(()=>{
    revealFocus();
   }).observe(nav);
   function blank(next){
-   const hadDialog=!!flow;
+   const restoreFocus=!!flow||content.contains(d.activeElement)||list.contains(d.activeElement);
    dismiss(false);
    epoch++;controller?.abort();controller=null;clearTimeout(timer);clearTimeout(expiry);timer=expiry=null;
    view=null;taskRows=null;taskState='not-requested';updated=0;snapshotAge=null;state=next;filter=type='';if(next!=='loading')node='';content.replaceChildren();list.replaceChildren();matches.textContent='';search.value=select.value='';paint();
-   if(hadDialog&&!d.hidden)refreshButton.focus();
+   if(restoreFocus&&!d.hidden)refreshButton.focus();
    return epoch;
   }
   function statusLabel(v){return ({online:tr('В сети','Online'),offline:tr('Недоступен','Offline'),running:tr('Работает','Running'),stopped:tr('Выключена','Stopped'),paused:tr('Пауза','Paused'),suspended:tr('Приостановлена','Suspended')})[v]||tr('Неизвестно','Unknown')}
@@ -238,13 +238,14 @@ const OrbitMobile=(()=>{
   // selected guest is still visible. Ignore reordering and changing metrics.
   function sameInventory(raw){
    const next=resources(raw);
-   const nodes=new Set(next.nodes.map(n=>n.id)),guests=new Map(next.guests.map(g=>[g.id,g]));
+   const nodes=new Map(next.nodes.map(n=>[n.id,n.status])),guests=new Map(next.guests.map(g=>[g.id,g]));
    if(!view||view.nodes.some(n=>!nodes.has(n.id))||view.guests.some(g=>!guests.has(g.id)))throw Error('denied');
-   if(view.nodes.length!==nodes.size||view.guests.length!==guests.size)throw Error('changed');
+   if(view.nodes.length!==nodes.size||view.guests.length!==guests.size||
+      view.nodes.some(n=>nodes.get(n.id)!==n.status))throw Error('changed');
    for(const g of view.guests){
     const now=guests.get(g.id);
-    if(now.name!==g.name||now.node!==g.node||now.target?.uid!==g.target?.uid||
-       now.target?.rtime!==g.target?.rtime)throw Error('changed');
+    if(now.name!==g.name||now.node!==g.node||now.status!==g.status||now.isTemplate!==g.isTemplate||
+       now.target?.uid!==g.target?.uid||now.target?.rtime!==g.target?.rtime)throw Error('changed');
    }
    return next;
   }

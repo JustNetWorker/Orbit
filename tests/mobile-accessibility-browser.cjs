@@ -300,3 +300,94 @@ test('search and guest type keep visible labels after a query is entered',async 
  const first=await search.getAttribute('id'),second=await kind.getAttribute('id');
  assert.deepEqual(order,[first,first,second,second],'each label should precede its own field in reading order');
 });
+
+test('a long selected node and offline guidance fit the first 320px view and expire together',async t=>{
+ const {page,main,api,state,refresh}=await visit(t,{width:320,height:568,clock:true});
+ const name='coordinator-north-group-02-edge-rack-12-zone-datacenter-1';
+ api.rows=[{...nodes[0],node:name,id:'node/'+name,status:'offline'}];
+ await refresh.click();await state('fresh');
+ const summary=main.locator('#om-node-status'),picker=main.getByRole('combobox');
+ assert.equal(await summary.count(),1);
+ assert.match(await summary.innerText(),/Недоступен/);
+ assert.ok(await summary.evaluate(e=>{
+  const r=e.getBoundingClientRect(),select=document.querySelector('.om-picker');
+  return r.height>=44&&[.1,.5,.9].every(x=>document.elementFromPoint(r.left+r.width*x,r.top+r.height/2)===select);
+ }),'the whole visible name and status should open the native node selector');
+ assert.match(await main.locator('#om-node-hint').innerText(),/Проверьте узел в Proxmox/);
+ assert.ok((await summary.textContent()).includes(name));
+ assert.match(await picker.getAttribute('aria-describedby'),/^om-node-status( |$)/);
+ assert.match(await main.locator('[data-mobile-cpu]').ariaSnapshot(),/нет данных/);
+ const box=await summary.boundingBox(),nav=await main.getByRole('navigation').boundingBox();
+ assert.ok(box.x>=0&&box.x+box.width<=320&&box.y+box.height<=nav.y);
+ await switchEnglish(main);
+ assert.match(await summary.innerText(),/Offline/);
+ assert.match(await main.locator('#om-node-hint').innerText(),/Check the node in Proxmox/);
+ assert.doesNotMatch(await summary.innerText(),/Недоступен/);
+ await page.addStyleTag({content:'.om-shell,.om-shell *{font-size:30px!important;line-height:1.45!important}'});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+ assert.equal(await summary.evaluate(e=>e.scrollWidth-e.clientWidth),0);
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth),320);
+ assert.deepEqual(api.requests,['inventory','inventory','inventory']);
+ await page.clock.fastForward(16001);await state('expired');
+ assert.equal(await summary.count(),0);
+ assert.ok(!(await main.textContent()).includes(name));
+ assert.ok(!(await page.evaluate(()=>JSON.stringify([localStorage,sessionStorage]))).includes(name));
+});
+
+test('node status distinguishes missing measurements from zero and follows the selected node',async t=>{
+ const {main,api,refresh,state,open,hold}=await visit(t);
+ const picker=main.getByRole('combobox'),summary=main.locator('#om-node-status');
+ api.rows=[{...nodes[0],cpu:0,mem:0},{...nodes[1],status:undefined}];
+ await switchEnglish(main);
+ assert.equal(await summary.count(),1);
+ assert.match(await summary.innerText(),/alpha.*Online/s);
+ assert.equal(await main.locator('#om-node-hint').count(),0);
+ assert.match(await main.locator('[data-mobile-cpu]').innerText(),/0%/);
+ await picker.focus();const waiting=hold();await picker.selectOption('beta');await waiting;
+ assert.equal(await summary.count(),0);
+ assert.equal(await picker.getAttribute('aria-describedby'),null);
+ api.release();await state('fresh');
+ assert.match(await summary.innerText(),/beta.*Unknown/s);
+ assert.match(await main.locator('#om-node-hint').innerText(),/Check the node in Proxmox/);
+ assert.match(await main.locator('[data-mobile-cpu]').ariaSnapshot(),/unavailable/);
+ api.rows=[{...nodes[1],cpu:null}];
+ await refresh.click();await state('fresh');
+ assert.match(await summary.innerText(),/beta.*Online/s);
+ assert.match(await main.locator('#om-node-hint').innerText(),/unavailable.*zero/is);
+ await open('guests');
+ assert.equal(await summary.count(),0);
+ assert.deepEqual(api.requests,Array(5).fill('inventory'));
+});
+
+test('archive permission and node status remain separate, session loss clears both',async t=>{
+ const {page,main,api,open,state,refresh}=await visit(t);
+ const summary=main.locator('#om-node-status'),picker=main.getByRole('combobox');
+ api.rows=[nodes[0],{...nodes[1],status:'offline'}];api.archive=403;
+ await switchEnglish(main);await open('tasks');
+ assert.equal(await summary.count(),1);
+ assert.match(await summary.innerText(),/alpha.*Online/s);
+ assert.match(await live(main),/Access denied/);
+ assert.match(await picker.getAttribute('aria-describedby'),/^om-node-status( |$)/);
+ await picker.selectOption('beta');await state('fresh');
+ assert.match(await summary.innerText(),/beta.*Offline/s);
+ assert.match(await live(main),/Access denied/);
+ assert.deepEqual(api.requests,['inventory','inventory','inventory','archive/alpha','inventory','archive/beta']);
+ api.archive=401;await refresh.click();await state('denied');
+ assert.equal(await summary.count(),0);
+ assert.doesNotMatch(await main.innerText(),/alpha|beta|Offline/);
+ api.archive=200;await refresh.click();await state('fresh');
+ assert.match(await summary.innerText(),/alpha.*Online/s);
+ await page.evaluate(()=>window.dispatchEvent(new Event('blur')));await state('idle');
+ assert.equal(await summary.count(),0);
+ assert.doesNotMatch(await main.textContent(),/alpha|beta/);
+});
+
+test('first launch without visible nodes offers a native access check and no measurements',async t=>{
+ const {main,api,open}=await visit(t);
+ api.rows=[];await switchEnglish(main);
+ assert.match(await live(main),/No visible nodes or guests.*Check your access in Proxmox/);
+ assert.equal(await main.locator('#om-node-status').count(),0);
+ await open('tasks');
+ assert.match(await live(main),/Archive not requested.*Check your access in Proxmox/);
+ assert.deepEqual(api.requests,Array(3).fill('inventory'));
+});

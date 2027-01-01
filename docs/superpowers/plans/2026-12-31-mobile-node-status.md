@@ -21,5 +21,5 @@ Check for contradictory pending values, revoked guest visibility during a delaye
 - [x] Reproduce stale maintenance, configuration and clone choices in the Fleet DOM tests. In `fleet/orbitfleet/web/fleet.js` check scope at request, refresh and display. Run `node --test tests/fleet-*.test.cjs`.
 - [x] Test mismatched receipts, suspended requests and manual status checks before fixing readback. Run `node fleet/tests/browser.cjs` with local fixtures.
 - [x] Add two-engine mobile regressions for focus and changed neighboring rows. Update `src/mobile.js`, preserving inventory reordering and live metric changes.
-- [ ] Test the actual mobile entry at 320 px with long names, missing data, language changes and expiry. Add the selected-node summary to Overview and Tasks. Run `python3 build.py` and `npm run test:mobile` in each engine.
+- [x] Test the actual mobile entry at 320 px with long names, missing data, language changes and expiry. Add the selected-node summary to Overview and Tasks. Run `python3 build.py` and `npm run test:mobile` in each engine.
 - [ ] Review all changes independently. Verify the clean commit, full suites, deterministic archives, exact offline rollback and delivery checksums.

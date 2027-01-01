@@ -103,6 +103,8 @@ This does not remove a restored 6.10.0. The manager changes only `/usr/share/pve
 
 Open `/pve2/js/orbit-public.html?view=mobile` at your PVE HTTPS origin. Use `?view=desktop` for the existing desktop. Mobile uses the current browser's read access. Sign in through Proxmox.
 
+On **Overview** and **Tasks**, the node selector shows the full node name and its status. CPU and RAM refer to that node. A dash means the reading is unavailable. A value of 0% is a reading. If the node is offline or its status is unknown, check it in **Proxmox ↗**. If no nodes are visible, check which nodes your account can see there. The task archive has its own access check.
+
 **Mobile compatibility.** [Proxmox introduced guest identity in PVE 9.3](https://github.com/proxmox/pve-docs/blob/master/vzdump.adoc#guest-identity). Existing guests receive `uid` and `rtime` the first time a 9.3+ node writes their configuration. Orbit checks the returned fields per guest and never writes configuration to obtain them.
 
 | Guest data | Mobile Orbit behavior |

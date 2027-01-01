@@ -22,4 +22,10 @@ Check for contradictory pending values, revoked guest visibility during a delaye
 - [x] Test mismatched receipts, suspended requests and manual status checks before fixing readback. Run `node fleet/tests/browser.cjs` with local fixtures.
 - [x] Add two-engine mobile regressions for focus and changed neighboring rows. Update `src/mobile.js`, preserving inventory reordering and live metric changes.
 - [x] Test the actual mobile entry at 320 px with long names, missing data, language changes and expiry. Add the selected-node summary to Overview and Tasks. Run `python3 build.py` and `npm run test:mobile` in each engine.
-- [ ] Review all changes independently. Verify the clean commit, full suites, deterministic archives, exact offline rollback and delivery checksums.
+- [x] Review all changes independently. Verify the clean commit, full suites, deterministic archives, exact offline rollback and delivery checksums.
+
+## Review and verification
+
+Review of `c071681` identified additional pending reads, a contradictory network preview, selection reuse and journal races. The fixes in `65ad4ab` include tests for those paths and the last read after VM and CT creation.
+
+On the synthetic host, the 6.11.0 page installed from the archive passed 18 targeted scenarios per engine, including native guest destinations with no Orbit power POST. The packaged Fleet demo used local GETs. Two checkouts produced identical archives. With the update files unavailable, rollback restored the published 6.10.0 HTML byte for byte. Live PVE and physical iPhone checks remain open.

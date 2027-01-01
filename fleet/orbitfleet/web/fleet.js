@@ -2,7 +2,8 @@
 const $=id=>document.getElementById(id);
 let lang='en',session=null,snap=null,caps={},plan=null,active=null,dispatching=false,recent=[];
 let authEpoch=0,refreshing=null,authChanging=false,logoutLocked=false,logoutNotice='';
-const inspectionChoices=new Map();
+const inspectionChoices=new Map(),submittedJobs=new Map();
+let journalRevision=0;
 let currentHandoff=null,pendingScope=null;
 let currentInspection=null,planEpoch=0,planSubmitted=false,planTarget=null;
 let guestBookmark=null,bookmarkFeedback='';
@@ -72,6 +73,13 @@ function populateGuest(previous=''){
 function clearHandoff(){
  currentHandoff=null;$('handoffDetail').replaceChildren();
 }
+// Take a copy. Refresh can replace a guest in the same VMID slot.
+function guestSelection({type,vmid,node,name,isTemplate}){
+ return {type,vmid,node,name,isTemplate};
+}
+function sameGuest(guest,selected){
+ return ['type','vmid','node','name','isTemplate'].every(k=>guest[k]===selected[k]);
+}
 function handoffTarget(action,inventory=snap,permissions=caps){
  const site=inventory?.sites?.find(s=>s.id===$('handoffSite').value&&s.state==='fresh');
  if(!site||!Array.isArray(permissions.native)||!permissions.native.some(item=>item.action===action))return;
@@ -79,18 +87,21 @@ function handoffTarget(action,inventory=snap,permissions=caps){
  if(['clone','config','snapshot','backup','migration','delete','console'].includes(action)){
   const guest=site.guests?.find(g=>g.type+'/'+g.vmid===$('handoffGuest').value);
   if(!guest?.node||!Number.isSafeInteger(guest.vmid))return;
-  Object.assign(target,{type:guest.type,vmid:guest.vmid,node:guest.node});
+  Object.assign(target,guestSelection(guest));
  }
  return target;
 }
 function handoffVisible(target){
- return inScope((inventory,permissions)=>matchesTarget(handoffTarget(target.action,inventory,permissions),target));
+ return inScope((inventory,permissions)=>{
+  const current=handoffTarget(target.action,inventory,permissions);
+  return matchesTarget(current,target)&&(!target.type||sameGuest(current,target));
+ });
 }
 async function handoff(action){
  if(!session?.authenticated||session.mode!=='managed')return;
  const epoch=authEpoch,selected=currentHandoff=handoffTarget(action);
  if(!selected||!handoffVisible(selected)){clearHandoff();return;}
- const {node,...body}=selected; // Node binds the selection locally. The collector resolves it independently.
+ const {node,name,isTemplate,...body}=selected; // These fields bind the local selection only.
  const detail=$('handoffDetail');detail.replaceChildren(el('p',t('wait')));
  try{
   const result=await request('/api/v1/handoff',body);
@@ -114,7 +125,7 @@ function maintenanceScope(site,node){
  for(const g of site.guests){
   if(g.node!==node)continue;
   if(!['qemu','lxc'].includes(g.type)||!Number.isSafeInteger(g.vmid)||scope.has(g.vmid))return null;
-  scope.set(g.vmid,{type:g.type,status:g.status});
+  scope.set(g.vmid,{...guestSelection(g),status:g.status});
  }
  return scope;
 }
@@ -139,21 +150,21 @@ function matchesMaintenance(result,scope){
 function inspectionVisible(selected){
  return inScope(inventory=>{
   const site=inventory?.sites?.find(s=>s.id===selected.siteId&&s.state==='fresh');
-  if(selected.type!=='node')return site?.guests?.some(g=>g.type===selected.type&&g.vmid===selected.vmid&&g.node===selected.node);
+  if(selected.type!=='node')return site?.guests?.some(g=>sameGuest(g,selected));
   if(!site?.nodes?.some(n=>n.node===selected.node&&n.status==='online'))return false;
   if(selected.kind!=='maintenance')return true;
   const current=maintenanceScope(site,selected.node);
   if(!current||!selected.scope||current.size!==selected.scope.size)return false;
   for(const [vmid,g] of current){
    const original=selected.scope.get(vmid);
-   if(!original||original.type!==g.type||original.status!==g.status)return false;
+   if(!original||!sameGuest(g,original)||original.status!==g.status)return false;
   }
   return true;
  });
 }
 async function guestConfig(site,guest){
  if(!session?.authenticated||session.mode!=='managed')return;
- const selected=currentInspection={siteId:site.id,node:guest.node,type:guest.type,vmid:guest.vmid};
+ const selected=currentInspection={siteId:site.id,...guestSelection(guest)};
  if(!inspectionVisible(selected)){clearInspection();return;}
  const panel=$('inventory'),box=$('inventoryRows');panel.hidden=false;
  $('inventoryDetail').textContent=siteDisplayLabel(site)+' / '+guest.type+'/'+guest.vmid+' • '+t('configRead');box.replaceChildren(el('p',t('wait')));panel.scrollIntoView();
@@ -383,8 +394,9 @@ function renderRecent(){
  const section=$('recent'),box=$('recentRows');section.hidden=session?.mode!=='managed';box.replaceChildren();
  for(const record of recent||[]){
   const submitted=planSubmitted&&plan?.planId===record.actionId?plan:null;
-  if(submitted){
-   try{checkedJob(record,submitted);}
+  const expected=submittedJobs.get(record.actionId);
+  if(expected){
+   try{checkedJob(record,expected);}
    catch{box.append(el('p',t('actionUnknown')));continue;}
   }
   const row=el('div','','support-row');row.append(el('div',record.siteId+' '+record.type+'/'+record.vmid+' • '+t(record.action)),el('span',t(record.state==='unknown'?'actionUnknown':record.state),'badge'));
@@ -399,7 +411,7 @@ function renderRecent(){
       active={...record};
       await pollAction(epoch,submitted,active);
      }else await actionRequest('/api/v1/action/status',{actionId:record.actionId});
-     if(epoch===authEpoch)await refresh();
+     if(epoch===authEpoch)await refreshJournal();
     }catch{if(epoch===authEpoch)$('notice').textContent=t('error');}
     finally{b.disabled=false;}
    });
@@ -487,7 +499,7 @@ function render(){
   for(const guest of guests){
     const row=el('div','','guest-row'),detail=el('div','','row-label');
     detail.append(el('div',guest.name||guest.type+'/'+guest.vmid),el('small',guest.type.toUpperCase()+' '+guest.vmid+' • '+guest.node));row.append(detail,el('span',guest.isTemplate===null?t('unknownTemplate'):guest.isTemplate?t('template'):t(guest.status),'badge '+guest.status));
-    const cfg=(caps.guests||[]).find(x=>x.siteId===site.id&&x.type===guest.type&&x.vmid===guest.vmid);
+    const cfg=guest.isTemplate===true?null:(caps.guests||[]).find(x=>x.siteId===site.id&&x.type===guest.type&&x.vmid===guest.vmid);
     if(session?.mode==='managed'&&site.state==='fresh'){const controls=el('div','','actions');
       const configButton=el('button',t('configRead'));configButton.addEventListener('click',()=>guestConfig(site,guest));controls.append(configButton);
       for(const action of cfg?.actions||[]){const b=el('button',t(action));b.addEventListener('click',()=>prepare(site,guest,action));controls.append(b);}row.append(controls);}
@@ -501,6 +513,7 @@ function render(){
 // A change of authentication context invalidates pending requests as well as their DOM.
 function discardSession(){
  authEpoch++;session=null;snap=null;caps={};recent=[];dispatching=false;pendingScope=null;
+ submittedJobs.clear();journalRevision=0;
  $('content').hidden=true;$('logout').hidden=true;
  clearPrivateView();clearPlanner();setReportReady(false);clearInspection();clearHandoff();clearPlan();inspectionChoices.clear();
  for(const id of ['sites','metrics','supportItems','recentRows','handoffSite','handoffGuest','siteFilter','createType','createSite','createNode','createStorage','createId','createTemplate'])$(id).replaceChildren();
@@ -519,6 +532,10 @@ function restrictSelections(inventory,permissions){
  if(currentInspection&&!inspectionVisible(currentInspection))clearInspection();
  if(currentHandoff&&!handoffVisible(currentHandoff))clearHandoff();
  if(planTarget&&!planSubmitted&&!planVisible(planTarget))clearPlan();
+}
+function refreshJournal(){
+ journalRevision++;
+ return refresh();
 }
 async function refresh(){
  if(authChanging||logoutLocked||refreshing===authEpoch)return;
@@ -550,7 +567,16 @@ async function refresh(){
    restrictSelections(nextSnap,caps);
    const nextCaps=await read('/api/v1/actions');if(epoch!==authEpoch)return;
    restrictSelections(nextSnap,nextCaps);
-   const nextRecent=session.mode==='managed'?await read('/api/v1/recent'):[];if(epoch!==authEpoch)return;
+   let nextRecent=[];
+   if(session.mode==='managed'){
+    // A manual check can finish while an older journal response is in flight.
+    // Re-read only that response, under the original shared refresh deadline.
+    let revision;
+    do{
+     revision=journalRevision;nextRecent=await read('/api/v1/recent');
+     if(epoch!==authEpoch)return;
+    }while(revision!==journalRevision);
+   }
    capacityTiming={epoch,start:capacityStart,last:capacityStart,elapsed:0,invalid:false};
    pendingScope=null;snap=nextSnap;caps=nextCaps;recent=nextRecent;render();renderComparison();setReportReady(true);$('content').hidden=false;
   }
@@ -631,7 +657,8 @@ function matchesPlan(candidate,target){
    text+=' '+key+'='+options[key];
   }
   if(action==='network-stage'){
-   if(candidate.bridge!==options.bridge||candidate.afterConfig.linkDown!==true||candidate.afterConfig.firewall!==true)return false;
+   const nic=candidate.afterConfig;
+   if(candidate.bridge!==options.bridge||nic.slot!=='net0'||nic.model!=='virtio'||nic.linkDown!==true||nic.firewall!==true)return false;
    text+=' link_down=1 firewall=1';
   }
   if(action==='migration-vm'&&candidate.target!==options.target)return false;
@@ -674,7 +701,7 @@ function planInScope(target,inventory,permissions){
  if(target.status!==(['shutdown','reboot'].includes(target.action)?'running':'stopped'))return false;
  const grant=permissions.guests?.find(g=>g.siteId===target.siteId&&g.type===target.type&&g.vmid===target.vmid);
  if(!Array.isArray(grant?.actions)||!grant.actions.includes(target.action)||
-    !site?.guests?.some(g=>g.type===target.type&&g.vmid===target.vmid&&g.node===target.node&&g.status===target.status&&g.isTemplate!==true))return false;
+    !site?.guests?.some(g=>sameGuest(g,target)&&g.status===target.status&&g.isTemplate!==true))return false;
  const options=target.options;
  if(options&&target.action==='migration-vm')return site.nodes?.some(n=>n.node===options.target&&n.status==='online');
  if(options&&target.action==='network-stage')return Array.isArray(grant.networkBridges)&&grant.networkBridges.includes(options.bridge);
@@ -683,7 +710,7 @@ function planInScope(target,inventory,permissions){
 }
 async function prepare(site,guest,action){
  if(!session?.authenticated||session.mode!=='managed'||plan||active)return;
- const target={siteId:site.id,type:guest.type,vmid:guest.vmid,node:guest.node,status:guest.status,action};
+ const target={siteId:site.id,...guestSelection(guest),status:guest.status,action};
  if(!planVisible(target))return;
  const epoch=++planEpoch;planTarget=target;
  try{
@@ -730,7 +757,13 @@ async function actionRequest(path,body){
   return result;
  }finally{clearTimeout(timer);}
 }
-function checkedJob(result,submitted,options=planTarget?.options){
+// Keep only the fields needed to check replies after Close. The collector
+// returns up to 100 journal rows. Never persist confirmations or job options.
+function rememberJob({planId,siteId,type,vmid,action},{name,newid,target,bridge}={}){
+ submittedJobs.set(planId,{planId,siteId,type,vmid,action,options:{name,newid,target,bridge}});
+ if(submittedJobs.size>100)submittedJobs.delete(submittedJobs.keys().next().value);
+}
+function checkedJob(result,submitted,options=submittedJobs.get(submitted.planId)?.options){
  if(result?.actionId!==submitted.planId||!['siteId','type','vmid','action'].every(k=>result[k]===submitted[k])||
     !['dispatching','accepted','running','succeeded','failed','unknown'].includes(result.state))throw Error('job');
  // The existing collector also echoes a new VM's name in snapshotName.
@@ -747,6 +780,7 @@ async function execute(){
  if(!plan||$('confirmation').value!==plan.confirmation||active||dispatching||planSubmitted||!session?.authenticated)return;
  if(!planTarget||!planVisible(planTarget)){clearPlan();return;}
  const submittedPlan=plan,epoch=authEpoch;planSubmitted=true;
+ rememberJob(submittedPlan,planTarget.options);
  $('execute').disabled=true;dispatching=true;$('cancel').disabled=true;$('actionResult').textContent=t('wait');
  const confirmation=$('confirmation').value;
  $('execute').hidden=true;$('confirmationText').hidden=true;$('confirmation').hidden=true;$('confirmLabel').hidden=true;
@@ -756,7 +790,7 @@ async function execute(){
   active=checkedJob(result,submittedPlan);
   await pollAction(epoch,submittedPlan,active);
  }catch{if(epoch===authEpoch&&plan===submittedPlan&&!active)$('actionResult').textContent=t('actionUnknown');}
- finally{if(epoch===authEpoch){dispatching=false;$('cancel').disabled=false;refresh();}}
+ finally{if(epoch===authEpoch){dispatching=false;$('cancel').disabled=false;refreshJournal();}}
 }
 async function pollAction(epoch,submitted,receipt){
  const id=submitted.planId;

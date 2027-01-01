@@ -570,13 +570,15 @@ test('native handoff is cleared on site or guest change, even after switching ba
  }
 });
 test('native handoff must still match the selected site, guest, node and offered action',async()=>{
- for(const lost of ['site','guest','node','action','missing','snapshot']){
+ for(const lost of ['site','guest','node','name','template','action','missing','snapshot']){
   const {b,open,native,detail}=await handoffFixture(),site=b.snapshot.sites[0];
   await open();await b.get('refresh').handlers.click();
   assert.match(detail.textContent,/Fixture backup/);
   if(lost==='site')site.state='stale';
   if(lost==='guest')site.guests=[];
   if(lost==='node')site.guests.find(g=>g.vmid===100).node='other';
+  if(lost==='name')site.guests.find(g=>g.vmid===100).name='Replacement';
+  if(lost==='template')site.guests.find(g=>g.vmid===100).isTemplate=true;
   if(lost==='action')native.shift();
   if(lost==='missing')b.routes['/api/v1/actions']=()=>({});
   if(lost==='snapshot')b.routes['/api/v1/snapshot']=()=>null;
@@ -1378,4 +1380,31 @@ test('manual reconciliation validates the original job even after a lost execute
   assert.match(b.get('actionResult').textContent,id===job.actionId?/Verified complete/:/Unknown outcome/);
  }
  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+
+test('an older journal read cannot overwrite a newer manual check',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/recent']=()=>[jobReply('running')];
+ b.routes['/api/v1/action/status']=()=>jobReply('running');
+ await b.get('execute').handlers.click();await b.tick();
+ const held=heldReply();b.routes['/api/v1/recent']=held.route;
+ const old=b.get('refresh').handlers.click();await held.waiting;
+ b.routes['/api/v1/action/status']=()=>jobReply('succeeded');
+ b.routes['/api/v1/recent']=()=>[jobReply('succeeded')];
+ await checkButton(b).handlers.click();await b.tick();
+ held.release([jobReply('running')]);await old;await b.tick();
+ assert.match(b.get('actionResult').textContent,/Verified complete/);
+ assert.match(b.get('recentRows').textContent,/Verified complete/);
+ assert.equal(checkButton(b),undefined);
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+
+test('templates retain configuration reads without unusable power buttons',async()=>{
+ const b=browser();await b.tick();
+ b.snapshot.sites[0].guests.find(g=>g.vmid===100).isTemplate=true;
+ await b.get('refresh').handlers.click();
+ const buttons=b.rows('Alpha').flatMap(e=>b.walk(e,n=>n.tagName==='button')).map(e=>e.textContent);
+ assert.ok(buttons.includes('Read guest configuration'));
+ assert.ok(!buttons.includes('Start'));
 });

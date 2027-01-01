@@ -250,7 +250,7 @@ test('network staging success requires the approved disconnected interface',asyn
   const f=await fixture(),cap=f.capabilities.guests[0];
   cap.actions=['network-stage'];cap.networkBridges=['vmbr7'];
   const confirmation='NETWORK-STAGE a qemu/100 bridge=vmbr7 link_down=1 firewall=1';
-  Object.assign(f.candidate,{action:'network-stage',after:'stopped',bridge:'vmbr7',afterConfig:{bridge:'vmbr7',linkDown:true,firewall:true},confirmation});
+  Object.assign(f.candidate,{action:'network-stage',after:'stopped',bridge:'vmbr7',afterConfig:{slot:'net0',model:'virtio',bridge:'vmbr7',linkDown:true,firewall:true},confirmation});
   const job={actionId:'p1',siteId:'a',type:'qemu',vmid:100,action:'network-stage',state:'succeeded',
    networkStage:change&&{bridge:'vmbr7',model:'virtio',slot:'net0',linkDown:true,...change}};
   f.api.set('/api/v1/execute',()=>job);
@@ -260,4 +260,61 @@ test('network staging success requires the approved disconnected interface',asyn
   f.byId('confirmation').value=confirmation;await f.run('execute()');
   assert.match(f.byId('actionResult').textContent,change&&!Object.keys(change).length?/Verified complete/:/Unknown outcome/);
  }
+});
+
+test('closed plans retain the submitted target only for this authenticated session',async()=>{
+ const f=await planFor('clone-vm'),wrong={...f.job,destinationVmid:201,state:'succeeded'};
+ f.api.set('/api/v1/action/status',()=>wrong);
+ f.api.set('/api/v1/recent',()=>[wrong]);
+ await f.run('execute()');await new Promise(resolve=>setImmediate(resolve));
+ assert.match(f.byId('recentRows').text,/Unknown outcome/);
+ f.run('clearPlan()');await f.refresh();
+ assert.match(f.byId('recentRows').text,/Unknown outcome/);
+ assert.doesNotMatch(f.byId('recentRows').text,/Verified complete/);
+ f.api.set('/api/v1/recent',()=>[{...f.job,state:'succeeded'}]);
+ await f.refresh();
+ assert.match(f.byId('recentRows').text,/Verified complete/);
+ f.api.set('/api/v1/session',()=>({mode:'managed',authenticated:true,csrf:'replacement'}));
+ f.api.set('/api/v1/recent',()=>[wrong]);
+ await f.refresh();
+ assert.match(f.byId('recentRows').text,/Verified complete/,'the prior session must not retain its options');
+});
+
+test('network preview must specify the same slot and model as the receipt',async()=>{
+ for(const patch of [{slot:'net1'},{model:'other'},{slot:undefined},{model:undefined}]){
+  const f=await fixture(),cap=f.capabilities.guests[0];
+  cap.actions=['network-stage'];cap.networkBridges=['vmbr7'];
+  const confirmation='NETWORK-STAGE a qemu/100 bridge=vmbr7 link_down=1 firewall=1';
+  Object.assign(f.candidate,{action:'network-stage',after:'stopped',bridge:'vmbr7',confirmation,
+    afterConfig:{bridge:'vmbr7',linkDown:true,firewall:true,slot:'net0',model:'virtio',...patch}});
+  await f.run("globalThis.prompt=()=> 'vmbr7';prepare(snap.sites[0],snap.sites[0].guests[0],'network-stage')");
+  assert.equal(f.byId('plan').hidden,true);
+  f.byId('confirmation').value=confirmation;await f.run('execute()');
+  assert.equal(f.executeCalls(),0);
+ }
+});
+for(const patch of [{name:'New VM'},{isTemplate:true}])test('reclassified guest drops late configuration and unsubmitted plan on '+Object.keys(patch)[0],async()=>{
+ const f=await fixture(),hold=deferred();
+ f.api.set('/api/v1/configuration',()=>hold.promise);
+ await f.prepare();const pending=f.select('guest');
+ f.site.guests=[{...f.guest,...patch},f.other];
+ await f.refresh();
+ hold.resolve({siteId:'a',type:'qemu',vmid:100,node:'n',name:'Test VM',memory:1024});
+ await pending;
+ assert.equal(f.byId('inventory').hidden,true);
+ assert.equal(f.byId('inventoryRows').text,'');
+ assert.equal(f.byId('plan').hidden,true);
+});
+
+test('maintenance ignores changes on other nodes but retires a renamed blocker',async()=>{
+ const f=await fixture();
+ f.guest.status='running';f.other.node='n2';
+ f.api.set('/api/v1/inspect',()=>({mode:'native',siteId:'a',node:'n',dispatchAllowed:false,completeVisibility:false,blockedByVisibleActiveGuests:true,
+   visibleGuestCounts:{active:1,unknown:0,stopped:0},visibleBlockers:[{type:'qemu',vmid:100,status:'running'}],checklist:['incomplete_visibility','confirm_reboot_in_native']}));
+ await f.run("inspectNode(snap.sites[0],snap.sites[0].nodes[0],'maintenance')");
+ f.other.name='Other';await f.refresh();
+ assert.match(f.byId('inventoryRows').text,/qemu\/100/);
+ f.guest.name='Replacement';await f.refresh();
+ assert.equal(f.byId('inventory').hidden,true);
+ assert.equal(f.byId('inventoryRows').text,'');
 });

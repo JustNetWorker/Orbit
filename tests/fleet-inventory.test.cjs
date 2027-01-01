@@ -307,7 +307,7 @@ test('Storage view reports backup content support, not archive or restore eviden
 });
 
 test('Storage view distinguishes absent visibility from a permission denial',async()=>{
- for(const reply of [{status:403,body:{error:'forbidden'}},{status:409,body:{error:'forbidden'}},{status:200,body:{rows:[]}}]){
+ for(const reply of [{status:403,body:{error:'forbidden'}},{status:409,body:{error:'forbidden'}},{status:200,body:{siteId:'alpha',node:'Alpha-n1',kind:'storage',rows:[]}}]){
   const b=browser({inspectReply:reply});
   const text=await storage(b);
   assert.match(text,reply.status===200?/No storage visible/:/Storage access denied/);
@@ -316,8 +316,8 @@ test('Storage view distinguishes absent visibility from a permission denial',asy
  }
 });
 
-function jobReply(state,{planId='test-plan',siteId='alpha',type='qemu',vmid=100,action='start'}={}){
- return {actionId:planId,state,siteId,type,vmid,action};
+function jobReply(state,{planId='test-plan',siteId='alpha',type='qemu',vmid=100,action='start',afterConfig}={}){
+ return {actionId:planId,state,siteId,type,vmid,action,snapshotName:afterConfig?.name??null};
 }
 async function openStartPlan(b){
  const button=b.rows('Alpha').flatMap(e=>b.walk(e,n=>n.tagName==='button')).find(e=>e.textContent==='Start');
@@ -570,13 +570,15 @@ test('native handoff is cleared on site or guest change, even after switching ba
  }
 });
 test('native handoff must still match the selected site, guest, node and offered action',async()=>{
- for(const lost of ['site','guest','node','action','missing','snapshot']){
+ for(const lost of ['site','guest','node','name','template','action','missing','snapshot']){
   const {b,open,native,detail}=await handoffFixture(),site=b.snapshot.sites[0];
   await open();await b.get('refresh').handlers.click();
   assert.match(detail.textContent,/Fixture backup/);
   if(lost==='site')site.state='stale';
   if(lost==='guest')site.guests=[];
   if(lost==='node')site.guests.find(g=>g.vmid===100).node='other';
+  if(lost==='name')site.guests.find(g=>g.vmid===100).name='Replacement';
+  if(lost==='template')site.guests.find(g=>g.vmid===100).isTemplate=true;
   if(lost==='action')native.shift();
   if(lost==='missing')b.routes['/api/v1/actions']=()=>({});
   if(lost==='snapshot')b.routes['/api/v1/snapshot']=()=>null;
@@ -712,7 +714,7 @@ test('QEMU configuration displays memory in MiB and honestly flags incomplete id
 
 test('native readback identity fields do not imply management validation',async()=>{
  const b=browser();await b.tick();
- b.routes['/api/v1/configuration']=()=>({memory:128,cores:1,identityEvidence:'not_verified'});
+ b.routes['/api/v1/configuration']=()=>({siteId:'alpha',type:'qemu',vmid:100,node:'Alpha-n1',memory:128,cores:1,identityEvidence:'not_verified'});
  const button=b.rows('Alpha').flatMap(e=>b.walk(e,n=>n.tagName==='button')).find(e=>e.textContent==='Read guest configuration');
  await button.handlers.click();
  assert.match(b.get('inventoryRows').textContent,/Direct management has not been verified/);
@@ -1295,4 +1297,114 @@ test('missing or malformed live monotonic age blocks the planner, and age does n
  assert.equal(plannerNumbers(b).length,4);
  b.get('previewReport').handlers.click();
  assert.doesNotMatch(b.get('reportText').value,/observationAgeMs|17321/);
+});
+
+function checkButton(b){
+ return b.walk(b.get('recentRows'),n=>n.tagName==='button').find(e=>e.textContent==='Check task');
+}
+test('successful manual status reconciliation should resolve the same job in the open details',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const job=jobReply('accepted');
+ b.routes['/api/v1/execute']=()=>({...job});
+ b.routes['/api/v1/recent']=()=>[{...job}];
+ b.routes['/api/v1/action/status']=()=>({mockHttpStatus:503});
+ await b.get('execute').handlers.click();await b.tick();
+ assert.match(b.get('actionResult').textContent,/Unknown outcome/);
+ b.routes['/api/v1/action/status']=()=>{job.state='succeeded';return {...job}};
+ const check=checkButton(b);
+ await check.handlers.click();await b.tick();
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+ assert.match(b.get('recentRows').textContent,/Verified complete/);
+ assert.match(b.get('actionResult').textContent,/Verified complete/);
+});
+for(const stage of ['execute','action/status'])test('hung '+stage+' must not permanently lock the open readback',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const waiting=heldReply(),job=jobReply('succeeded');
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/recent']=()=>[{...job}];
+ b.routes['/api/v1/'+stage]=waiting.route;
+ const executing=b.get('execute').handlers.click();await waiting.waiting;
+ b.advance(5*60000);
+ for(const timeout of b.timeouts.slice())if(b.timerDelays.get(timeout)<=5*60000)timeout();
+ await b.tick();await b.get('refresh').handlers.click();
+ assert.match(b.get('recentRows').textContent,/Verified complete/);
+ try{
+  assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+  assert.doesNotMatch(b.get('actionResult').textContent,/Working/);
+  assert.equal(b.get('cancel').disabled,false);
+ }finally{waiting.release(job);await executing;await b.tick();}
+});
+
+for(const stage of ['execute','action/status'])test('a suspended tab cannot accept an overdue '+stage+' before its timer fires',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const hold=heldReply();
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/action/status']=()=>jobReply('succeeded');
+ b.routes['/api/v1/'+stage]=hold.route;
+ const pending=b.get('execute').handlers.click();await hold.waiting;
+ b.advance(5,20001);
+ hold.release(jobReply(stage==='execute'?'accepted':'succeeded'));await pending;await b.tick();
+ assert.match(b.get('actionResult').textContent,/Unknown outcome/);
+ assert.equal(b.get('cancel').disabled,false);
+ await b.get('execute').handlers.click();
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+for(const state of ['running','unknown'])test('manual check takes precedence over an earlier '+state+' readback',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const job=jobReply('running');
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/action/status']=()=>({...job});
+ b.routes['/api/v1/recent']=()=>[{...job}];
+ await b.get('execute').handlers.click();await b.tick();
+ const old=heldReply(),timer=b.timeouts.shift();
+ b.routes['/api/v1/action/status']=old.route;
+ const reading=timer();await old.waiting;
+ b.routes['/api/v1/action/status']=()=>{job.state='succeeded';return {...job};};
+ await checkButton(b).handlers.click();await b.tick();
+ assert.match(b.get('actionResult').textContent,/Verified complete/);
+ old.release(jobReply(state));await reading;await b.tick();
+ assert.match(b.get('actionResult').textContent,/Verified complete/);
+ const calls=b.calls.length;await timer();
+ assert.equal(b.calls.length,calls);
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+test('manual reconciliation validates the original job even after a lost execute receipt',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ const job=jobReply('accepted');
+ b.routes['/api/v1/execute']=()=>null;
+ b.routes['/api/v1/recent']=()=>[{...job}];
+ await b.get('execute').handlers.click();await b.tick();
+ for(const id of ['unrelated',job.actionId]){
+  b.routes['/api/v1/action/status']=()=>({...job,actionId:id,state:'succeeded'});
+  await checkButton(b).handlers.click();await b.tick();
+  assert.match(b.get('actionResult').textContent,id===job.actionId?/Verified complete/:/Unknown outcome/);
+ }
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+
+test('an older journal read cannot overwrite a newer manual check',async()=>{
+ const b=browser();await b.tick();await openStartPlan(b);
+ b.routes['/api/v1/execute']=()=>jobReply('accepted');
+ b.routes['/api/v1/recent']=()=>[jobReply('running')];
+ b.routes['/api/v1/action/status']=()=>jobReply('running');
+ await b.get('execute').handlers.click();await b.tick();
+ const held=heldReply();b.routes['/api/v1/recent']=held.route;
+ const old=b.get('refresh').handlers.click();await held.waiting;
+ b.routes['/api/v1/action/status']=()=>jobReply('succeeded');
+ b.routes['/api/v1/recent']=()=>[jobReply('succeeded')];
+ await checkButton(b).handlers.click();await b.tick();
+ held.release([jobReply('running')]);await old;await b.tick();
+ assert.match(b.get('actionResult').textContent,/Verified complete/);
+ assert.match(b.get('recentRows').textContent,/Verified complete/);
+ assert.equal(checkButton(b),undefined);
+ assert.equal(b.calls.filter(c=>c.url==='/api/v1/execute').length,1);
+});
+
+test('templates retain configuration reads without unusable power buttons',async()=>{
+ const b=browser();await b.tick();
+ b.snapshot.sites[0].guests.find(g=>g.vmid===100).isTemplate=true;
+ await b.get('refresh').handlers.click();
+ const buttons=b.rows('Alpha').flatMap(e=>b.walk(e,n=>n.tagName==='button')).map(e=>e.textContent);
+ assert.ok(buttons.includes('Read guest configuration'));
+ assert.ok(!buttons.includes('Start'));
 });

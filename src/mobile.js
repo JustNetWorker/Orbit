@@ -150,7 +150,8 @@ const OrbitMobile=(()=>{
   }
   // Keep the native select mounted so a keyboard change does not drop focus.
   // Only the control survives a refresh. Its private options never do.
-  const picker=el('select','om-select om-picker');
+  const pickerBox=el('div','om-picker-box'),picker=el('select','om-select om-picker'),face=el('div','om-picker-face');
+  pickerBox.append(picker,face);
   picker.onchange=()=>{if(state==='fresh'){node=picker.value;refresh()}};
   // Keep the search shell mounted across data refresh/expiry; only private rows are purged.
   const guestPane=el('section','om-content'),tools=el('div','om-filter'),search=el('input','om-select'),select=el('select','om-select'),list=el('div','om-list');
@@ -183,7 +184,7 @@ const OrbitMobile=(()=>{
    guide.textContent=tr('В Safari выберите Поделиться → На экран «Домой» → Добавить.','In Safari, choose Share → Add to Home Screen → Add.');
    network.textContent=tr('Нужны HTTPS и сеть. Возможно, придётся заново войти в Proxmox.','Requires HTTPS and a network connection. You may need to sign in to Proxmox again.');
   }
-  main.append(top,heading,picker,content,guestPane,help,nav);
+  main.append(top,heading,pickerBox,content,guestPane,help,nav);
   // Browser focus scrolling does not always account for the fixed bottom bar.
   let flow=null;
   function revealFocus(){
@@ -202,11 +203,11 @@ const OrbitMobile=(()=>{
    revealFocus();
   }).observe(nav);
   function blank(next){
-   const hadDialog=!!flow;
+   const restoreFocus=!!flow||content.contains(d.activeElement)||list.contains(d.activeElement);
    dismiss(false);
    epoch++;controller?.abort();controller=null;clearTimeout(timer);clearTimeout(expiry);timer=expiry=null;
    view=null;taskRows=null;taskState='not-requested';updated=0;snapshotAge=null;state=next;filter=type='';if(next!=='loading')node='';content.replaceChildren();list.replaceChildren();matches.textContent='';search.value=select.value='';paint();
-   if(hadDialog&&!d.hidden)refreshButton.focus();
+   if(restoreFocus&&!d.hidden)refreshButton.focus();
    return epoch;
   }
   function statusLabel(v){return ({online:tr('В сети','Online'),offline:tr('Недоступен','Offline'),running:tr('Работает','Running'),stopped:tr('Выключена','Stopped'),paused:tr('Пауза','Paused'),suspended:tr('Приостановлена','Suspended')})[v]||tr('Неизвестно','Unknown')}
@@ -238,13 +239,14 @@ const OrbitMobile=(()=>{
   // selected guest is still visible. Ignore reordering and changing metrics.
   function sameInventory(raw){
    const next=resources(raw);
-   const nodes=new Set(next.nodes.map(n=>n.id)),guests=new Map(next.guests.map(g=>[g.id,g]));
+   const nodes=new Map(next.nodes.map(n=>[n.id,n.status])),guests=new Map(next.guests.map(g=>[g.id,g]));
    if(!view||view.nodes.some(n=>!nodes.has(n.id))||view.guests.some(g=>!guests.has(g.id)))throw Error('denied');
-   if(view.nodes.length!==nodes.size||view.guests.length!==guests.size)throw Error('changed');
+   if(view.nodes.length!==nodes.size||view.guests.length!==guests.size||
+      view.nodes.some(n=>nodes.get(n.id)!==n.status))throw Error('changed');
    for(const g of view.guests){
     const now=guests.get(g.id);
-    if(now.name!==g.name||now.node!==g.node||now.target?.uid!==g.target?.uid||
-       now.target?.rtime!==g.target?.rtime)throw Error('changed');
+    if(now.name!==g.name||now.node!==g.node||now.status!==g.status||now.isTemplate!==g.isTemplate||
+       now.target?.uid!==g.target?.uid||now.target?.rtime!==g.target?.rtime)throw Error('changed');
    }
    return next;
   }
@@ -375,6 +377,7 @@ const OrbitMobile=(()=>{
   }
   function paintPicker(){
    const focused=d.activeElement===picker;
+   face.replaceChildren();picker.removeAttribute('aria-describedby');
    picker.replaceChildren();
    if(tab==='guests'||(!view?.nodes.length&&!(focused&&state==='loading'))){
     if(focused&&!d.hidden)refreshButton.focus();
@@ -387,14 +390,34 @@ const OrbitMobile=(()=>{
    }
    picker.removeAttribute('aria-busy');
    for(const n of view.nodes){
-    const o=el('option','',tab==='tasks'?n.node:n.node+' · '+statusLabel(n.status));o.value=n.node;picker.append(o);
+    const o=el('option','',n.node===node?n.node:n.node+' · '+statusLabel(n.status));o.value=n.node;picker.append(o);
    }
    picker.value=node;
   }
+  // Native selects can clip long names. Keep the full selection and its
+  // state in the same short-lived snapshot as the measurements and tasks.
+  function showNode(selected){
+   const summary=el('div','om-node'),name=el('span','om-node-name',selected.node);
+   summary.id='om-node-status';summary.dataset.nodeState=selected.status;
+   name.setAttribute('aria-hidden','true'); // The native select already announces its value.
+   summary.append(name,el('span','om-pill',statusLabel(selected.status)));
+   face.append(summary);
+   let description=summary.id,advice='';
+   if(selected.status!=='online'){
+    advice=tr('Проверьте узел в Proxmox.','Check the node in Proxmox.');
+   }else if(tab==='overview'&&[selected.cpu,selected.mem,selected.maxmem].includes(null)){
+    advice=tr('Прочерк означает, что данных нет. Нулевая нагрузка показана как 0%.','A dash means the reading is unavailable. Zero usage appears as 0%.');
+   }
+   if(advice){
+    const note=el('p','om-sub',advice);note.id='om-node-hint';content.append(note);description+=' '+note.id;
+   }
+   picker.setAttribute('aria-describedby',description);
+  }
   function snapshotDetail(){
-   if(tab==='overview'&&!view.nodes.length)return view.guests.length?tr('Нет видимых узлов.','No visible nodes.'):tr('Нет видимых узлов и гостей.','No visible nodes or guests.');
+   const access=tr(' Проверьте права в Proxmox.',' Check your access in Proxmox.');
+   if(tab==='overview'&&!view.nodes.length)return (view.guests.length?tr('Нет видимых узлов.','No visible nodes.'):tr('Нет видимых узлов и гостей.','No visible nodes or guests.'))+access;
    if(tab!=='tasks')return '';
-   if(taskState==='not-requested')return tr('Нет видимого узла. Архив не запрашивался.','No visible node. Archive not requested.');
+   if(taskState==='not-requested')return tr('Нет видимого узла. Архив не запрашивался.','No visible node. Archive not requested.')+access;
    if(taskState!=='fresh'){
     const reason=taskState==='denied'?tr('Доступ запрещён.','Access denied.'):
      taskState==='invalid'?tr('Некорректный ответ API.','Invalid API response.'):tr('Обновите позже.','Refresh later.');
@@ -438,8 +461,10 @@ const OrbitMobile=(()=>{
    paintPicker();
    if(state!=='fresh'||!view){revealFocus();return}
    content.replaceChildren();
+   const selected=view.nodes.find(n=>n.node===node);
+   if(selected&&tab!=='guests')showNode(selected);
    if(tab==='overview'){
-    const grid=el('div','om-grid'),selected=view.nodes.find(n=>n.node===node);
+    const grid=el('div','om-grid');
     grid.append(card('CPU',selected?pct(selected.cpu):'—','mobileCpu'),card('RAM',selected?ram(selected):'—'),card(tr('Работают по данным PVE (видимые)','Running reported by PVE (visible)'),String(view.runningGuests)),card(tr('Шаблоны (видимые)','Templates (visible)'),String(view.templates)),card(tr('Видимые гости и шаблоны','Visible guests and templates'),String(view.guests.length)),card(tr('Видимые узлы','Visible nodes'),String(view.nodes.length)));
     content.append(grid);
    }else if(tab==='guests'){

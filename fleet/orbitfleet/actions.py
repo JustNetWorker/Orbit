@@ -48,6 +48,30 @@ def owner(session):
 def validate(condition,code='precondition'):
     if not condition:raise ActionError(code)
 
+def _current_status(status,vmid,rtime):
+    # Older responses omit optional fields. An explicit conflict is never safe.
+    for key,expected in (('vmid',vmid),('rtime',rtime)):
+        if key in status:
+            validate(type(status[key]) is int and status[key]==expected,'identity')
+    validate(not status.get('lock') and not status.get('template'))
+
+def _current_pending(pending,config):
+    # /pending includes the current values as well as proposed changes.
+    validate(isinstance(pending,list))
+    for row in pending:
+        validate(isinstance(row,dict) and row.get('pending') is None and not row.get('delete'))
+        key,value=row.get('key'),row.get('value')
+        if key in ('lock','template'):
+            validate(not value)
+        elif key=='meta':
+            validate(isinstance(value,str) and value==config.get('meta'),'identity')
+        elif key in ('cores','memory') and 'value' in row:
+            # A native numeric scalar can also be encoded as decimal text.
+            expected=config.get(key)
+            validate(type(value) in (str,int) and type(expected) in (str,int) and str(value)==str(expected),'unsupported')
+        elif isinstance(key,str) and re.fullmatch(r'net[0-9]+',key):
+            validate(value==config.get(key))
+
 def public(aid,state,record):
     return {'actionId':aid,'state':state,'siteId':record['siteId'],'vmid':record['vmid'],'type':record['type'],'action':record['action'], 'snapshotName':record.get('options',{}).get('name'), 'destinationVmid':record.get('options',{}).get('newid'),'targetNode':record.get('options',{}).get('target'),'networkStage':record.get('networkWitness'), 'reconciliation':'native_review_required' if state=='unknown' else None}
 
@@ -170,7 +194,8 @@ class ActionEngine:
         ha=status.get('ha')
         validate(isinstance(ha,dict) and ha.get('managed') in (False,0) and not isinstance(ha.get('managed'),str),'uncertain')
         pending=self._call(site,token,'GET',path+'/pending')
-        validate(isinstance(pending,list) and all(isinstance(x,dict) and x.get('pending') is None and not x.get('delete') for x in pending),'uncertain')
+        _current_status(status,e['vmid'],rt)
+        _current_pending(pending,config)
         meta=config.get('meta')
         validate(isinstance(meta,str),'identity')
         pairs=[tuple(p.split('=',1)) for p in meta.split(',') if '=' in p]
@@ -200,7 +225,8 @@ class ActionEngine:
         ha=status.get('ha')
         validate(status.get('status')=='stopped' and status.get('uid')==uid and isinstance(ha,dict) and ha.get('managed') in (0,False),'identity')
         pending=self._call(site,token,'GET',base+'/pending')
-        validate(isinstance(pending,list) and all(isinstance(x,dict) and x.get('pending') is None and not x.get('delete') for x in pending),'uncertain')
+        _current_status(status,e['vmid'],rt)
+        _current_pending(pending,config)
         meta=config.get('meta')
         validate(isinstance(meta,str) and len(meta)<=256,'identity')
         pairs=[tuple(p.split('=',1)) for p in meta.split(',') if '=' in p]
@@ -387,6 +413,7 @@ class ActionEngine:
         cfg=self._call(site,token,'GET',base+'/config?current=1')
         validate(isinstance(cfg,dict) and cfg.get('digest')==f['digest'],'changed')
         pending=self._call(site,token,'GET',base+'/pending')
+        _current_pending(pending,cfg)
         rows=self._call(site,token,'GET',f'/api2/json/nodes/{node}/network')
         try:
             return stage_disconnected_nic(kind=e['type'],vmid=e['vmid'],state=f['state'],config=cfg,
@@ -400,6 +427,7 @@ class ActionEngine:
         cfg=self._call(site,token,'GET',base+'/config?current=1')
         validate(isinstance(cfg,dict) and cfg.get('digest')==after['digest'],'uncertain')
         pending=self._call(site,token,'GET',base+'/pending')
+        _current_pending(pending,cfg)
         try:
             # No broad guest config fanout. Native MAC generator plus disconnected
             # link keeps scope narrow; we make no global MAC uniqueness claim.
@@ -425,11 +453,12 @@ class ActionEngine:
         status=self._call(site,token,'GET',base+'/status/current')
         config=self._call(site,token,'GET',base+'/config?current=1')
         pending=self._call(site,token,'GET',base+'/pending')
-        validate(isinstance(status,dict) and isinstance(config,dict) and isinstance(pending,list))
+        validate(isinstance(status,dict) and isinstance(config,dict))
         meta=config.get('meta')
         validate(isinstance(meta,str),'identity')
         pairs=[tuple(pair.split('=',1)) for pair in meta.split(',') if '=' in pair]
         validate([v for k,v in pairs if k=='uid']==[e['uid']] and [v for k,v in pairs if k=='rtime']==[str(e['rtime'])] and status.get('uid')==e['uid'],'identity')
+        _current_status(status,e['vmid'],e['rtime'])
         validate(not config.get('lock') and not config.get('template'))
         ha=status.get('ha')
         validate(isinstance(ha,dict) and ha.get('managed') in (False,0) and not isinstance(ha.get('managed'),str))
@@ -437,7 +466,7 @@ class ActionEngine:
         validate(state in ('running','stopped') and state==r.get('status'))
         if e['type']=='qemu':
             validate(status.get('qmpstatus')==state)
-        validate(all(isinstance(x,dict) and x.get('pending') is None and not x.get('delete') for x in pending))
+        _current_pending(pending,config)
         digest=config.get('digest')
         validate(isinstance(digest,str) and DIGEST.fullmatch(digest))
         uptime=status.get('uptime')

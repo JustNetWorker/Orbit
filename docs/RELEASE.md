@@ -2,6 +2,10 @@
 
 > **Release gate.** Complete review, synthetic browser and packaging checks, then validate the native handoff on an approved disposable guest before deployment. The public candidate branch provides no installable release.
 
+## Mobile node status
+
+Overview and Tasks keep the selected node name and status together on narrow screens. Missing readings and an empty inventory have separate guidance. The selector uses the current inventory and makes no additional request. Its name, status and hints disappear with the snapshot. Expiry moves keyboard focus to Refresh when the focused action is removed. A changed guest state, template flag or node status during a review invalidates the previous cards.
+
 ## Mobile guest checks
 
 The installed mobile page makes only authorized same-origin GET requests. It checks the selected registration against inventory, current configuration, pending changes, current status and exact guest permissions before showing intents and again on confirmation. The destination is the [PVE 9 mobile guest page](https://git.proxmox.com/?p=ui/pve-yew-mobile-gui.git;a=blob;f=src/main.rs;hb=0889b25b46b2a9a5d883f7550dfb9748767a58f0#l54). Its fragment contains only the guest type, node and VMID. Review the target and account there before selecting a command. Older installations and guests missing registration metadata retain ordinary reads and the general Proxmox link.

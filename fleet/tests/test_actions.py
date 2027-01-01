@@ -60,6 +60,27 @@ class Fake:
             else:self.st='running'
             return 'UPID:demo:00000001:00000002:00003039:'+self.receipt+(' :200:' if self.receipt=='qmcreate' else ':100:').strip()+'operator@pve!fleet:'
         raise AssertionError(path)
+def check_creation_evidence(case,spec):
+    plan=case.engine.prepare('session',spec)
+    job=case.engine.execute('session',plan['planId'],plan['confirmation'])
+    case.assertEqual(job['state'],'accepted')
+    case.api.complete=True
+    def observe(site,method,path,**kwargs):
+        result=case.api(site,method,path,**kwargs)
+        if path.endswith('/200/status/current'):
+            return {**result,**fields}
+        return result
+    case.engine.request=observe
+    conflicts=[({'lock':'backup'},[]),({'template':1},[]),({'vmid':201},[]),({'rtime':rt+90},[])]
+    conflicts.extend(({},[{'key':k,'value':v}]) for k,v in [('meta','different'),('lock','backup'),('template',1)])
+    for fields,pending in conflicts:
+        with case.subTest(fields=fields,pending=pending):
+            case.api.pending=pending
+            case.assertEqual(case.engine.status('session',job['actionId'])['state'],'unknown')
+    case.api.pending=[]
+    case.assertEqual(case.engine.status('session',job['actionId'])['state'],'succeeded')
+    case.assertEqual(sum(method=='POST' for _,method,*_ in case.api.calls),1)
+
 class Tests(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
@@ -85,6 +106,48 @@ class Tests(unittest.TestCase):
         self.api.uid='c'*32
         with self.assertRaises(ActionError):self.engine.execute('session',p['planId'],p['confirmation'])
         self.assertFalse(any(m=='POST' for _,m,*_ in self.api.calls))
+    def test_conflicting_current_or_pending_evidence_blocks_plan_and_dispatch(self):
+        meta=f'uid={uid},rtime={rt}'
+        current={'vmid':100,'rtime':rt,'template':0}
+        def read(site,method,path,**kwargs):
+            result=self.api(site,method,path,**kwargs)
+            return {**result,**current} if path.endswith('/status/current') else result
+        self.engine.request=read
+        self.api.pending=[{'key':'meta','value':meta},{'key':'template','value':0}]
+        plan=self.prepare()
+        for key,value in [('lock','backup'),('template',1),('vmid',101),('rtime',rt+1)]:
+            with self.subTest(source='status',key=key):
+                original=dict(current)
+                current[key]=value
+                with self.assertRaises(ActionError):self.prepare()
+                current.clear()
+                current.update(original)
+        for key,value in [('lock','backup'),('template',1),('meta',meta+'0')]:
+            with self.subTest(source='pending',key=key):
+                self.api.pending=[{'key':key,'value':value}]
+                with self.assertRaises(ActionError):self.prepare()
+        self.api.pending=[{'key':'lock','value':'backup'}]
+        with self.assertRaises(ActionError):
+            self.engine.execute('session',plan['planId'],plan['confirmation'])
+        self.assertTrue(all(method=='GET' for _,method,*_ in self.api.calls))
+    def test_pending_current_values_agree_with_the_reviewed_resources(self):
+        spec={'siteId':'a','type':'qemu','vmid':100,'action':'config-update','options':{'memory':1024}}
+        self.api.pending=[{'key':'memory','value':'2048'},{'key':'cores','value':4}]
+        plan=self.engine.prepare('session',spec)
+        for key,value in [('cores',2),('memory',512)]:
+            with self.subTest(key=key):
+                self.api.pending=[{'key':key,'value':value}]
+                with self.assertRaises(ActionError):self.engine.prepare('session',spec)
+        with self.assertRaises(ActionError):self.engine.execute('session',plan['planId'],plan['confirmation'])
+        self.assertTrue(all(m=='GET' for _,m,*_ in self.api.calls))
+    def test_matching_text_memory_is_still_not_a_reduction_proof(self):
+        self.api.memory='2048'
+        self.api.pending=[{'key':'memory','value':'2048'}]
+        with self.assertRaises(ActionError) as error:
+            self.engine.prepare('session',{'siteId':'a','type':'qemu','vmid':100,
+                'action':'config-update','options':{'memory':1024}})
+        self.assertEqual(error.exception.code,'unsupported')
+        self.assertTrue(all(m=='GET' for _,m,*_ in self.api.calls))
     def test_guest_disappearing_from_action_token_scope_prevents_dispatch(self):
         plan=self.prepare()
         self.api.visible=False
@@ -203,6 +266,9 @@ class Tests(unittest.TestCase):
         self.assertEqual(self.api.created,{'vmid':200,'name':'new-test','cores':2,'memory':1024,'sata0':'demo-store:8','start':0,'onboot':0})
         self.api.complete=True
         self.assertEqual(self.engine.status('session',a['actionId'])['state'],'succeeded')
+    def test_created_vm_requires_consistent_status_and_pending(self):
+        check_creation_evidence(self,{'siteId':'a','type':'qemu','vmid':200,'action':'create-vm',
+            'options':{'node':'demo','storage':'demo-store','name':'new-test','cores':2,'memory':1024,'diskGiB':8}})
     def test_create_wrong_archive_time_unknown(self):
         spec={'siteId':'a','type':'qemu','vmid':200,'action':'create-vm','options':{'node':'demo','storage':'demo-store','name':'new-test','cores':2,'memory':1024,'diskGiB':8}}
         p=self.engine.prepare('session',spec)
@@ -294,6 +360,12 @@ class CloneActionTests(unittest.TestCase):
         Tests.setUp(self)
         self.api=CloneFake()
         self.engine.request=self.api
+    def test_current_nic_appearing_before_clone_blocks_dispatch(self):
+        plan=self.engine.prepare('session',{'siteId':'a','type':'qemu','vmid':100,'action':'clone-vm',
+            'options':{'newid':200,'node':'demo','storage':'demo-store'}})
+        self.api.pending=[{'key':'net0','value':'virtio=02:00:00:11:22:33,bridge=vmbr3'}]
+        with self.assertRaises(ActionError):self.engine.execute('session',plan['planId'],plan['confirmation'])
+        self.assertTrue(all(m=='GET' for _,m,*_ in self.api.calls))
     def test_clone_accept_verify(self):
         spec={'siteId':'a','type':'qemu','vmid':100,'action':'clone-vm','options':{'newid':200,'node':'demo','storage':'demo-store'}}
         p=self.engine.prepare('session',spec)
@@ -410,6 +482,8 @@ class CTActionTests(unittest.TestCase):
         self.site.management['storages']=('demo-store','templates-store')
     def spec(self):
         return {'siteId':'a','type':'lxc','vmid':200,'action':'ct-create','options':{'node':'demo','storage':'demo-store','template':TEMPLATE,'hostname':'ct-test','cores':2,'memory':1024,'diskGiB':8}}
+    def test_created_ct_requires_consistent_status_and_pending(self):
+        check_creation_evidence(self,self.spec())
     def test_create_stopped_unprivileged_ct(self):
         p=self.engine.prepare('session',self.spec())
         self.assertIn(TEMPLATE,p['confirmation'])
@@ -474,6 +548,34 @@ class NetworkActionTests(unittest.TestCase):
         self.site.management['bridges']=('vmbr7',)
     def spec(self):
         return {'siteId':'a','type':'qemu','vmid':100,'action':'network-stage','options':{'bridge':'vmbr7'}}
+    def contradict_network_check(self,after_write):
+        # The network policy reads config and pending again after the shared check.
+        count=0
+        def observe(site,method,path,**kwargs):
+            nonlocal count
+            result=self.api(site,method,path,**kwargs)
+            if path.endswith('/pending') and bool(self.api.net)==after_write:
+                count+=1
+                if count==2:return [{'key':'lock','value':'backup'}]
+            return result
+        self.engine.request=observe
+    def test_current_nic_appearing_before_staging_blocks_dispatch(self):
+        plan=self.engine.prepare('session',self.spec())
+        self.api.pending=[{'key':'net0','value':'virtio=02:00:00:11:22:33,bridge=vmbr3'}]
+        with self.assertRaises(ActionError):self.engine.execute('session',plan['planId'],plan['confirmation'])
+        self.assertTrue(all(m=='GET' for _,m,*_ in self.api.calls))
+    def test_last_network_preflight_must_block_a_new_lock(self):
+        p=self.engine.prepare('session',self.spec())
+        self.contradict_network_check(False)
+        with self.assertRaises(ActionError):self.engine.execute('session',p['planId'],p['confirmation'])
+        self.assertTrue(all(m=='GET' for _,m,*_ in self.api.calls))
+    def test_last_network_readback_must_not_confirm_a_locked_guest(self):
+        p=self.engine.prepare('session',self.spec())
+        self.contradict_network_check(True)
+        result=self.engine.execute('session',p['planId'],p['confirmation'])
+        self.assertEqual(result['state'],'unknown')
+        self.assertIsNone(result['networkStage'])
+        self.assertEqual(sum(m=='PUT' for _,m,*_ in self.api.calls),1)
     def test_stage_disconnected_only(self):
         p=self.engine.prepare('session',self.spec())
         self.assertIn('bridge=vmbr7',p['confirmation'])

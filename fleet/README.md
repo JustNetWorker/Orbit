@@ -6,6 +6,8 @@ Fleet is a local multi-site dashboard independent of Orbit Web. Installing Fleet
 
 - Local VM resource what-if for a visible node, with independent measurement expiry.
 - A refresh has one 20-second window for session, inventory, permissions and recent jobs together. A timeout clears stale controls and lets you retry. It never retries a submitted action.
+- Each submitted action and each status check has a 20-second response window. A timeout leaves the outcome unknown. It does not cancel the operation. Use **Check task** in the journal to update the open result without submitting the action again.
+- Fleet closes a maintenance checklist when the selected node's visible guests or their states change. A clone plan also requires continued access to its destination node, storage and VMID.
 - If a refresh reveals lost access, Fleet revokes the affected selection immediately, even while the job list is loading. A plan must match the requested target and parameters. A missing or mismatched job receipt gives **Unknown outcome**. Check the journal and Proxmox before retrying.
 - If a refresh loses the selected site, online node, free VMID, storage or CT template, Fleet drops the unsubmitted VM/CT creation plan. Review a new plan before confirming. Submitted jobs keep their status view.
 - Fleet shows only the latest manual Proxmox checklist. Changing the site or guest, or losing current inventory for the target, clears the checklist and discards late replies.
